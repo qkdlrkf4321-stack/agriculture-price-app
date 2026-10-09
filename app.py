@@ -17,6 +17,8 @@ st.set_page_config(
 )
 
 DATA_FILE = Path(__file__).parent / "prices_15days.json"
+KAKAO_CHAT_URL = "https://pf.kakao.com/_Uxlgzn/chat"
+CONTACT_PHONE = "01098198543"
 # ============================================================
 # 화면에 보여줄 품목
 # ============================================================
@@ -694,11 +696,13 @@ if st.session_state.selected_item:
     st.divider()
     st.subheader("❓ 어디서 사면 저렴할까요?")
     st.caption("품목명과 계신 지역을 카톡으로 알려주시면 구매처를 함께 찾아드릴게요.")
-    st.link_button(
-        "카카오톡 채널로 문의하기",
-        "https://pf.kakao.com/_Uxlgzn/chat",
-        use_container_width=True,
-    )
+    contact_cols = st.columns(3)
+    with contact_cols[0]:
+        st.link_button("💬 카카오톡 문의", KAKAO_CHAT_URL, use_container_width=True)
+    with contact_cols[1]:
+        st.link_button("📞 전화 문의", f"tel:{CONTACT_PHONE}", use_container_width=True)
+    with contact_cols[2]:
+        st.link_button("✉️ 문자 보내기", f"sms:{CONTACT_PHONE}", use_container_width=True)
 
     chart_df = grade_df[
         grade_df["unit"].apply(
@@ -777,6 +781,10 @@ st.markdown(
     '휴장일에는 직전 실제 경매가격을 사용합니다.'
     '</div>',
     unsafe_allow_html=True,
+)
+st.info(
+    "📞 전화 문의 010-9819-8543 · 월요일~토요일 오전 8시~오후 1시\n\n"
+    "통화가 어려우시면 문자 메시지를 남겨주세요. 확인 후 연락드리겠습니다."
 )
 
 
@@ -1011,8 +1019,11 @@ for row_start in range(0, len(display_items), 2):
                     st.session_state.selected_item = item
                     st.rerun()
 
-                st.link_button(
-                    "❓ 어디서 사면 저렴할까요? 카톡 문의",
-                    "https://pf.kakao.com/_Uxlgzn/chat",
-                    use_container_width=True,
-                )
+                st.markdown("❓ **어디서 사면 저렴할까요?**")
+                contact_cols = st.columns(3)
+                with contact_cols[0]:
+                    st.link_button("💬 카톡", KAKAO_CHAT_URL, use_container_width=True)
+                with contact_cols[1]:
+                    st.link_button("📞 전화", f"tel:{CONTACT_PHONE}", use_container_width=True)
+                with contact_cols[2]:
+                    st.link_button("✉️ 문자", f"sms:{CONTACT_PHONE}", use_container_width=True)
