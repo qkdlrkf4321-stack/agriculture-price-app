@@ -210,18 +210,22 @@ with _admin_right:
 
 ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
 
-_refresh_col, _status_col = st.columns([1, 5])
-with _refresh_col:
-    if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
-        with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
-            manual_result = refresh_prices(force=True)
-        if manual_result.get("ok"):
-            st.success(manual_result.get("message", "업데이트 완료"))
-            st.rerun()
-        else:
-            st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
-with _status_col:
-    st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
+# 일반 방문자는 API 수집을 실행할 수 없습니다. 매일 GitHub Actions가 서버에서 자동 갱신합니다.
+if ADMIN_MODE:
+    _refresh_col, _status_col = st.columns([1, 5])
+    with _refresh_col:
+        if st.button("🔄 관리자 시세 새로고침", key="manual_price_refresh", use_container_width=True):
+            with st.spinner("관리자 요청으로 시세 데이터를 수집하고 있습니다..."):
+                manual_result = refresh_prices(force=True)
+            if manual_result.get("ok"):
+                st.success(manual_result.get("message", "업데이트 완료"))
+                st.rerun()
+            else:
+                st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+    with _status_col:
+        st.caption("일일 자동 업데이트가 기본이며, 이 버튼은 관리자 로그인 상태에서만 사용할 수 있습니다.")
+else:
+    st.caption("🔄 시세는 매일 오전 5:15(한국 시간)에 자동 업데이트됩니다.")
 
 
 
@@ -817,7 +821,7 @@ def get_item_rows(display_item):
 
 if df.empty:
     st.error("가격 데이터가 아직 준비되지 않았습니다.")
-    st.caption("위의 ‘시세 새로고침’을 눌러 API 연결을 재시도하세요.")
+    st.caption("다음 자동 업데이트를 기다리거나 관리자에게 데이터 갱신을 요청해 주세요.")
     try:
         diagnostic_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
     except Exception as status_exc:
@@ -848,7 +852,7 @@ latest_data_age = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - 
 if latest_data_age >= 2:
     st.warning(
         f"현재 저장된 시세의 최신 경매일은 {latest_auction_text}입니다. "
-        f"오늘 기준 데이터가 {latest_data_age}일 전이므로, 위의 ‘시세 새로고침’을 눌러 최신 자료를 다시 수집해 주세요."
+        f"오늘 기준 데이터가 {latest_data_age}일 전입니다. 자동 업데이트 상태를 확인하고 있습니다."
     )
 
 # 자동 수집 상태 표시
