@@ -1622,56 +1622,66 @@ if st.session_state.selected_item:
 # 메인 화면
 # ============================================================
 
-st.markdown(
-    '<div class="main-title">🌱 오늘의 농산물 시세</div>',
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    f'<div class="sub-title">'
-    f'{sales_date_text} 판매 기준 · '
-    f'{latest_auction_text} 저녁 경매 기준'
-    f'</div>',
-    unsafe_allow_html=True,
-)
-
-# 상단 고객 문의 바로가기
+# 상단 브랜드 헤더: 제목과 기준일을 한눈에, 문의 버튼은 강한 브랜드 컬러로
 CONTACT_TEL = "tel:+821098198543"
 CONTACT_SMS = "sms:+821098198543?body=" + __import__("urllib.parse").parse.quote("안녕하세요. 농산물 시세 문의드립니다.")
-KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"  # 사용자 제공 카카오톡 채널 채팅 URL
+KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"
 
 st.markdown("""<style>
-.contact-bar { display:flex; gap:10px; width:100%; margin:4px 0 18px 0; }
-.contact-link { flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
-  min-height:48px; border-radius:12px; border:1px solid #d7e0e8; text-decoration:none !important;
-  font-size:16px; font-weight:850; color:#17212b !important; background:#f8fafc; }
-.contact-link.phone { background:#eaf3ff; border-color:#b8d5ff; color:#1454a3 !important; }
-.contact-link.sms { background:#eef9f0; border-color:#bfe5c5; color:#17652b !important; }
-.contact-link.kakao { background:#fff4c2; border-color:#f4dc76; color:#3b2d00 !important; }
-.contact-link.disabled { opacity:.58; cursor:not-allowed; }
-@media (max-width:600px) { .contact-bar { gap:6px; } .contact-link { min-height:44px; font-size:13px; gap:4px; } }
+.market-hero { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:5px 2px 15px 2px; }
+.market-brand { display:flex; align-items:center; gap:13px; min-width:0; }
+.market-brand-icon { width:58px; height:58px; border-radius:17px; display:flex; align-items:center; justify-content:center; background:linear-gradient(145deg,#e8f8e9,#c8edce); font-size:34px; flex:0 0 58px; }
+.market-title { color:#101820; font-size:clamp(27px,3vw,38px); font-weight:950; letter-spacing:-1.3px; line-height:1.15; }
+.market-tagline { color:#52616b; font-size:14px; font-weight:650; margin-top:5px; }
+.market-date { flex:0 0 auto; text-align:center; background:linear-gradient(135deg,#f5fbf5,#eaf6eb); border:1px solid #c8e4cc; border-radius:15px; padding:10px 18px; box-shadow:0 2px 8px rgba(24,90,38,.06); }
+.market-date-main { color:#155d2b; font-size:20px; font-weight:950; white-space:nowrap; }
+.market-date-sub { color:#43534a; font-size:12px; font-weight:750; margin-top:2px; }
+.contact-bar { display:flex; gap:12px; width:100%; margin:2px 0 16px 0; }
+.contact-link { flex:1; display:flex; align-items:center; justify-content:center; gap:9px; min-height:62px; border-radius:15px; border:1px solid transparent; text-decoration:none !important; font-size:17px; font-weight:950; letter-spacing:-.3px; box-shadow:0 3px 8px rgba(20,30,40,.10); transition:transform .15s ease, box-shadow .15s ease; }
+.contact-link:hover { transform:translateY(-2px); box-shadow:0 6px 13px rgba(20,30,40,.15); }
+.contact-link.phone { background:linear-gradient(135deg,#16a34a,#087b35); border-color:#087b35; color:#fff !important; }
+.contact-link.kakao { background:linear-gradient(135deg,#ffe34d,#ffd21a); border-color:#efc400; color:#261e00 !important; }
+.contact-link.sms { background:linear-gradient(135deg,#8b35d8,#6421b4); border-color:#6421b4; color:#fff !important; }
+.info-box { background:linear-gradient(90deg,#edf6ff,#f4f9ff); border:1px solid #d7e9fb; border-radius:12px; padding:13px 17px; color:#294a68; font-size:14px; font-weight:700; margin:0 0 23px 0; }
+@media (max-width:700px) {
+ .market-hero { align-items:flex-start; gap:8px; padding:0 0 12px 0; }
+ .market-brand { gap:8px; } .market-brand-icon { width:43px; height:43px; flex-basis:43px; border-radius:12px; font-size:27px; }
+ .market-title { font-size:23px; letter-spacing:-.8px; } .market-tagline { font-size:11px; margin-top:3px; }
+ .market-date { padding:7px 9px; border-radius:11px; } .market-date-main { font-size:14px; } .market-date-sub { font-size:10px; }
+ .contact-bar { gap:6px; margin-bottom:12px; }
+ .contact-link { min-height:55px; border-radius:11px; font-size:12px; gap:3px; flex-direction:column; line-height:1.2; text-align:center; padding:5px 2px; }
+ .info-box { font-size:12px; padding:10px 12px; margin-bottom:16px; line-height:1.5; }
+}
+@media (max-width:390px) { .market-title { font-size:20px; } .market-date-main { font-size:12px; } .contact-link { font-size:11px; } }
 </style>""", unsafe_allow_html=True)
+
+st.markdown(
+    f'<div class="market-hero">'
+    f'<div class="market-brand"><div class="market-brand-icon">🌱</div>'
+    f'<div><div class="market-title">오늘의 농산물 시세</div>'
+    f'<div class="market-tagline">가락시장 경매 기준 농산물 가격 정보</div></div></div>'
+    f'<div class="market-date"><div class="market-date-main">📅 {sales_date_text}</div>'
+    f'<div class="market-date-sub">가락시장 경매 기준</div></div></div>',
+    unsafe_allow_html=True,
+)
+
 if KAKAO_CHANNEL_URL:
-    kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank">💬 카카오톡 문의</a>'
+    kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener">💬 카카오톡 문의</a>'
 else:
-    kakao_html = '<span class="contact-link kakao disabled" title="카카오톡 채널 주소 설정이 필요합니다">💬 카카오톡 문의</span>'
+    kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
 st.markdown(
     f'<div class="contact-bar">'
-    f'<a class="contact-link phone" href="{CONTACT_TEL}">📞 전화 문의</a>'
+    f'<a class="contact-link phone" href="{CONTACT_TEL}">📞 전화 문의<br><span style="font-size:.82em;font-weight:750">010-9819-8543</span></a>'
     f'{kakao_html}'
-    f'<a class="contact-link sms" href="{CONTACT_SMS}">✉️ 문자 문의</a>'
+    f'<a class="contact-link sms" href="{CONTACT_SMS}">✉️ 문자 문의<br><span style="font-size:.82em;font-weight:750">010-9819-8543</span></a>'
     f'</div>',
     unsafe_allow_html=True,
 )
 
 st.markdown(
-    '<div class="info-box">'
-    '💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. '
-    '휴장일에는 직전 실제 경매가격을 사용합니다.'
-    '</div>',
+    '<div class="info-box">💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. 휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
     unsafe_allow_html=True,
 )
-
 
 # ============================================================
 # 내 구매 현황
