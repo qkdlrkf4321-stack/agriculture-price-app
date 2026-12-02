@@ -545,14 +545,14 @@ div[data-testid="stTextInput"] label {
 
 /* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
 .mobile-produce-card { display:flex; align-items:center; gap:10px; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
-.mobile-produce-photo { width:64px; min-width:64px; height:64px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; }
+.mobile-produce-photo { width:70px; min-width:70px; height:70px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; }
 .mobile-produce-photo img { width:100%; height:100%; object-fit:contain; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1; min-width:0; }
-.mobile-produce-name { font-size:17px; font-weight:900; line-height:1.2; color:#111827; }
-.mobile-produce-spec { font-size:12px; color:#4b5563; font-weight:650; margin-top:4px; }
+.mobile-produce-name { font-size:18px; font-weight:950; line-height:1.2; color:#0b1220; }
+.mobile-produce-spec { font-size:12px; color:#374151; font-weight:750; margin-top:4px; }
 .mobile-produce-pricebox { text-align:right; min-width:105px; }
-.mobile-produce-price { font-size:18px; font-weight:900; color:#111827; white-space:nowrap; }
+.mobile-produce-price { font-size:19px; font-weight:950; color:#0b1220; white-space:nowrap; }
 .mobile-produce-change { display:inline-block; font-size:12px; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
 .mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
 /* Streamlit 상세 버튼도 낮고 진하게 */
@@ -566,11 +566,11 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
   .mobile-produce-card { gap:9px; padding:7px 8px; min-height:70px; }
-  .mobile-produce-photo { width:56px; min-width:56px; height:56px; }
+  .mobile-produce-photo { width:60px; min-width:60px; height:60px; }
   .mobile-produce-pricebox { min-width:95px; }
   .mobile-produce-price { font-size:16px; }
-  .mobile-produce-name { font-size:16px; }
-  .mobile-produce-spec { font-size:11px; }
+  .mobile-produce-name { font-size:16px; font-weight:950; }
+  .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
 }
 </style>
 """,
@@ -1869,11 +1869,32 @@ if search_text.strip():
 
 # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
 PRODUCE_PHOTOS = {
-    "양파":"onion", "대파":"scallion", "쪽파":"scallion", "감자":"potato", "당근":"carrot",
-    "알배기배추":"napa_cabbage", "배추":"napa_cabbage", "봄동":"napa_cabbage", "무":"radish",
-    "양배추":"cabbage", "오이":"cucumber", "애호박":"zucchini", "시금치":"spinach",
-    "상추":"lettuce", "깻잎":"perilla", "부추":"chives", "열무":"young_radish",
-    "얼갈이":"young_radish", "브로콜리":"broccoli", "미나리":"crown_daisy",
+    # 기본 농산물
+    "양파":"onion", "대파":"scallion", "쪽파":"scallion", "실파":"spring_onion",
+    "감자":"potato", "당근":"carrot", "알배기배추":"napa_cabbage", "배추":"napa_cabbage",
+    "봄동":"napa_cabbage", "무":"radish", "양배추":"cabbage", "오이":"cucumber",
+    "애호박":"zucchini", "시금치":"spinach", "상추":"lettuce", "깻잎":"perilla",
+    "부추":"chives", "열무":"young_radish", "얼갈이":"young_radish", "브로콜리":"broccoli",
+    "미나리":"crown_daisy",
+    # 고추·과채류
+    "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
+    "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
+    "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
+    # 마늘·생강
+    "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
+    # 버섯류
+    "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
+    "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
+    "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
+    # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
+    "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
+    "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
+    "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
+    "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
+    # 뿌리·특수채소
+    "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
+    "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
+    "방울양배추":"cabbage",
 }
 
 @st.cache_data(show_spinner=False)
