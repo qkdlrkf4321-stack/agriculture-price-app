@@ -2,7 +2,6 @@ import json
 import base64
 import re
 import os
-import uuid
 import datetime as dt
 from pathlib import Path
 
@@ -28,7 +27,6 @@ UPDATE_STATUS_FILE = Path(__file__).parent / "price_update_status.json"
 # 서울 OpenAPI는 선택 파라미터를 URL 경로 뒤에 붙입니다. 품목명은 비워두고 거래일을 지정해
 # 전체 데이터를 날짜별로 조회하면 과거 전체 데이터 수백만 건을 페이지 조회하는 문제를 피합니다.
 def refresh_prices(force=False):
-    """최근 30일을 날짜별 조회하고, 실제 응답에 존재하는 최신 경매일만 저장합니다."""
     now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     status = {}
     try:
@@ -42,18 +40,12 @@ def refresh_prices(force=False):
             if last_success:
                 last_dt = dt.datetime.fromisoformat(last_success)
                 if (now_kst - last_dt).total_seconds() < 24 * 3600:
-                    return {
-                        "ok": True,
-                        "skipped": True,
-                        "message": "최근 24시간 내 성공한 업데이트가 있어 자동 갱신을 건너뛰었습니다.",
-                        "latest_auction_date": status.get("latest_auction_date", ""),
-                    }
+                    return {"ok": True, "skipped": True, "message": "최근 24시간 내 성공한 업데이트가 있어 자동 갱신을 건너뛰었습니다."}
             last_attempt = status.get("last_attempt", "")
             if last_attempt:
                 attempt_dt = dt.datetime.fromisoformat(last_attempt)
                 if (now_kst - attempt_dt).total_seconds() < 2 * 3600:
                     return {"ok": False, "skipped": True, "message": "최근 실패 후 2시간 재시도 제한 중입니다. 수동 새로고침으로 다시 시도할 수 있습니다."}
-
         try:
             api_key = st.secrets.get("seoul_api_key", "")
         except Exception:
@@ -65,47 +57,40 @@ def refresh_prices(force=False):
         service = "foodAuctionItemPrice"
         api_base = "http://openapi.seoul.go.kr:8088"
         page_size = 1000
-        lookback_days = 30
-        dates = [(now_kst.date() - dt.timedelta(days=i)).isoformat() for i in range(lookback_days)]
+        # 오늘 포함 최근 15일의 날짜별 조회. 데이터가 없는 휴일/미거래일은 정상적으로 빈 결과 처리.
+        dates = [(now_kst.date() - dt.timedelta(days=i)).isoformat() for i in range(15)]
 
         def fetch_one_date(date_text):
             date_rows = []
             start_index = 1
             while True:
-                # API 선택인자 순서: 품목명(PUM_MN_A), 거래일(GET_DATE).
-                # 품목명 전체 조회는 공백(%20), 거래일은 yyyy-mm-dd 형식입니다.
-                url = f"{api_base}/{api_key}/json/{service}/{start_index}/{start_index + page_size - 1}/%20/{date_text}/"
-                last_error = None
-                for attempt in range(2):
-                    try:
-                        response = requests.get(url, timeout=(5, 12))
-                        response.raise_for_status()
-                        payload = response.json()
-                        block = payload.get(service)
-                        if not block:
-                            result = payload.get("RESULT", {})
-                            code = result.get("CODE", "") if isinstance(result, dict) else ""
-                            msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
-                            # INFO-200은 해당 날짜 거래자료가 없다는 정상 응답(휴일/미거래일)입니다.
-                            if code == "INFO-200":
-                                return date_rows
-                            raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
-                        total = int(block.get("list_total_count", 0) or 0)
-                        batch = block.get("row", [])
-                        if isinstance(batch, dict):
-                            batch = [batch]
-                        date_rows.extend(batch or [])
-                        if not batch or start_index + page_size - 1 >= total:
-                            return date_rows
-                        start_index += page_size
-                    except Exception as exc:
-                        last_error = exc
-                        if attempt == 0:
-                            continue
-                        raise RuntimeError(f"{date_text}: {last_error}")
+                # PUM_MN_A(품목명)를 빈 값으로 두고 GET_DATE(거래일)를 지정
+                url = f"{api_base}/{api_key}/json/{service}/{start_index}/{start_index+page_size-1}/%20/{date_text}/"
+                response = requests.get(url, timeout=(4, 8))
+                if response.status_code != 200:
+                    raise RuntimeError(f"HTTP {response.status_code} ({date_text}): {response.text[:200]}")
+                try:
+                    payload = response.json()
+                except Exception:
+                    raise RuntimeError(f"JSON 응답 변환 실패 ({date_text}): {response.text[:200]}")
+                block = payload.get(service)
+                if not block:
+                    result = payload.get("RESULT", {})
+                    code = result.get("CODE", "") if isinstance(result, dict) else ""
+                    msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
+                    raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
+                total = int(block.get("list_total_count", 0) or 0)
+                batch = block.get("row", [])
+                if isinstance(batch, dict):
+                    batch = [batch]
+                date_rows.extend(batch or [])
+                if not batch or start_index + page_size - 1 >= total:
+                    break
+                start_index += page_size
             return date_rows
 
         rows, errors = [], []
+        # 동시 3개로 날짜 조회 시간을 줄이되 서버에 과도한 요청을 보내지 않습니다.
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {pool.submit(fetch_one_date, d): d for d in dates}
             for future in as_completed(futures):
@@ -115,58 +100,29 @@ def refresh_prices(force=False):
                 except Exception as exc:
                     errors.append(f"{date_text}: {exc}")
 
-        # API 원본 날짜를 엄격히 정규화하고, 실제 날짜/가격이 있는 행만 저장합니다.
-        valid_rows = []
-        for row in rows:
-            raw_date = str(row.get("GET_DATE", "")).strip()
-            parsed_date = pd.to_datetime(raw_date, errors="coerce")
-            try:
-                price = float(str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0)
-            except Exception:
-                price = 0
-            if pd.notna(parsed_date) and price > 0:
-                row["GET_DATE"] = parsed_date.strftime("%Y-%m-%d")
-                valid_rows.append(row)
-        rows = valid_rows
-
+        # 날짜 필터 API 결과를 한 번 더 확인하고 최근 15일만 보관
+        cutoff = (now_kst.date() - dt.timedelta(days=14)).isoformat()
+        rows = [r for r in rows if str(r.get("GET_DATE", "")) >= cutoff]
         if not rows:
-            detail = " | ".join(errors[:3]) if errors else "조회 기간에 유효한 가격 데이터가 없습니다."
-            raise RuntimeError(f"최근 {lookback_days}일 가격 데이터가 0건입니다. {detail}")
+            detail = " | ".join(errors[:3]) if errors else "조회 날짜에 데이터가 없습니다."
+            raise RuntimeError(f"최근 15일 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
 
-        latest_fetched = max(pd.to_datetime(r["GET_DATE"]).date() for r in rows)
-        # API가 일시적으로 오래된 결과만 반환한 경우, 기존의 더 최신 데이터를 덮어쓰지 않습니다.
-        existing_latest = None
-        if DATA_FILE.exists():
-            try:
-                old_raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-                if isinstance(old_raw, list) and old_raw:
-                    old_dates = [pd.to_datetime(x.get("GET_DATE", ""), errors="coerce") for x in old_raw]
-                    old_dates = [x for x in old_dates if pd.notna(x)]
-                    if old_dates:
-                        existing_latest = max(x.date() for x in old_dates)
-            except Exception:
-                existing_latest = None
-        if existing_latest and latest_fetched < existing_latest:
-            raise RuntimeError(
-                f"API 응답 최신 경매일({latest_fetched})이 기존 저장 데이터({existing_latest})보다 오래되어 기존 데이터를 보존했습니다. 잠시 후 다시 새로고침해 주세요."
-            )
-
+        # 성공한 결과를 먼저 저장하여 기존 가격 데이터는 실패 시 덮어쓰지 않습니다.
         DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-        message = f"정상 수집 완료: {len(rows):,}건 / 최근 {lookback_days}일 조회 / 최신 경매일 {latest_fetched}"
+        message = f"정상 수집 완료: {len(rows):,}건 / {len(dates)}일 날짜 조회"
         if errors:
-            message += f" (일부 날짜 요청 오류 {len(errors)}건)"
+            message += f" (일부 날짜 요청 실패 {len(errors)}건)"
         success_status = {
             "last_success": now_kst.isoformat(),
-            "last_attempt": now_kst.isoformat(),
             "row_count": len(rows),
-            "latest_auction_date": latest_fetched.isoformat(),
             "message": message,
-            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 최신 경매일 {latest_fetched}, 오류 {len(errors)}건",
+            "last_attempt": now_kst.isoformat(),
+            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 오류 {len(errors)}건",
             "errors": errors[:10],
         }
         UPDATE_STATUS_FILE.write_text(json.dumps(success_status, ensure_ascii=False, indent=2), encoding="utf-8")
         st.cache_data.clear()
-        return {"ok": True, "row_count": len(rows), "latest_auction_date": latest_fetched.isoformat(), "message": message, "errors": errors}
+        return {"ok": True, "row_count": len(rows), "message": message, "errors": errors}
     except Exception as exc:
         error_text = str(exc)
         failure_status = {**status, "last_attempt": now_kst.isoformat(), "message": error_text, "diagnostic": error_text}
@@ -210,22 +166,18 @@ with _admin_right:
 
 ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
 
-# 일반 방문자는 API 수집을 실행할 수 없습니다. 매일 GitHub Actions가 서버에서 자동 갱신합니다.
-if ADMIN_MODE:
-    _refresh_col, _status_col = st.columns([1, 5])
-    with _refresh_col:
-        if st.button("🔄 관리자 시세 새로고침", key="manual_price_refresh", use_container_width=True):
-            with st.spinner("관리자 요청으로 시세 데이터를 수집하고 있습니다..."):
-                manual_result = refresh_prices(force=True)
-            if manual_result.get("ok"):
-                st.success(manual_result.get("message", "업데이트 완료"))
-                st.rerun()
-            else:
-                st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
-    with _status_col:
-        st.caption("일일 자동 업데이트가 기본이며, 이 버튼은 관리자 로그인 상태에서만 사용할 수 있습니다.")
-else:
-    st.caption("🔄 시세는 매일 오전 5:15(한국 시간)에 자동 업데이트됩니다.")
+_refresh_col, _status_col = st.columns([1, 5])
+with _refresh_col:
+    if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
+        with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
+            manual_result = refresh_prices(force=True)
+        if manual_result.get("ok"):
+            st.success(manual_result.get("message", "업데이트 완료"))
+            st.rerun()
+        else:
+            st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+with _status_col:
+    st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
 
 
 
@@ -410,12 +362,6 @@ def load_catalog():
         return []
 
 def save_catalog(items):
-    # 모든 품목에 고유 ID와 활성 상태를 부여합니다. 삭제는 물리 삭제 대신 비활성 처리합니다.
-    for item in items:
-        if not item.get("id"):
-            item["id"] = str(uuid.uuid4())
-        if "active" not in item:
-            item["active"] = True
     CATALOG_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def load_manual_price_history():
@@ -453,37 +399,29 @@ CORE_MARKET_CATEGORIES = {
 }
 
 MANUAL_STARTER_ITEMS = {
-    "콩나물":"콩나물/숙주/두부/묵", "숙주":"콩나물/숙주/두부/묵",
+    "계란":"계란", "콩나물":"콩나물/숙주/두부/묵", "숙주":"콩나물/숙주/두부/묵",
     "두부":"콩나물/숙주/두부/묵", "순두부":"콩나물/숙주/두부/묵", "연두부":"콩나물/숙주/두부/묵",
     "유부":"콩나물/숙주/두부/묵", "도토리묵":"콩나물/숙주/두부/묵", "메밀묵":"콩나물/숙주/두부/묵", "청포묵":"콩나물/숙주/두부/묵",
 }
 
 def ensure_starter_catalog():
-    """초기 품목은 최초 한 번만 등록합니다. 비활성(삭제)된 품목은 다시 살리지 않습니다."""
     catalog = load_catalog()
-    known = {x.get("name") for x in catalog if x.get("name")}
-    changed = False
+    known = {x.get("name") for x in catalog}
     for item, category in CORE_MARKET_CATEGORIES.items():
         if item not in known:
-            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
-            known.add(item); changed = True
+            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
     for item, category in MANUAL_STARTER_ITEMS.items():
         if item not in known:
-            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "manual", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
-            known.add(item); changed = True
+            catalog.append({"name": item, "category": category, "price_mode": "manual", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
+    # 추가 농산물 후보는 우선 시장시세 연동 대상으로 등록. 실제 가격 데이터가 없는 품목은 가격 표시 없이 안내됩니다.
     for item in TARGET_ITEMS:
         if item not in known:
             category = CATEGORY_MAP.get(item, "수입+국산 반찬")
-            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
-            known.add(item); changed = True
-    # 기존 카탈로그를 ID 기반으로 점진 이전
-    for item in catalog:
-        if not item.get("id"):
-            item["id"] = str(uuid.uuid4()); changed = True
-        if "active" not in item:
-            item["active"] = True; changed = True
-    if changed or not CATALOG_FILE.exists():
-        save_catalog(catalog)
+            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
+    save_catalog(catalog)
 
 ensure_starter_catalog()
 
@@ -821,7 +759,7 @@ def get_item_rows(display_item):
 
 if df.empty:
     st.error("가격 데이터가 아직 준비되지 않았습니다.")
-    st.caption("다음 자동 업데이트를 기다리거나 관리자에게 데이터 갱신을 요청해 주세요.")
+    st.caption("위의 ‘시세 새로고침’을 눌러 API 연결을 재시도하세요.")
     try:
         diagnostic_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
     except Exception as status_exc:
@@ -847,45 +785,78 @@ if df.empty:
 
 latest_auction_date = df["date"].max()
 latest_auction_text = latest_auction_date.strftime("%Y.%m.%d")
-# 기준일은 시스템 날짜가 아니라 가격 데이터에 실제로 기록된 최신 거래일로만 결정합니다.
-latest_data_age = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - latest_auction_date.date()).days
-if latest_data_age >= 2:
-    st.warning(
-        f"현재 저장된 시세의 최신 경매일은 {latest_auction_text}입니다. "
-        f"오늘 기준 데이터가 {latest_data_age}일 전입니다. 자동 업데이트 상태를 확인하고 있습니다."
-    )
 
-# 자동 수집 상태 및 최신성 감시
+# 자동 업데이트 상태 + 데이터 품질 검증
 try:
     update_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
-    kst_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+    if not isinstance(update_status, dict):
+        update_status = {}
+except Exception:
+    update_status = {}
 
-    last_success_text = update_status.get("last_success", "")
-    last_attempt_text = update_status.get("last_attempt", "")
-    last_success_dt = dt.datetime.fromisoformat(last_success_text) if last_success_text else None
-    last_attempt_dt = dt.datetime.fromisoformat(last_attempt_text) if last_attempt_text else None
+now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+last_success_text = update_status.get("last_success", "")
+last_success_dt = None
+if last_success_text:
+    try:
+        last_success_dt = dt.datetime.fromisoformat(last_success_text)
+        if last_success_dt.tzinfo is None:
+            last_success_dt = last_success_dt.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
+    except (TypeError, ValueError):
+        last_success_dt = None
 
-    if last_success_dt:
-        last_update = last_success_dt.astimezone(kst_now.tzinfo).strftime("%Y.%m.%d %H:%M")
-        st.caption(
-            f"🔄 마지막 정상 수집: {last_update} · {update_status.get('row_count', 0):,}건 · "
-            f"최신 경매일: {update_status.get('latest_auction_date', latest_auction_text)}"
-        )
-        success_age_hours = (kst_now - last_success_dt.astimezone(kst_now.tzinfo)).total_seconds() / 3600
-        if success_age_hours >= 36:
-            st.warning(
-                f"자동 시세 업데이트가 {success_age_hours:.0f}시간 동안 성공하지 않았습니다. "
-                "현재 가격은 마지막 정상 수집 자료일 수 있습니다."
-            )
-    elif update_status.get("message"):
-        st.warning(f"자동 업데이트 성공 기록이 없습니다: {update_status.get('message')}")
+# 현재 화면 데이터 자체를 검사합니다. 가격이 0 이하이거나 날짜가 없는 행은 load_data에서 이미 제외됩니다.
+quality_rows = len(df)
+quality_items = int(df["item_key"].nunique()) if quality_rows else 0
+quality_dates = int(df["date"].dt.date.nunique()) if quality_rows else 0
+quality_duplicate_rows = int(df.duplicated(subset=["item_key", "date", "grade", "unit", "avg_price"]).sum()) if quality_rows else 0
+quality_invalid_prices = int((~pd.to_numeric(df["avg_price"], errors="coerce").gt(0)).sum()) if quality_rows else 0
 
-    # 마지막 시도 시간이 마지막 성공보다 뒤라면 실패한 시도가 있다는 뜻입니다.
-    if last_attempt_dt and (last_success_dt is None or last_attempt_dt > last_success_dt):
-        failure_message = update_status.get("message", "상세 오류 메시지가 없습니다.")
-        st.warning(f"최근 자동 업데이트 시도에서 문제가 발생했습니다. 마지막 성공 자료를 유지 중입니다. 내용: {failure_message}")
-except Exception as status_exc:
-    st.caption(f"자동 업데이트 상태 정보를 읽지 못했습니다: {status_exc}")
+if last_success_dt:
+    age_hours = max(0, (now_kst - last_success_dt.astimezone(now_kst.tzinfo)).total_seconds() / 3600)
+    if age_hours <= 30:
+        update_label, update_color = "정상 업데이트", "#16803c"
+    elif age_hours <= 48:
+        update_label, update_color = "업데이트 확인 필요", "#b7791f"
+    else:
+        update_label, update_color = "업데이트 지연", "#c53030"
+else:
+    age_hours = None
+    update_label, update_color = "자동 업데이트 기록 없음", "#b7791f"
+
+if quality_rows and quality_invalid_prices == 0:
+    quality_label, quality_color = "데이터 검증 통과", "#16803c"
+else:
+    quality_label, quality_color = "데이터 확인 필요", "#c53030"
+
+last_update_display = last_success_dt.astimezone(now_kst.tzinfo).strftime("%Y.%m.%d %H:%M") if last_success_dt else "기록 없음"
+latest_auction_status = update_status.get("latest_auction_date", latest_auction_text.replace('.', '-'))
+
+st.markdown(
+    f'''<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
+    background:#f7fafc;border:1px solid #dce5ec;border-radius:11px;padding:10px 14px;
+    margin:0 0 14px 0;font-size:13px;font-weight:700;color:#263746">
+      <span style="color:{update_color}">● {update_label}</span>
+      <span>🕒 마지막 수집: {last_update_display}</span>
+      <span>📅 최신 경매일: {latest_auction_status}</span>
+      <span>📦 {quality_rows:,}건 · {quality_items:,}개 품목 · {quality_dates:,}일</span>
+      <span style="color:{quality_color}">● {quality_label}</span>
+    </div>''',
+    unsafe_allow_html=True,
+)
+if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
+    st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
+if update_status.get("errors"):
+    with st.expander("자동 업데이트 일부 오류 기록 보기"):
+        for err in update_status.get("errors", [])[:8]:
+            st.write("- " + str(err))
+with st.expander("데이터 품질 점검 결과"):
+    st.write(f"- 유효 가격 행: {quality_rows:,}건")
+    st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
+    st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
+    st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
+    if update_status.get("validation"):
+        st.write("- 자동 수집 검증: " + str(update_status["validation"]))
 
 sales_date = latest_auction_date + pd.Timedelta(days=1)
 sales_date_text = sales_date.strftime("%Y.%m.%d")
@@ -1959,9 +1930,9 @@ if search_submitted:
 
 search_text = st.session_state.home_search_query
 
-catalog_items = [x for x in load_catalog() if x.get("active", True)]
+catalog_items = load_catalog()
 manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
+display_items = list(dict.fromkeys(TARGET_ITEMS + [x.get("name", "") for x in catalog_items if x.get("name")]))
 # 카테고리 선택을 드롭다운 대신 버튼형으로 표시
 if "home_category_filter" not in st.session_state:
     st.session_state.home_category_filter = "전체"
@@ -2084,126 +2055,54 @@ for row_start in range(0, len(display_items), 3):
 
 
 # ============================================================
-# 통합 품목 관리 (기본 품목 + 직접 등록 품목)
+# 직접 관리 품목 등록 / 편집
 # ============================================================
 st.divider()
-st.markdown("## 🧺 통합 품목 관리")
-st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
-
-all_catalog = load_catalog()
-active_catalog = [x for x in all_catalog if x.get("active", True)]
-
+st.markdown("## ✍️ 직접 입력 가격 품목 관리")
+st.caption("시장 경매 데이터가 없는 공산품·고정 공급가·계약 품목을 등록하고 가격 이력을 관리합니다.")
 if ADMIN_MODE:
-    with st.expander("➕ 새 품목 등록", expanded=False):
-        with st.form("unified_new_product_form"):
-            new_name = st.text_input("품목명", placeholder="예: 대란, 특란, 깐마늘")
-            new_category = st.selectbox("카테고리", CATEGORY_LIST, key="unified_new_category")
-            new_mode_label = st.selectbox("가격 관리 방식", ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"], key="unified_new_mode")
-            new_mode = {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[new_mode_label]
-            new_unit = st.text_input("규격 / 단위", placeholder="예: 5판=1묶음, 10kg, 1박스")
-            new_supplier = st.text_input("공급처 (선택)")
-            new_price = st.number_input("초기 기준가격 (선택, 원)", min_value=0, step=100, key="unified_new_price")
-            new_price_date = st.date_input("가격 적용일", value=dt.date.today(), key="unified_new_price_date")
-            create_product = st.form_submit_button("품목 등록", use_container_width=True)
-        if create_product:
-            clean_name = new_name.strip()
-            if not clean_name:
-                st.warning("품목명을 입력해 주세요.")
-            elif any(x.get("name", "").casefold() == clean_name.casefold() and x.get("active", True) for x in all_catalog):
-                st.warning("같은 이름의 활성 품목이 이미 있습니다. 기존 품목을 복구하거나 수정해 주세요.")
+    with st.expander("새 직접관리 품목 등록", expanded=False):
+        with st.form("new_manual_item_form"):
+            manual_name = st.text_input("품목명", placeholder="예: 식용유, 비닐봉투, 깐마늘")
+            manual_category = st.selectbox("카테고리", CATEGORY_LIST)
+            manual_mode_label = st.selectbox("가격 관리 방식", ["직접 단가 관리", "시장시세 자동 연동", "시장시세 + 직접단가 혼합"])
+            manual_mode = {"직접 단가 관리":"manual", "시장시세 자동 연동":"market", "시장시세 + 직접단가 혼합":"mixed"}[manual_mode_label]
+            manual_unit = st.text_input("규격 / 단위", placeholder="예: 18L, 1개, 10kg, 1박스")
+            manual_supplier = st.text_input("공급처 (선택)")
+            first_price = st.number_input("현재 가격 (원)", min_value=0, step=100)
+            first_date = st.date_input("가격 적용일", value=dt.date.today(), key="new_manual_item_date")
+            add_item_submit = st.form_submit_button("품목 등록")
+        if add_item_submit:
+            if not manual_name.strip() or not manual_unit.strip():
+                st.warning("품목명과 규격을 입력해 주세요.")
             else:
-                # 과거에 삭제된 동일 이름 품목이 있으면 해당 레코드를 복구해 ID와 이력을 유지합니다.
-                deleted_match = next((x for x in all_catalog if x.get("name", "").casefold() == clean_name.casefold() and not x.get("active", True)), None)
-                if deleted_match:
-                    deleted_match.update({"name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "active": True, "deleted_at": ""})
+                existing_catalog = load_catalog()
+                if any(x.get("name") == manual_name.strip() for x in existing_catalog):
+                    st.warning("이미 등록된 품목명입니다.")
                 else:
-                    all_catalog.append({"id": str(uuid.uuid4()), "name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds"), "active": True})
-                save_catalog(all_catalog)
-                if new_price > 0:
-                    add_manual_price(clean_name, int(new_price), new_unit.strip(), new_price_date, new_supplier.strip())
-                st.success(f"{clean_name} 품목을 등록했습니다.")
-                st.rerun()
-
-    if active_catalog:
-        display_rows = []
-        for entry in active_catalog:
-            current = get_manual_current_price(entry.get("name", "")) if entry.get("price_mode") in ("manual", "mixed") else None
-            display_rows.append({
-                "품목": entry.get("name", ""),
-                "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
-                "카테고리": entry.get("category", ""),
-                "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(entry.get("price_mode"), entry.get("price_mode", "")),
-                "규격": entry.get("unit", ""),
-                "공급처": entry.get("supplier", ""),
-                "현재가격": format_price(current.get("price") if current else None) if current else "시세 자동조회 / 미등록",
-            })
-        st.dataframe(pd.DataFrame(display_rows), use_container_width=True, hide_index=True)
-
-        product_names = [x.get("name", "") for x in active_catalog]
-        selected_manage_name = st.selectbox("수정 또는 삭제할 품목", product_names, key="unified_manage_product")
-        selected_entry = next((x for x in active_catalog if x.get("name") == selected_manage_name), None)
-        if selected_entry:
-            with st.expander("✏️ 선택 품목 정보 수정", expanded=False):
-                with st.form("unified_edit_product_form"):
-                    edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key="edit_product_name")
-                    category_index = CATEGORY_LIST.index(selected_entry.get("category")) if selected_entry.get("category") in CATEGORY_LIST else 0
-                    edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key="edit_product_category")
-                    mode_values = ["market", "manual", "mixed"]
-                    mode_labels = ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"]
-                    current_mode_index = mode_values.index(selected_entry.get("price_mode", "market")) if selected_entry.get("price_mode", "market") in mode_values else 0
-                    edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key="edit_product_mode")
-                    edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key="edit_product_unit")
-                    edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key="edit_product_supplier")
-                    save_product_edit = st.form_submit_button("수정 내용 저장", use_container_width=True)
-                if save_product_edit:
-                    clean_new_name = edited_name.strip()
-                    if not clean_new_name:
-                        st.warning("품목명을 비워둘 수 없습니다.")
-                    elif any(x.get("id") != selected_entry.get("id") and x.get("active", True) and x.get("name", "").casefold() == clean_new_name.casefold() for x in all_catalog):
-                        st.warning("이미 같은 이름의 품목이 있습니다.")
-                    else:
-                        old_name = selected_entry.get("name", "")
-                        selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[edited_mode_label], "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
-                        if old_name != clean_new_name:
-                            # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
-                            history = load_manual_price_history()
-                            for row in history:
-                                if row.get("item") == old_name:
-                                    row["item"] = clean_new_name
-                            save_manual_price_history(history)
-                            if PURCHASE_FILE.exists():
-                                records = load_purchase_records()
-                                for row in records:
-                                    if row.get("item") == old_name:
-                                        row["item"] = clean_new_name
-                                PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
-                        save_catalog(all_catalog)
-                        st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
-                        st.rerun()
-
-            st.warning("삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.")
-            confirm_delete = st.checkbox(f"'{selected_manage_name}' 품목을 삭제하겠습니다.", key=f"confirm_unified_delete_{selected_entry.get('id')}")
-            if st.button("선택 품목 삭제", type="secondary", disabled=not confirm_delete, key="unified_delete_button"):
-                for row in all_catalog:
-                    if row.get("id") == selected_entry.get("id"):
-                        row["active"] = False
-                        row["deleted_at"] = dt.datetime.now().isoformat(timespec="seconds")
-                save_catalog(all_catalog)
-                st.success(f"{selected_manage_name} 품목을 삭제 처리했습니다. 이력은 보존됩니다.")
-                st.rerun()
-
-    deleted_catalog = [x for x in all_catalog if not x.get("active", True)]
-    if deleted_catalog:
-        with st.expander(f"♻️ 삭제한 품목 복구 ({len(deleted_catalog)}개)", expanded=False):
-            restore_name = st.selectbox("복구할 품목", [x.get("name", "") for x in deleted_catalog], key="restore_product_select")
-            if st.button("선택 품목 복구", key="restore_product_button"):
-                target = next((x for x in all_catalog if x.get("name") == restore_name and not x.get("active", True)), None)
-                if target:
-                    target["active"] = True
-                    target.pop("deleted_at", None)
-                    save_catalog(all_catalog)
-                    st.success(f"{restore_name} 품목을 복구했습니다.")
+                    new_entry = {"name": manual_name.strip(), "category": manual_category, "price_mode": manual_mode, "unit": manual_unit.strip(), "supplier": manual_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds")}
+                    existing_catalog.append(new_entry)
+                    save_catalog(existing_catalog)
+                    if first_price > 0:
+                        add_manual_price(manual_name.strip(), first_price, manual_unit.strip(), first_date, manual_supplier.strip())
+                    st.success("품목 등록 완료! 홈페이지 품목 목록에 추가되었습니다.")
                     st.rerun()
 else:
-    st.info("통합 품목 등록·수정·삭제는 관리자 로그인 후 사용할 수 있습니다.")
+    st.info("직접관리 품목 등록·삭제는 관리자 로그인 후 사용할 수 있습니다.")
 
+manual_catalog = [x for x in load_catalog() if x.get("price_mode") in ("manual", "mixed")]
+if manual_catalog:
+    st.markdown("### 등록된 직접관리 품목")
+    display_catalog = []
+    for entry in manual_catalog:
+        cur = get_manual_current_price(entry.get("name", ""))
+        display_catalog.append({"품목": entry.get("name"), "카테고리": entry.get("category"), "가격관리": {"manual":"직접", "mixed":"혼합", "market":"자동"}.get(entry.get("price_mode"), entry.get("price_mode")), "규격": entry.get("unit"), "공급처": entry.get("supplier", ""), "현재가격": format_price(cur.get("price") if cur else None), "가격기준일": cur.get("effective_date") if cur else "미등록"})
+    st.dataframe(pd.DataFrame(display_catalog), use_container_width=True, hide_index=True)
+    item_to_delete = st.selectbox("삭제할 직접관리 품목", [x.get("name") for x in manual_catalog], key="delete_manual_item_select")
+    if ADMIN_MODE:
+        if st.button("선택 품목 삭제", type="secondary"):
+            remaining = [x for x in load_catalog() if x.get("name") != item_to_delete]
+            save_catalog(remaining)
+            save_manual_price_history([r for r in load_manual_price_history() if r.get("item") != item_to_delete])
+            st.success(f"{item_to_delete} 품목과 가격 이력을 삭제했습니다.")
+            st.rerun()
