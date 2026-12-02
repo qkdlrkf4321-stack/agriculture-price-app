@@ -1,4 +1,5 @@
 import json
+import base64
 import re
 import os
 import datetime as dt
@@ -469,7 +470,8 @@ st.markdown(
 }
 
 .price-card {
-    border: 1px solid #e5e7eb;
+    color: #17212b;
+    border: 1px solid #cbd2d9;
     border-radius: 12px;
     padding: 8px 9px 7px 9px;
     background: white;
@@ -541,20 +543,34 @@ div[data-testid="stTextInput"] label {
     font-size: 12px;
 }
 
-/* 모바일 전용: 품목 카드 압축 + 사진/아이콘 */
+/* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
+.mobile-produce-card { display:flex; align-items:center; gap:10px; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
+.mobile-produce-photo { width:64px; min-width:64px; height:64px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; }
+.mobile-produce-photo img { width:100%; height:100%; object-fit:contain; display:block; }
+.mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
+.mobile-produce-info { flex:1; min-width:0; }
+.mobile-produce-name { font-size:17px; font-weight:900; line-height:1.2; color:#111827; }
+.mobile-produce-spec { font-size:12px; color:#4b5563; font-weight:650; margin-top:4px; }
+.mobile-produce-pricebox { text-align:right; min-width:105px; }
+.mobile-produce-price { font-size:18px; font-weight:900; color:#111827; white-space:nowrap; }
+.mobile-produce-change { display:inline-block; font-size:12px; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
+.mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
+/* Streamlit 상세 버튼도 낮고 진하게 */
+div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-bottom:3px; font-size:13px; font-weight:800; }
+
+/* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
+  div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] { flex:1 1 100% !important; width:100% !important; min-width:100% !important; }
   .section-title { font-size: 21px !important; margin-top: 8px !important; }
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
-  .mobile-produce-card { display:flex; align-items:center; gap:9px; border:1px solid #e2e5e9; border-radius:12px; padding:9px 8px; margin:0 0 7px 0; background:var(--background-color,#fff); }
-  .mobile-produce-photo { width:48px; min-width:48px; height:48px; display:flex; align-items:center; justify-content:center; font-size:34px; background:#f5f8f2; border-radius:10px; }
-  .mobile-produce-info { flex:1; min-width:0; }
-  .mobile-produce-name { font-size:16px; font-weight:800; line-height:1.15; }
-  .mobile-produce-spec { font-size:10px; color:#8b9299; margin-top:3px; }
-  .mobile-produce-pricebox { text-align:right; min-width:100px; }
-  .mobile-produce-price { font-size:16px; font-weight:850; white-space:nowrap; }
-  .mobile-produce-change { display:inline-block; font-size:11px; font-weight:700; margin-top:3px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
-  .mobile-produce-detail { font-size:11px; color:#176b35; font-weight:700; white-space:nowrap; padding-left:3px; }
+  .mobile-produce-card { gap:9px; padding:7px 8px; min-height:70px; }
+  .mobile-produce-photo { width:56px; min-width:56px; height:56px; }
+  .mobile-produce-pricebox { min-width:95px; }
+  .mobile-produce-price { font-size:16px; }
+  .mobile-produce-name { font-size:16px; }
+  .mobile-produce-spec { font-size:11px; }
 }
 </style>
 """,
@@ -1619,6 +1635,35 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# 상단 고객 문의 바로가기
+CONTACT_TEL = "tel:+821098198543"
+CONTACT_SMS = "sms:+821098198543?body=" + __import__("urllib.parse").parse.quote("안녕하세요. 농산물 시세 문의드립니다.")
+KAKAO_CHANNEL_URL = ""  # 카카오톡 채널 URL을 받으면 연결합니다.
+
+st.markdown("""<style>
+.contact-bar { display:flex; gap:10px; width:100%; margin:4px 0 18px 0; }
+.contact-link { flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
+  min-height:48px; border-radius:12px; border:1px solid #d7e0e8; text-decoration:none !important;
+  font-size:16px; font-weight:850; color:#17212b !important; background:#f8fafc; }
+.contact-link.phone { background:#eaf3ff; border-color:#b8d5ff; color:#1454a3 !important; }
+.contact-link.sms { background:#eef9f0; border-color:#bfe5c5; color:#17652b !important; }
+.contact-link.kakao { background:#fff4c2; border-color:#f4dc76; color:#3b2d00 !important; }
+.contact-link.disabled { opacity:.58; cursor:not-allowed; }
+@media (max-width:600px) { .contact-bar { gap:6px; } .contact-link { min-height:44px; font-size:13px; gap:4px; } }
+</style>""", unsafe_allow_html=True)
+if KAKAO_CHANNEL_URL:
+    kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank">💬 카카오톡 문의</a>'
+else:
+    kakao_html = '<span class="contact-link kakao disabled" title="카카오톡 채널 주소 설정이 필요합니다">💬 카카오톡 문의</span>'
+st.markdown(
+    f'<div class="contact-bar">'
+    f'<a class="contact-link phone" href="{CONTACT_TEL}">📞 전화 문의</a>'
+    f'{kakao_html}'
+    f'<a class="contact-link sms" href="{CONTACT_SMS}">✉️ 문자 문의</a>'
+    f'</div>',
+    unsafe_allow_html=True,
+)
+
 st.markdown(
     '<div class="info-box">'
     '💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. '
@@ -1822,14 +1867,22 @@ if search_text.strip():
     display_items = [item for item in display_items if keyword in clean_text(item) or any(keyword in clean_text(alias) for alias in ITEM_ALIASES.get(item, []))]
 
 
-# 품목별 모바일 썸네일(우선 시각 구분용 아이콘, 추후 실제 사진으로 교체 가능)
-PRODUCE_THUMBNAILS = {
-    "시금치":"🥬", "열무":"🌱", "미나리":"🌿", "양파":"🧅", "대파":"🌱", "쪽파":"🌿",
-    "감자":"🥔", "당근":"🥕", "배추":"🥬", "무":"🥕", "양배추":"🥬", "오이":"🥒",
-    "애호박":"🥒", "가지":"🍆", "고추":"🌶️", "깐마늘":"🧄", "마늘":"🧄", "생강":"🫚",
-    "상추":"🥬", "깻잎":"🍃", "부추":"🌿", "버섯":"🍄", "콩나물":"🌱", "숙주":"🌱",
-    "두부":"⬜", "묵":"⬜", "계란":"🥚", "알배기배추":"🥬", "봄동":"🥬",
+# 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
+PRODUCE_PHOTOS = {
+    "양파":"onion", "대파":"scallion", "쪽파":"scallion", "감자":"potato", "당근":"carrot",
+    "알배기배추":"napa_cabbage", "배추":"napa_cabbage", "봄동":"napa_cabbage", "무":"radish",
+    "양배추":"cabbage", "오이":"cucumber", "애호박":"zucchini", "시금치":"spinach",
+    "상추":"lettuce", "깻잎":"perilla", "부추":"chives", "열무":"young_radish",
+    "얼갈이":"young_radish", "브로콜리":"broccoli", "미나리":"crown_daisy",
 }
+
+@st.cache_data(show_spinner=False)
+def produce_photo_data_uri(photo_name):
+    photo_path = Path(__file__).parent / "assets" / "produce" / f"{photo_name}.webp"
+    if not photo_path.exists():
+        return ""
+    encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
+    return f"data:image/webp;base64,{encoded}"
 
 # ============================================================
 # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
@@ -1842,7 +1895,9 @@ for row_start in range(0, len(display_items), 3):
             custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
             representative = choose_representative_spec(item)
             info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
-            emoji = PRODUCE_THUMBNAILS.get(item, "🥦")
+            photo_key = PRODUCE_PHOTOS.get(item)
+            photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
+            photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
             if custom_item:
                 current_manual = get_manual_current_price(item)
                 price_value = current_manual.get("price") if current_manual else None
@@ -1864,12 +1919,11 @@ for row_start in range(0, len(display_items), 3):
             # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
             price_label = format_price(price_value) if price_value else "시세 미제공"
             st.markdown(
-                f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{emoji}</div>'
+                f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
                 f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
                 f'<div class="mobile-produce-spec">{spec_label}</div></div>'
                 f'<div class="mobile-produce-pricebox"><div class="mobile-produce-price">{price_label}</div>'
-                f'<div class="mobile-produce-change">{change_text}</div></div>'
-                f'<div class="mobile-produce-detail">상세 ›</div></div>',
+                f'<div class="mobile-produce-change">{change_text}</div></div></div>',
                 unsafe_allow_html=True,
             )
             if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
