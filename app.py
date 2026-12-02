@@ -1638,7 +1638,7 @@ st.markdown(
 # 상단 고객 문의 바로가기
 CONTACT_TEL = "tel:+821098198543"
 CONTACT_SMS = "sms:+821098198543?body=" + __import__("urllib.parse").parse.quote("안녕하세요. 농산물 시세 문의드립니다.")
-KAKAO_CHANNEL_URL = ""  # 카카오톡 채널 URL을 받으면 연결합니다.
+KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"  # 사용자 제공 카카오톡 채널 채팅 URL
 
 st.markdown("""<style>
 .contact-bar { display:flex; gap:10px; width:100%; margin:4px 0 18px 0; }
