@@ -362,6 +362,12 @@ def load_catalog():
         return []
 
 def save_catalog(items):
+    # 모든 품목에 고유 ID와 활성 상태를 부여합니다. 삭제는 물리 삭제 대신 비활성 처리합니다.
+    for item in items:
+        if not item.get("id"):
+            item["id"] = str(uuid.uuid4())
+        if "active" not in item:
+            item["active"] = True
     CATALOG_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def load_manual_price_history():
@@ -405,23 +411,31 @@ MANUAL_STARTER_ITEMS = {
 }
 
 def ensure_starter_catalog():
+    """초기 품목은 최초 한 번만 등록합니다. 비활성(삭제)된 품목은 다시 살리지 않습니다."""
     catalog = load_catalog()
-    known = {x.get("name") for x in catalog}
+    known = {x.get("name") for x in catalog if x.get("name")}
+    changed = False
     for item, category in CORE_MARKET_CATEGORIES.items():
         if item not in known:
-            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
-            known.add(item)
+            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
+            known.add(item); changed = True
     for item, category in MANUAL_STARTER_ITEMS.items():
         if item not in known:
-            catalog.append({"name": item, "category": category, "price_mode": "manual", "unit": "", "supplier": "", "created_at": "기본등록"})
-            known.add(item)
-    # 추가 농산물 후보는 우선 시장시세 연동 대상으로 등록. 실제 가격 데이터가 없는 품목은 가격 표시 없이 안내됩니다.
+            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "manual", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
+            known.add(item); changed = True
     for item in TARGET_ITEMS:
         if item not in known:
             category = CATEGORY_MAP.get(item, "수입+국산 반찬")
-            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
-            known.add(item)
-    save_catalog(catalog)
+            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
+            known.add(item); changed = True
+    # 기존 카탈로그를 ID 기반으로 점진 이전
+    for item in catalog:
+        if not item.get("id"):
+            item["id"] = str(uuid.uuid4()); changed = True
+        if "active" not in item:
+            item["active"] = True; changed = True
+    if changed or not CATALOG_FILE.exists():
+        save_catalog(catalog)
 
 ensure_starter_catalog()
 
@@ -1948,9 +1962,9 @@ if search_submitted:
 
 search_text = st.session_state.home_search_query
 
-catalog_items = load_catalog()
+catalog_items = [x for x in load_catalog() if x.get("active", True)]
 manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-display_items = list(dict.fromkeys(TARGET_ITEMS + [x.get("name", "") for x in catalog_items if x.get("name")]))
+display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
 # 카테고리 선택을 드롭다운 대신 버튼형으로 표시
 if "home_category_filter" not in st.session_state:
     st.session_state.home_category_filter = "전체"
@@ -2110,54 +2124,126 @@ for row_start in range(0, len(display_items), 3):
 
 
 # ============================================================
-# 직접 관리 품목 등록 / 편집
+# 통합 품목 관리 (기본 품목 + 직접 등록 품목)
 # ============================================================
 st.divider()
-st.markdown("## ✍️ 직접 입력 가격 품목 관리")
-st.caption("시장 경매 데이터가 없는 공산품·고정 공급가·계약 품목을 등록하고 가격 이력을 관리합니다.")
+st.markdown("## 🧺 통합 품목 관리")
+st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
+
+all_catalog = load_catalog()
+active_catalog = [x for x in all_catalog if x.get("active", True)]
+
 if ADMIN_MODE:
-    with st.expander("새 직접관리 품목 등록", expanded=False):
-        with st.form("new_manual_item_form"):
-            manual_name = st.text_input("품목명", placeholder="예: 식용유, 비닐봉투, 깐마늘")
-            manual_category = st.selectbox("카테고리", CATEGORY_LIST)
-            manual_mode_label = st.selectbox("가격 관리 방식", ["직접 단가 관리", "시장시세 자동 연동", "시장시세 + 직접단가 혼합"])
-            manual_mode = {"직접 단가 관리":"manual", "시장시세 자동 연동":"market", "시장시세 + 직접단가 혼합":"mixed"}[manual_mode_label]
-            manual_unit = st.text_input("규격 / 단위", placeholder="예: 18L, 1개, 10kg, 1박스")
-            manual_supplier = st.text_input("공급처 (선택)")
-            first_price = st.number_input("현재 가격 (원)", min_value=0, step=100)
-            first_date = st.date_input("가격 적용일", value=dt.date.today(), key="new_manual_item_date")
-            add_item_submit = st.form_submit_button("품목 등록")
-        if add_item_submit:
-            if not manual_name.strip() or not manual_unit.strip():
-                st.warning("품목명과 규격을 입력해 주세요.")
+    with st.expander("➕ 새 품목 등록", expanded=False):
+        with st.form("unified_new_product_form"):
+            new_name = st.text_input("품목명", placeholder="예: 대란, 특란, 깐마늘")
+            new_category = st.selectbox("카테고리", CATEGORY_LIST, key="unified_new_category")
+            new_mode_label = st.selectbox("가격 관리 방식", ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"], key="unified_new_mode")
+            new_mode = {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[new_mode_label]
+            new_unit = st.text_input("규격 / 단위", placeholder="예: 5판=1묶음, 10kg, 1박스")
+            new_supplier = st.text_input("공급처 (선택)")
+            new_price = st.number_input("초기 기준가격 (선택, 원)", min_value=0, step=100, key="unified_new_price")
+            new_price_date = st.date_input("가격 적용일", value=dt.date.today(), key="unified_new_price_date")
+            create_product = st.form_submit_button("품목 등록", use_container_width=True)
+        if create_product:
+            clean_name = new_name.strip()
+            if not clean_name:
+                st.warning("품목명을 입력해 주세요.")
+            elif any(x.get("name", "").casefold() == clean_name.casefold() and x.get("active", True) for x in all_catalog):
+                st.warning("같은 이름의 활성 품목이 이미 있습니다. 기존 품목을 복구하거나 수정해 주세요.")
             else:
-                existing_catalog = load_catalog()
-                if any(x.get("name") == manual_name.strip() for x in existing_catalog):
-                    st.warning("이미 등록된 품목명입니다.")
+                # 과거에 삭제된 동일 이름 품목이 있으면 해당 레코드를 복구해 ID와 이력을 유지합니다.
+                deleted_match = next((x for x in all_catalog if x.get("name", "").casefold() == clean_name.casefold() and not x.get("active", True)), None)
+                if deleted_match:
+                    deleted_match.update({"name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "active": True, "deleted_at": ""})
                 else:
-                    new_entry = {"name": manual_name.strip(), "category": manual_category, "price_mode": manual_mode, "unit": manual_unit.strip(), "supplier": manual_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds")}
-                    existing_catalog.append(new_entry)
-                    save_catalog(existing_catalog)
-                    if first_price > 0:
-                        add_manual_price(manual_name.strip(), first_price, manual_unit.strip(), first_date, manual_supplier.strip())
-                    st.success("품목 등록 완료! 홈페이지 품목 목록에 추가되었습니다.")
+                    all_catalog.append({"id": str(uuid.uuid4()), "name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds"), "active": True})
+                save_catalog(all_catalog)
+                if new_price > 0:
+                    add_manual_price(clean_name, int(new_price), new_unit.strip(), new_price_date, new_supplier.strip())
+                st.success(f"{clean_name} 품목을 등록했습니다.")
+                st.rerun()
+
+    if active_catalog:
+        display_rows = []
+        for entry in active_catalog:
+            current = get_manual_current_price(entry.get("name", "")) if entry.get("price_mode") in ("manual", "mixed") else None
+            display_rows.append({
+                "품목": entry.get("name", ""),
+                "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
+                "카테고리": entry.get("category", ""),
+                "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(entry.get("price_mode"), entry.get("price_mode", "")),
+                "규격": entry.get("unit", ""),
+                "공급처": entry.get("supplier", ""),
+                "현재가격": format_price(current.get("price") if current else None) if current else "시세 자동조회 / 미등록",
+            })
+        st.dataframe(pd.DataFrame(display_rows), use_container_width=True, hide_index=True)
+
+        product_names = [x.get("name", "") for x in active_catalog]
+        selected_manage_name = st.selectbox("수정 또는 삭제할 품목", product_names, key="unified_manage_product")
+        selected_entry = next((x for x in active_catalog if x.get("name") == selected_manage_name), None)
+        if selected_entry:
+            with st.expander("✏️ 선택 품목 정보 수정", expanded=False):
+                with st.form("unified_edit_product_form"):
+                    edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key="edit_product_name")
+                    category_index = CATEGORY_LIST.index(selected_entry.get("category")) if selected_entry.get("category") in CATEGORY_LIST else 0
+                    edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key="edit_product_category")
+                    mode_values = ["market", "manual", "mixed"]
+                    mode_labels = ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"]
+                    current_mode_index = mode_values.index(selected_entry.get("price_mode", "market")) if selected_entry.get("price_mode", "market") in mode_values else 0
+                    edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key="edit_product_mode")
+                    edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key="edit_product_unit")
+                    edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key="edit_product_supplier")
+                    save_product_edit = st.form_submit_button("수정 내용 저장", use_container_width=True)
+                if save_product_edit:
+                    clean_new_name = edited_name.strip()
+                    if not clean_new_name:
+                        st.warning("품목명을 비워둘 수 없습니다.")
+                    elif any(x.get("id") != selected_entry.get("id") and x.get("active", True) and x.get("name", "").casefold() == clean_new_name.casefold() for x in all_catalog):
+                        st.warning("이미 같은 이름의 품목이 있습니다.")
+                    else:
+                        old_name = selected_entry.get("name", "")
+                        selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[edited_mode_label], "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
+                        if old_name != clean_new_name:
+                            # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
+                            history = load_manual_price_history()
+                            for row in history:
+                                if row.get("item") == old_name:
+                                    row["item"] = clean_new_name
+                            save_manual_price_history(history)
+                            if PURCHASE_FILE.exists():
+                                records = load_purchase_records()
+                                for row in records:
+                                    if row.get("item") == old_name:
+                                        row["item"] = clean_new_name
+                                PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+                        save_catalog(all_catalog)
+                        st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
+                        st.rerun()
+
+            st.warning("삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.")
+            confirm_delete = st.checkbox(f"'{selected_manage_name}' 품목을 삭제하겠습니다.", key="confirm_unified_delete")
+            if st.button("선택 품목 삭제", type="secondary", disabled=not confirm_delete, key="unified_delete_button"):
+                for row in all_catalog:
+                    if row.get("id") == selected_entry.get("id"):
+                        row["active"] = False
+                        row["deleted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+                save_catalog(all_catalog)
+                st.success(f"{selected_manage_name} 품목을 삭제 처리했습니다. 이력은 보존됩니다.")
+                st.rerun()
+
+    deleted_catalog = [x for x in all_catalog if not x.get("active", True)]
+    if deleted_catalog:
+        with st.expander(f"♻️ 삭제한 품목 복구 ({len(deleted_catalog)}개)", expanded=False):
+            restore_name = st.selectbox("복구할 품목", [x.get("name", "") for x in deleted_catalog], key="restore_product_select")
+            if st.button("선택 품목 복구", key="restore_product_button"):
+                target = next((x for x in all_catalog if x.get("name") == restore_name and not x.get("active", True)), None)
+                if target:
+                    target["active"] = True
+                    target.pop("deleted_at", None)
+                    save_catalog(all_catalog)
+                    st.success(f"{restore_name} 품목을 복구했습니다.")
                     st.rerun()
 else:
-    st.info("직접관리 품목 등록·삭제는 관리자 로그인 후 사용할 수 있습니다.")
+    st.info("통합 품목 등록·수정·삭제는 관리자 로그인 후 사용할 수 있습니다.")
 
-manual_catalog = [x for x in load_catalog() if x.get("price_mode") in ("manual", "mixed")]
-if manual_catalog:
-    st.markdown("### 등록된 직접관리 품목")
-    display_catalog = []
-    for entry in manual_catalog:
-        cur = get_manual_current_price(entry.get("name", ""))
-        display_catalog.append({"품목": entry.get("name"), "카테고리": entry.get("category"), "가격관리": {"manual":"직접", "mixed":"혼합", "market":"자동"}.get(entry.get("price_mode"), entry.get("price_mode")), "규격": entry.get("unit"), "공급처": entry.get("supplier", ""), "현재가격": format_price(cur.get("price") if cur else None), "가격기준일": cur.get("effective_date") if cur else "미등록"})
-    st.dataframe(pd.DataFrame(display_catalog), use_container_width=True, hide_index=True)
-    item_to_delete = st.selectbox("삭제할 직접관리 품목", [x.get("name") for x in manual_catalog], key="delete_manual_item_select")
-    if ADMIN_MODE:
-        if st.button("선택 품목 삭제", type="secondary"):
-            remaining = [x for x in load_catalog() if x.get("name") != item_to_delete]
-            save_catalog(remaining)
-            save_manual_price_history([r for r in load_manual_price_history() if r.get("item") != item_to_delete])
-            st.success(f"{item_to_delete} 품목과 가격 이력을 삭제했습니다.")
-            st.rerun()
