@@ -719,6 +719,8 @@ def load_data():
     df["item"] = df["item"].fillna("").astype(str).str.strip()
     df["grade"] = df["grade"].fillna("").astype(str).str.strip()
     df["unit"] = df["unit"].fillna("").astype(str).str.strip()
+    # 품목명을 매번 전체 행에 apply하지 않도록 정규화 키를 한 번만 생성합니다.
+    df["item_key"] = df["item"].map(clean_text)
 
     df["date"] = pd.to_datetime(df["date"], errors="coerce")
 
@@ -737,6 +739,23 @@ def load_data():
 
 
 df = load_data()
+
+# 품목별 행 인덱스: 검색/상세/구매가격 조회 때 전체 시세표를 반복 스캔하지 않습니다.
+if not df.empty:
+    _df_item_groups = {key: group for key, group in df.groupby("item_key", sort=False)}
+else:
+    _df_item_groups = {}
+
+
+def get_item_rows(display_item):
+    keys = list(dict.fromkeys(clean_text(name) for name in actual_item_names(display_item)))
+    frames = [_df_item_groups[key] for key in keys if key in _df_item_groups]
+    if not frames:
+        return df.iloc[0:0].copy()
+    if len(frames) == 1:
+        return frames[0]
+    return pd.concat(frames, ignore_index=False).drop_duplicates().copy()
+
 
 if df.empty:
     st.error("가격 데이터가 아직 준비되지 않았습니다.")
@@ -787,9 +806,7 @@ sales_date_text = sales_date.strftime("%Y.%m.%d")
 # ============================================================
 
 def choose_representative_spec(display_item):
-    item_df = df[
-        df["item"].apply(lambda x: item_matches(x, display_item))
-    ].copy()
+    item_df = get_item_rows(display_item).copy()
 
     if item_df.empty:
         return None
@@ -881,9 +898,7 @@ def get_price_info(display_item, grade, unit):
     같은 날짜에 여러 경락행이 있으면 먼저 '하루 평균'을 만들고,
     그 하루 평균을 기준으로 전 경매 대비와 최근 7회 평균을 계산합니다.
     """
-    item_df = df[
-        df["item"].apply(lambda x: item_matches(x, display_item))
-    ].copy()
+    item_df = get_item_rows(display_item).copy()
 
     if item_df.empty:
         return None
@@ -964,9 +979,7 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     예: 10/1 구매 → 9/30 저녁 경매가격.
     휴장일이면 그보다 앞선 최근 실제 경매일을 사용합니다.
     """
-    item_df = df[
-        df["item"].apply(lambda x: item_matches(x, display_item))
-    ].copy()
+    item_df = get_item_rows(display_item).copy()
 
     if item_df.empty:
         return None
@@ -1263,11 +1276,7 @@ if st.session_state.selected_item:
             st.dataframe(pd.DataFrame(mixed_history).sort_values("effective_date", ascending=False)[["effective_date", "price", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "price":"가격", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
         st.divider()
 
-    item_df = df[
-        df["item"].apply(
-            lambda x: item_matches(x, selected_item)
-        )
-    ].copy()
+    item_df = get_item_rows(selected_item).copy()
 
     if item_df.empty:
         st.warning("해당 품목의 가격 데이터가 없습니다.")
@@ -1839,10 +1848,26 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-search_text = st.text_input(
-    "품목 검색",
-    placeholder="양파, 대파, 오이 등을 검색해보세요.",
-)
+if "home_search_query" not in st.session_state:
+    st.session_state.home_search_query = ""
+
+with st.form("home_search_form", clear_on_submit=False):
+    _search_col, _submit_col = st.columns([8, 1])
+    with _search_col:
+        search_input = st.text_input(
+            "품목 검색",
+            value=st.session_state.home_search_query,
+            placeholder="양파, 대파, 오이 등을 검색해보세요.",
+            key="home_search_input",
+        )
+    with _submit_col:
+        st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+        search_submitted = st.form_submit_button("검색", use_container_width=True)
+
+if search_submitted:
+    st.session_state.home_search_query = search_input.strip()
+
+search_text = st.session_state.home_search_query
 
 catalog_items = load_catalog()
 manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
@@ -1872,9 +1897,15 @@ st.caption(f"현재 선택: {category_filter}")
 if category_filter != "전체":
     display_items = [item for item in display_items if (next((x.get("category") for x in catalog_items if x.get("name") == item), CATEGORY_MAP.get(item, "기타")) == category_filter)]
 
-if search_text.strip():
+if search_text:
     keyword = clean_text(search_text)
-    display_items = [item for item in display_items if keyword in clean_text(item) or any(keyword in clean_text(alias) for alias in ITEM_ALIASES.get(item, []))]
+    # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
+    filtered_items = []
+    for item in display_items:
+        searchable_names = [item, *ITEM_ALIASES.get(item, [])]
+        if any(keyword in clean_text(name) for name in searchable_names):
+            filtered_items.append(item)
+    display_items = filtered_items
 
 
 # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
