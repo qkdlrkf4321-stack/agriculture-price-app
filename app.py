@@ -196,64 +196,181 @@ def purchase_record_key(record):
     )
 
 
-def load_purchase_records():
-    """저장된 구매기록을 불러오고 완전히 같은 중복 기록은 하나로 정리합니다."""
-    if not PURCHASE_FILE.exists():
+def get_supabase_config():
+    """Streamlit Secrets 또는 환경변수에서 서버 전용 Supabase 설정을 읽습니다."""
+    try:
+        url = st.secrets.get("SUPABASE_URL", "") or st.secrets.get("supabase_url", "")
+        secret = st.secrets.get("SUPABASE_SECRET_KEY", "") or st.secrets.get("supabase_secret_key", "")
+    except Exception:
+        url, secret = "", ""
+    url = url or os.environ.get("SUPABASE_URL", "")
+    secret = secret or os.environ.get("SUPABASE_SECRET_KEY", "")
+    return str(url).rstrip("/"), str(secret)
+
+
+def supabase_request(method, path="", *, params=None, payload=None, prefer=None):
+    """Supabase REST API 호출. Secret Key는 Streamlit 서버에서만 사용합니다."""
+    import requests
+    url, secret = get_supabase_config()
+    if not url or not secret:
+        raise RuntimeError("Supabase 설정이 없습니다. SUPABASE_URL과 SUPABASE_SECRET_KEY를 등록하세요.")
+    headers = {
+        "apikey": secret,
+        "Authorization": f"Bearer {secret}",
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    response = requests.request(
+        method,
+        f"{url}/rest/v1/{path}",
+        headers=headers,
+        params=params,
+        json=payload,
+        timeout=(5, 20),
+    )
+    if response.status_code >= 400:
+        raise RuntimeError(f"Supabase 요청 오류 ({response.status_code}): {response.text[:500]}")
+    if not response.text.strip():
+        return []
+    try:
+        return response.json()
+    except ValueError:
         return []
 
+
+def purchase_record_to_db(record):
+    """purchase_records 테이블에 실제 존재하는 컬럼만 전송합니다."""
+    fields = (
+        "purchase_date", "item", "grade", "unit", "purchase_price",
+        "market_price", "market_auction_date", "difference",
+        "difference_percent", "saved_at",
+    )
+    return {key: record.get(key) for key in fields if record.get(key) is not None}
+
+
+def load_local_purchase_records():
+    if not PURCHASE_FILE.exists():
+        return []
     try:
         data = json.loads(PURCHASE_FILE.read_text(encoding="utf-8"))
-        if not isinstance(data, list):
-            return []
-
-        unique = []
-        seen = set()
-
-        for record in data:
-            if not isinstance(record, dict):
-                continue
-
-            key = purchase_record_key(record)
-            if key in seen:
-                continue
-
-            seen.add(key)
-            unique.append(record)
-
-        return unique
+        return data if isinstance(data, list) else []
     except Exception:
         return []
 
 
+def load_purchase_records():
+    """Supabase에서 구매기록을 읽습니다. 연결 설정 전에는 기존 JSON 파일을 사용합니다."""
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            rows = supabase_request(
+                "GET", "purchase_records",
+                params={"select": "*", "order": "purchase_date.desc,saved_at.desc"},
+            )
+            # 이전 배포의 로컬 JSON이 남아 있으면 DB에 없는 기록만 보충 이관합니다.
+            # 일부 이관 중 통신이 끊겨도 다음 실행에서 중복 없이 이어집니다.
+            if not st.session_state.get("purchase_records_migration_checked", False):
+                local_rows = load_local_purchase_records()
+                existing_keys = {purchase_record_key(row) for row in rows if isinstance(row, dict)}
+                migrated_any = False
+                for row in local_rows:
+                    if not isinstance(row, dict) or purchase_record_key(row) in existing_keys:
+                        continue
+                    supabase_request("POST", "purchase_records", payload=purchase_record_to_db(row), prefer="return=minimal")
+                    existing_keys.add(purchase_record_key(row))
+                    migrated_any = True
+                st.session_state.purchase_records_migration_checked = True
+                if migrated_any:
+                    rows = supabase_request(
+                        "GET", "purchase_records",
+                        params={"select": "*", "order": "purchase_date.desc,saved_at.desc"},
+                    )
+            unique, seen = [], set()
+            for record in rows if isinstance(rows, list) else []:
+                if not isinstance(record, dict):
+                    continue
+                key = purchase_record_key(record)
+                if key in seen:
+                    continue
+                seen.add(key)
+                unique.append(record)
+            return unique
+        except Exception as exc:
+            st.error(f"Supabase 구매기록 조회/이관 실패: {exc}")
+            return []
+
+    # Supabase 설정을 아직 하지 않은 개발/로컬 실행 환경의 호환 저장소
+    data = load_local_purchase_records()
+    unique, seen = [], set()
+    for record in data:
+        if not isinstance(record, dict):
+            continue
+        key = purchase_record_key(record)
+        if key not in seen:
+            seen.add(key)
+            unique.append(record)
+    return unique
+
+
 def delete_purchase_record(index):
-    """구매기록의 지정된 항목을 삭제합니다."""
+    """현재 목록에서 선택한 구매기록을 삭제합니다."""
     records = load_purchase_records()
-    if 0 <= index < len(records):
-        records.pop(index)
-        PURCHASE_FILE.write_text(
-            json.dumps(records, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        return True
-    return False
+    if not (0 <= index < len(records)):
+        return False
+    record = records[index]
+    url, secret = get_supabase_config()
+    if url and secret:
+        record_id = record.get("id")
+        if record_id is None:
+            return False
+        try:
+            supabase_request("DELETE", "purchase_records", params={"id": f"eq.{record_id}"}, prefer="return=minimal")
+            return True
+        except Exception as exc:
+            st.error(f"Supabase 구매기록 삭제 실패: {exc}")
+            return False
+    records.pop(index)
+    PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    return True
 
 
 def save_purchase_record(record):
-    """같은 구매내용이 이미 있으면 다시 저장하지 않습니다."""
+    """중복 구매기록을 방지한 뒤 Supabase 또는 로컬 JSON에 저장합니다."""
     records = load_purchase_records()
     new_key = purchase_record_key(record)
-
-    for existing in records:
-        if purchase_record_key(existing) == new_key:
+    if any(purchase_record_key(existing) == new_key for existing in records):
+        return False
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            supabase_request("POST", "purchase_records", payload=purchase_record_to_db(record), prefer="return=minimal")
+            return True
+        except Exception as exc:
+            st.error(f"Supabase 구매기록 저장 실패: {exc}")
             return False
-
     records.append(record)
-
-    PURCHASE_FILE.write_text(
-        json.dumps(records, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
     return True
+
+
+def rename_purchase_item(old_name, new_name):
+    """품목명 변경 시 구매기록의 품목명도 함께 변경합니다."""
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            supabase_request("PATCH", "purchase_records", params={"item": f"eq.{old_name}"}, payload={"item": new_name}, prefer="return=minimal")
+        except Exception as exc:
+            st.error(f"Supabase 구매기록 품목명 변경 실패: {exc}")
+        return
+    records = load_local_purchase_records()
+    changed = False
+    for row in records:
+        if row.get("item") == old_name:
+            row["item"] = new_name
+            changed = True
+    if changed:
+        PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 # ============================================================
@@ -2212,12 +2329,7 @@ if ADMIN_MODE:
                                 if row.get("item") == old_name:
                                     row["item"] = clean_new_name
                             save_manual_price_history(history)
-                            if PURCHASE_FILE.exists():
-                                records = load_purchase_records()
-                                for row in records:
-                                    if row.get("item") == old_name:
-                                        row["item"] = clean_new_name
-                                PURCHASE_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+                            rename_purchase_item(old_name, clean_new_name)
                         save_catalog(all_catalog)
                         st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
                         st.rerun()
