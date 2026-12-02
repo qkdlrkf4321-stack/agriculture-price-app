@@ -540,6 +540,22 @@ div[data-testid="stTextInput"] label {
     color: #888;
     font-size: 12px;
 }
+
+/* 모바일 전용: 품목 카드 압축 + 사진/아이콘 */
+@media (max-width: 768px) {
+  .section-title { font-size: 21px !important; margin-top: 8px !important; }
+  .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
+  div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
+  .mobile-produce-card { display:flex; align-items:center; gap:9px; border:1px solid #e2e5e9; border-radius:12px; padding:9px 8px; margin:0 0 7px 0; background:var(--background-color,#fff); }
+  .mobile-produce-photo { width:48px; min-width:48px; height:48px; display:flex; align-items:center; justify-content:center; font-size:34px; background:#f5f8f2; border-radius:10px; }
+  .mobile-produce-info { flex:1; min-width:0; }
+  .mobile-produce-name { font-size:16px; font-weight:800; line-height:1.15; }
+  .mobile-produce-spec { font-size:10px; color:#8b9299; margin-top:3px; }
+  .mobile-produce-pricebox { text-align:right; min-width:100px; }
+  .mobile-produce-price { font-size:16px; font-weight:850; white-space:nowrap; }
+  .mobile-produce-change { display:inline-block; font-size:11px; font-weight:700; margin-top:3px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
+  .mobile-produce-detail { font-size:11px; color:#176b35; font-weight:700; white-space:nowrap; padding-left:3px; }
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -1806,8 +1822,17 @@ if search_text.strip():
     display_items = [item for item in display_items if keyword in clean_text(item) or any(keyword in clean_text(alias) for alias in ITEM_ALIASES.get(item, []))]
 
 
+# 품목별 모바일 썸네일(우선 시각 구분용 아이콘, 추후 실제 사진으로 교체 가능)
+PRODUCE_THUMBNAILS = {
+    "시금치":"🥬", "열무":"🌱", "미나리":"🌿", "양파":"🧅", "대파":"🌱", "쪽파":"🌿",
+    "감자":"🥔", "당근":"🥕", "배추":"🥬", "무":"🥕", "양배추":"🥬", "오이":"🥒",
+    "애호박":"🥒", "가지":"🍆", "고추":"🌶️", "깐마늘":"🧄", "마늘":"🧄", "생강":"🫚",
+    "상추":"🥬", "깻잎":"🍃", "부추":"🌿", "버섯":"🍄", "콩나물":"🌱", "숙주":"🌱",
+    "두부":"⬜", "묵":"⬜", "계란":"🥚", "알배기배추":"🥬", "봄동":"🥬",
+}
+
 # ============================================================
-# 압축형 카드 출력: 한 화면에 더 많은 품목을 보여주도록 크기 축소
+# 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
 for row_start in range(0, len(display_items), 3):
     cols = st.columns(3)
     pair = display_items[row_start:row_start + 3]
@@ -1815,47 +1840,41 @@ for row_start in range(0, len(display_items), 3):
     for col, item in zip(cols, pair):
         with col:
             custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
-            with st.container(border=True):
-                left, right = st.columns([1.35, 1])
-                with left:
-                    st.markdown(f'<div class="item-name">{item}</div>', unsafe_allow_html=True)
-                    if custom_item:
-                        mode_label = "혼합관리" if custom_item.get("price_mode") == "mixed" else "직접관리"
-                        spec_label = custom_item.get("unit", "규격 미입력")
-                        st.markdown(f'<div class="item-spec">{custom_item.get("category", "기타")} · {spec_label} · {mode_label}</div>', unsafe_allow_html=True)
-                    else:
-                        representative = choose_representative_spec(item)
-                        if representative:
-                            st.markdown(f'<div class="item-spec">{representative["grade"]} · {representative["unit"]}</div>', unsafe_allow_html=True)
-                        else:
-                            st.markdown('<div class="item-spec">시장 시세</div>', unsafe_allow_html=True)
-                with right:
-                    if custom_item:
-                        current_manual = get_manual_current_price(item)
-                        price_value = current_manual.get("price") if current_manual else None
-                        st.markdown(f'<div class="item-price">{format_price(price_value)}</div>', unsafe_allow_html=True)
-                        date_label = current_manual.get("effective_date", "가격 미등록") if current_manual else "가격 미등록"
-                        st.markdown(f'<div class="item-change">✍️ {date_label}</div>', unsafe_allow_html=True)
-                    else:
-                        representative = choose_representative_spec(item)
-                        info = get_price_info(item, representative["grade"], representative["unit"]) if representative else None
-                        if info:
-                            st.markdown(f'<div class="item-price">{format_price(info["current_price"])}</div>', unsafe_allow_html=True)
-                            change = info.get("previous_change")
-                            if change is None:
-                                change_text = "변동 정보 없음"
-                            elif change > 0:
-                                change_text = f"🔴 +{change:.1f}%"
-                            elif change < 0:
-                                change_text = f"🔵 {change:.1f}%"
-                            else:
-                                change_text = "⚪ 보합"
-                            st.markdown(f'<div class="item-change">{change_text}</div>', unsafe_allow_html=True)
-                        else:
-                            st.markdown('<div class="item-spec">시세 미제공</div>', unsafe_allow_html=True)
-                if st.button("상세", key=f"detail_{item}", use_container_width=True):
-                    st.session_state.selected_item = item
-                    st.rerun()
+            representative = choose_representative_spec(item)
+            info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
+            emoji = PRODUCE_THUMBNAILS.get(item, "🥦")
+            if custom_item:
+                current_manual = get_manual_current_price(item)
+                price_value = current_manual.get("price") if current_manual else None
+                change_text = "✍️ 직접관리"
+                spec_label = custom_item.get("unit", "규격 미입력")
+            else:
+                price_value = info.get("current_price") if info else None
+                change = info.get("previous_change") if info else None
+                if change is None:
+                    change_text = "변동 정보 없음"
+                elif change > 0:
+                    change_text = f"🔴 +{change:.1f}%"
+                elif change < 0:
+                    change_text = f"🔵 {change:.1f}%"
+                else:
+                    change_text = "⚪ 보합"
+                spec_label = f'{representative["grade"]} · {representative["unit"]}' if representative else "시장 시세"
+
+            # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
+            price_label = format_price(price_value) if price_value else "시세 미제공"
+            st.markdown(
+                f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{emoji}</div>'
+                f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                f'<div class="mobile-produce-spec">{spec_label}</div></div>'
+                f'<div class="mobile-produce-pricebox"><div class="mobile-produce-price">{price_label}</div>'
+                f'<div class="mobile-produce-change">{change_text}</div></div>'
+                f'<div class="mobile-produce-detail">상세 ›</div></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
+                st.session_state.selected_item = item
+                st.rerun()
 
 
 # ============================================================
