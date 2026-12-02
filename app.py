@@ -855,19 +855,37 @@ if latest_data_age >= 2:
         f"오늘 기준 데이터가 {latest_data_age}일 전입니다. 자동 업데이트 상태를 확인하고 있습니다."
     )
 
-# 자동 수집 상태 표시
+# 자동 수집 상태 및 최신성 감시
 try:
     update_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
-    if update_status.get("last_success"):
-        last_update = dt.datetime.fromisoformat(update_status["last_success"]).strftime("%m/%d %H:%M")
+    kst_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+
+    last_success_text = update_status.get("last_success", "")
+    last_attempt_text = update_status.get("last_attempt", "")
+    last_success_dt = dt.datetime.fromisoformat(last_success_text) if last_success_text else None
+    last_attempt_dt = dt.datetime.fromisoformat(last_attempt_text) if last_attempt_text else None
+
+    if last_success_dt:
+        last_update = last_success_dt.astimezone(kst_now.tzinfo).strftime("%Y.%m.%d %H:%M")
         st.caption(
-            f"🔄 데이터 수집: {last_update} · {update_status.get('row_count', 0):,}건 · "
+            f"🔄 마지막 정상 수집: {last_update} · {update_status.get('row_count', 0):,}건 · "
             f"최신 경매일: {update_status.get('latest_auction_date', latest_auction_text)}"
         )
+        success_age_hours = (kst_now - last_success_dt.astimezone(kst_now.tzinfo)).total_seconds() / 3600
+        if success_age_hours >= 36:
+            st.warning(
+                f"자동 시세 업데이트가 {success_age_hours:.0f}시간 동안 성공하지 않았습니다. "
+                "현재 가격은 마지막 정상 수집 자료일 수 있습니다."
+            )
     elif update_status.get("message"):
-        st.caption(f"⚠️ 자동 업데이트 상태: {update_status.get('message')}")
-except Exception:
-    pass
+        st.warning(f"자동 업데이트 성공 기록이 없습니다: {update_status.get('message')}")
+
+    # 마지막 시도 시간이 마지막 성공보다 뒤라면 실패한 시도가 있다는 뜻입니다.
+    if last_attempt_dt and (last_success_dt is None or last_attempt_dt > last_success_dt):
+        failure_message = update_status.get("message", "상세 오류 메시지가 없습니다.")
+        st.warning(f"최근 자동 업데이트 시도에서 문제가 발생했습니다. 마지막 성공 자료를 유지 중입니다. 내용: {failure_message}")
+except Exception as status_exc:
+    st.caption(f"자동 업데이트 상태 정보를 읽지 못했습니다: {status_exc}")
 
 sales_date = latest_auction_date + pd.Timedelta(days=1)
 sales_date_text = sales_date.strftime("%Y.%m.%d")
