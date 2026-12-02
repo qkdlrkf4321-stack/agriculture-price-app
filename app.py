@@ -1022,12 +1022,30 @@ def get_price_info(display_item, grade, unit):
             * 100
         )
 
+    # 이상 가격 탐지: 직전 경매 대비 ±30% 이상 또는 직전 7회 평균 대비 ±35% 이상
+    # 최근 7회 평균은 현재 가격을 제외한 과거 거래일로 계산해 급변을 희석하지 않습니다.
+    prior_7 = daily[daily["date"] < latest_date].tail(7)
+    prior_7_average = float(prior_7["avg_price"].mean()) if not prior_7.empty else None
+    prior_7_change = None
+    if prior_7_average and prior_7_average > 0:
+        prior_7_change = (current_price - prior_7_average) / prior_7_average * 100
+
+    anomaly_reasons = []
+    if previous_change is not None and abs(previous_change) >= 30:
+        anomaly_reasons.append(f"직전 경매 대비 {previous_change:+.1f}%")
+    if prior_7_change is not None and abs(prior_7_change) >= 35:
+        anomaly_reasons.append(f"직전 7회 평균 대비 {prior_7_change:+.1f}%")
+
     return {
         "current_price": current_price,
         "previous_price": previous_price,
         "previous_change": previous_change,
         "recent_average": recent_average,
         "average_change": average_change,
+        "prior_7_average": prior_7_average,
+        "prior_7_change": prior_7_change,
+        "anomaly": bool(anomaly_reasons),
+        "anomaly_reason": " / ".join(anomaly_reasons),
         "date": latest_date,
     }
 
@@ -2008,6 +2026,38 @@ def produce_photo_data_uri(photo_name):
     return f"data:image/webp;base64,{encoded}"
 
 # ============================================================
+# 품목별 이상 가격 / 데이터 지연 사전 점검
+# ============================================================
+
+price_quality_alerts = []
+for _check_item in display_items:
+    _check_custom = next((x for x in catalog_items if x.get("name") == _check_item and x.get("price_mode") in ("manual", "mixed")), None)
+    if _check_custom:
+        continue
+    _check_rep = choose_representative_spec(_check_item)
+    if not _check_rep:
+        continue
+    _check_info = get_price_info(_check_item, _check_rep["grade"], _check_rep["unit"])
+    if not _check_info:
+        continue
+    _lag_days = max(0, (latest_auction_date.date() - _check_info["date"].date()).days)
+    if _check_info.get("anomaly"):
+        price_quality_alerts.append({"item": _check_item, "kind": "anomaly", "message": _check_info.get("anomaly_reason", "가격 변동 확인 필요"), "date": _check_info["date"].strftime("%Y-%m-%d")})
+    if _lag_days >= 3:
+        price_quality_alerts.append({"item": _check_item, "kind": "stale", "message": f"최신 전체 경매일보다 {_lag_days}일 오래된 데이터", "date": _check_info["date"].strftime("%Y-%m-%d")})
+
+if price_quality_alerts:
+    anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
+    stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
+    st.warning(f"가격/데이터 확인 알림: 이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목. 아래 품목별 표시를 확인하세요.")
+    with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
+        for alert in price_quality_alerts:
+            icon = "📈" if alert["kind"] == "anomaly" else "🕒"
+            st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
+else:
+    st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
+
+# ============================================================
 # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
 for row_start in range(0, len(display_items), 3):
     cols = st.columns(3)
@@ -2037,6 +2087,11 @@ for row_start in range(0, len(display_items), 3):
                     change_text = f"🔵 {change:.1f}%"
                 else:
                     change_text = "⚪ 보합"
+                if info and info.get("anomaly"):
+                    change_text = "⚠ 이상 변동 · " + (info.get("anomaly_reason") or "가격 확인 필요")
+                item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
+                if item_lag_days is not None and item_lag_days >= 3:
+                    change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
                 spec_label = f'{representative["grade"]} · {representative["unit"]}' if representative else "시장 시세"
 
             # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
