@@ -28,6 +28,7 @@ UPDATE_STATUS_FILE = Path(__file__).parent / "price_update_status.json"
 # 서울 OpenAPI는 선택 파라미터를 URL 경로 뒤에 붙입니다. 품목명은 비워두고 거래일을 지정해
 # 전체 데이터를 날짜별로 조회하면 과거 전체 데이터 수백만 건을 페이지 조회하는 문제를 피합니다.
 def refresh_prices(force=False):
+    """최근 30일을 날짜별 조회하고, 실제 응답에 존재하는 최신 경매일만 저장합니다."""
     now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     status = {}
     try:
@@ -41,12 +42,18 @@ def refresh_prices(force=False):
             if last_success:
                 last_dt = dt.datetime.fromisoformat(last_success)
                 if (now_kst - last_dt).total_seconds() < 24 * 3600:
-                    return {"ok": True, "skipped": True, "message": "최근 24시간 내 성공한 업데이트가 있어 자동 갱신을 건너뛰었습니다."}
+                    return {
+                        "ok": True,
+                        "skipped": True,
+                        "message": "최근 24시간 내 성공한 업데이트가 있어 자동 갱신을 건너뛰었습니다.",
+                        "latest_auction_date": status.get("latest_auction_date", ""),
+                    }
             last_attempt = status.get("last_attempt", "")
             if last_attempt:
                 attempt_dt = dt.datetime.fromisoformat(last_attempt)
                 if (now_kst - attempt_dt).total_seconds() < 2 * 3600:
                     return {"ok": False, "skipped": True, "message": "최근 실패 후 2시간 재시도 제한 중입니다. 수동 새로고침으로 다시 시도할 수 있습니다."}
+
         try:
             api_key = st.secrets.get("seoul_api_key", "")
         except Exception:
@@ -58,40 +65,47 @@ def refresh_prices(force=False):
         service = "foodAuctionItemPrice"
         api_base = "http://openapi.seoul.go.kr:8088"
         page_size = 1000
-        # 오늘 포함 최근 15일의 날짜별 조회. 데이터가 없는 휴일/미거래일은 정상적으로 빈 결과 처리.
-        dates = [(now_kst.date() - dt.timedelta(days=i)).isoformat() for i in range(15)]
+        lookback_days = 30
+        dates = [(now_kst.date() - dt.timedelta(days=i)).isoformat() for i in range(lookback_days)]
 
         def fetch_one_date(date_text):
             date_rows = []
             start_index = 1
             while True:
-                # PUM_MN_A(품목명)를 빈 값으로 두고 GET_DATE(거래일)를 지정
-                url = f"{api_base}/{api_key}/json/{service}/{start_index}/{start_index+page_size-1}/%20/{date_text}/"
-                response = requests.get(url, timeout=(4, 8))
-                if response.status_code != 200:
-                    raise RuntimeError(f"HTTP {response.status_code} ({date_text}): {response.text[:200]}")
-                try:
-                    payload = response.json()
-                except Exception:
-                    raise RuntimeError(f"JSON 응답 변환 실패 ({date_text}): {response.text[:200]}")
-                block = payload.get(service)
-                if not block:
-                    result = payload.get("RESULT", {})
-                    code = result.get("CODE", "") if isinstance(result, dict) else ""
-                    msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
-                    raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
-                total = int(block.get("list_total_count", 0) or 0)
-                batch = block.get("row", [])
-                if isinstance(batch, dict):
-                    batch = [batch]
-                date_rows.extend(batch or [])
-                if not batch or start_index + page_size - 1 >= total:
-                    break
-                start_index += page_size
+                # API 선택인자 순서: 품목명(PUM_MN_A), 거래일(GET_DATE).
+                # 품목명 전체 조회는 공백(%20), 거래일은 yyyy-mm-dd 형식입니다.
+                url = f"{api_base}/{api_key}/json/{service}/{start_index}/{start_index + page_size - 1}/%20/{date_text}/"
+                last_error = None
+                for attempt in range(2):
+                    try:
+                        response = requests.get(url, timeout=(5, 12))
+                        response.raise_for_status()
+                        payload = response.json()
+                        block = payload.get(service)
+                        if not block:
+                            result = payload.get("RESULT", {})
+                            code = result.get("CODE", "") if isinstance(result, dict) else ""
+                            msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
+                            # INFO-200은 해당 날짜 거래자료가 없다는 정상 응답(휴일/미거래일)입니다.
+                            if code == "INFO-200":
+                                return date_rows
+                            raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
+                        total = int(block.get("list_total_count", 0) or 0)
+                        batch = block.get("row", [])
+                        if isinstance(batch, dict):
+                            batch = [batch]
+                        date_rows.extend(batch or [])
+                        if not batch or start_index + page_size - 1 >= total:
+                            return date_rows
+                        start_index += page_size
+                    except Exception as exc:
+                        last_error = exc
+                        if attempt == 0:
+                            continue
+                        raise RuntimeError(f"{date_text}: {last_error}")
             return date_rows
 
         rows, errors = [], []
-        # 동시 3개로 날짜 조회 시간을 줄이되 서버에 과도한 요청을 보내지 않습니다.
         with ThreadPoolExecutor(max_workers=3) as pool:
             futures = {pool.submit(fetch_one_date, d): d for d in dates}
             for future in as_completed(futures):
@@ -101,29 +115,58 @@ def refresh_prices(force=False):
                 except Exception as exc:
                     errors.append(f"{date_text}: {exc}")
 
-        # 날짜 필터 API 결과를 한 번 더 확인하고 최근 15일만 보관
-        cutoff = (now_kst.date() - dt.timedelta(days=14)).isoformat()
-        rows = [r for r in rows if str(r.get("GET_DATE", "")) >= cutoff]
-        if not rows:
-            detail = " | ".join(errors[:3]) if errors else "조회 날짜에 데이터가 없습니다."
-            raise RuntimeError(f"최근 15일 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
+        # API 원본 날짜를 엄격히 정규화하고, 실제 날짜/가격이 있는 행만 저장합니다.
+        valid_rows = []
+        for row in rows:
+            raw_date = str(row.get("GET_DATE", "")).strip()
+            parsed_date = pd.to_datetime(raw_date, errors="coerce")
+            try:
+                price = float(str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0)
+            except Exception:
+                price = 0
+            if pd.notna(parsed_date) and price > 0:
+                row["GET_DATE"] = parsed_date.strftime("%Y-%m-%d")
+                valid_rows.append(row)
+        rows = valid_rows
 
-        # 성공한 결과를 먼저 저장하여 기존 가격 데이터는 실패 시 덮어쓰지 않습니다.
+        if not rows:
+            detail = " | ".join(errors[:3]) if errors else "조회 기간에 유효한 가격 데이터가 없습니다."
+            raise RuntimeError(f"최근 {lookback_days}일 가격 데이터가 0건입니다. {detail}")
+
+        latest_fetched = max(pd.to_datetime(r["GET_DATE"]).date() for r in rows)
+        # API가 일시적으로 오래된 결과만 반환한 경우, 기존의 더 최신 데이터를 덮어쓰지 않습니다.
+        existing_latest = None
+        if DATA_FILE.exists():
+            try:
+                old_raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+                if isinstance(old_raw, list) and old_raw:
+                    old_dates = [pd.to_datetime(x.get("GET_DATE", ""), errors="coerce") for x in old_raw]
+                    old_dates = [x for x in old_dates if pd.notna(x)]
+                    if old_dates:
+                        existing_latest = max(x.date() for x in old_dates)
+            except Exception:
+                existing_latest = None
+        if existing_latest and latest_fetched < existing_latest:
+            raise RuntimeError(
+                f"API 응답 최신 경매일({latest_fetched})이 기존 저장 데이터({existing_latest})보다 오래되어 기존 데이터를 보존했습니다. 잠시 후 다시 새로고침해 주세요."
+            )
+
         DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-        message = f"정상 수집 완료: {len(rows):,}건 / {len(dates)}일 날짜 조회"
+        message = f"정상 수집 완료: {len(rows):,}건 / 최근 {lookback_days}일 조회 / 최신 경매일 {latest_fetched}"
         if errors:
-            message += f" (일부 날짜 요청 실패 {len(errors)}건)"
+            message += f" (일부 날짜 요청 오류 {len(errors)}건)"
         success_status = {
             "last_success": now_kst.isoformat(),
-            "row_count": len(rows),
-            "message": message,
             "last_attempt": now_kst.isoformat(),
-            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 오류 {len(errors)}건",
+            "row_count": len(rows),
+            "latest_auction_date": latest_fetched.isoformat(),
+            "message": message,
+            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 최신 경매일 {latest_fetched}, 오류 {len(errors)}건",
             "errors": errors[:10],
         }
         UPDATE_STATUS_FILE.write_text(json.dumps(success_status, ensure_ascii=False, indent=2), encoding="utf-8")
         st.cache_data.clear()
-        return {"ok": True, "row_count": len(rows), "message": message, "errors": errors}
+        return {"ok": True, "row_count": len(rows), "latest_auction_date": latest_fetched.isoformat(), "message": message, "errors": errors}
     except Exception as exc:
         error_text = str(exc)
         failure_status = {**status, "last_attempt": now_kst.isoformat(), "message": error_text, "diagnostic": error_text}
@@ -800,13 +843,23 @@ if df.empty:
 
 latest_auction_date = df["date"].max()
 latest_auction_text = latest_auction_date.strftime("%Y.%m.%d")
+# 기준일은 시스템 날짜가 아니라 가격 데이터에 실제로 기록된 최신 거래일로만 결정합니다.
+latest_data_age = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - latest_auction_date.date()).days
+if latest_data_age >= 2:
+    st.warning(
+        f"현재 저장된 시세의 최신 경매일은 {latest_auction_text}입니다. "
+        f"오늘 기준 데이터가 {latest_data_age}일 전이므로, 위의 ‘시세 새로고침’을 눌러 최신 자료를 다시 수집해 주세요."
+    )
 
 # 자동 수집 상태 표시
 try:
     update_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
     if update_status.get("last_success"):
         last_update = dt.datetime.fromisoformat(update_status["last_success"]).strftime("%m/%d %H:%M")
-        st.caption(f"🔄 자동 업데이트: {last_update} · 데이터 {update_status.get('row_count', 0):,}건")
+        st.caption(
+            f"🔄 데이터 수집: {last_update} · {update_status.get('row_count', 0):,}건 · "
+            f"최신 경매일: {update_status.get('latest_auction_date', latest_auction_text)}"
+        )
     elif update_status.get("message"):
         st.caption(f"⚠️ 자동 업데이트 상태: {update_status.get('message')}")
 except Exception:
