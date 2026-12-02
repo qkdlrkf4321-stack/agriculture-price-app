@@ -1,5 +1,7 @@
 import json
 import re
+import os
+import datetime as dt
 from pathlib import Path
 
 import pandas as pd
@@ -17,8 +19,241 @@ st.set_page_config(
 )
 
 DATA_FILE = Path(__file__).parent / "prices_15days.json"
-KAKAO_CHAT_URL = "https://pf.kakao.com/_Uxlgzn/chat"
-CONTACT_PHONE = "01098198543"
+PURCHASE_FILE = Path(__file__).parent / "purchase_records.json"
+UPDATE_STATUS_FILE = Path(__file__).parent / "price_update_status.json"
+
+# 가격 API 자동/수동 갱신 및 오류 진단
+# 서울 OpenAPI는 선택 파라미터를 URL 경로 뒤에 붙입니다. 품목명은 비워두고 거래일을 지정해
+# 전체 데이터를 날짜별로 조회하면 과거 전체 데이터 수백만 건을 페이지 조회하는 문제를 피합니다.
+def refresh_prices(force=False):
+    now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+    status = {}
+    try:
+        if UPDATE_STATUS_FILE.exists():
+            try:
+                status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8"))
+            except Exception:
+                status = {}
+        if not force:
+            last_success = status.get("last_success", "")
+            if last_success:
+                last_dt = dt.datetime.fromisoformat(last_success)
+                if (now_kst - last_dt).total_seconds() < 24 * 3600:
+                    return {"ok": True, "skipped": True, "message": "최근 24시간 내 성공한 업데이트가 있어 자동 갱신을 건너뛰었습니다."}
+            last_attempt = status.get("last_attempt", "")
+            if last_attempt:
+                attempt_dt = dt.datetime.fromisoformat(last_attempt)
+                if (now_kst - attempt_dt).total_seconds() < 2 * 3600:
+                    return {"ok": False, "skipped": True, "message": "최근 실패 후 2시간 재시도 제한 중입니다. 수동 새로고침으로 다시 시도할 수 있습니다."}
+        try:
+            api_key = st.secrets.get("seoul_api_key", "")
+        except Exception:
+            api_key = ""
+        api_key = api_key or os.environ.get("SEOUL_API_KEY", "567673756a6464643233424954495a")
+        import requests
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        service = "foodAuctionItemPrice"
+        api_base = "http://openapi.seoul.go.kr:8088"
+        page_size = 1000
+        # 오늘 포함 최근 15일의 날짜별 조회. 데이터가 없는 휴일/미거래일은 정상적으로 빈 결과 처리.
+        dates = [(now_kst.date() - dt.timedelta(days=i)).isoformat() for i in range(15)]
+
+        def fetch_one_date(date_text):
+            date_rows = []
+            start_index = 1
+            while True:
+                # PUM_MN_A(품목명)를 빈 값으로 두고 GET_DATE(거래일)를 지정
+                url = f"{api_base}/{api_key}/json/{service}/{start_index}/{start_index+page_size-1}/%20/{date_text}/"
+                response = requests.get(url, timeout=(4, 8))
+                if response.status_code != 200:
+                    raise RuntimeError(f"HTTP {response.status_code} ({date_text}): {response.text[:200]}")
+                try:
+                    payload = response.json()
+                except Exception:
+                    raise RuntimeError(f"JSON 응답 변환 실패 ({date_text}): {response.text[:200]}")
+                block = payload.get(service)
+                if not block:
+                    result = payload.get("RESULT", {})
+                    code = result.get("CODE", "") if isinstance(result, dict) else ""
+                    msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
+                    raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
+                total = int(block.get("list_total_count", 0) or 0)
+                batch = block.get("row", [])
+                if isinstance(batch, dict):
+                    batch = [batch]
+                date_rows.extend(batch or [])
+                if not batch or start_index + page_size - 1 >= total:
+                    break
+                start_index += page_size
+            return date_rows
+
+        rows, errors = [], []
+        # 동시 3개로 날짜 조회 시간을 줄이되 서버에 과도한 요청을 보내지 않습니다.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            futures = {pool.submit(fetch_one_date, d): d for d in dates}
+            for future in as_completed(futures):
+                date_text = futures[future]
+                try:
+                    rows.extend(future.result())
+                except Exception as exc:
+                    errors.append(f"{date_text}: {exc}")
+
+        # 날짜 필터 API 결과를 한 번 더 확인하고 최근 15일만 보관
+        cutoff = (now_kst.date() - dt.timedelta(days=14)).isoformat()
+        rows = [r for r in rows if str(r.get("GET_DATE", "")) >= cutoff]
+        if not rows:
+            detail = " | ".join(errors[:3]) if errors else "조회 날짜에 데이터가 없습니다."
+            raise RuntimeError(f"최근 15일 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
+
+        # 성공한 결과를 먼저 저장하여 기존 가격 데이터는 실패 시 덮어쓰지 않습니다.
+        DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+        message = f"정상 수집 완료: {len(rows):,}건 / {len(dates)}일 날짜 조회"
+        if errors:
+            message += f" (일부 날짜 요청 실패 {len(errors)}건)"
+        success_status = {
+            "last_success": now_kst.isoformat(),
+            "row_count": len(rows),
+            "message": message,
+            "last_attempt": now_kst.isoformat(),
+            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 오류 {len(errors)}건",
+            "errors": errors[:10],
+        }
+        UPDATE_STATUS_FILE.write_text(json.dumps(success_status, ensure_ascii=False, indent=2), encoding="utf-8")
+        st.cache_data.clear()
+        return {"ok": True, "row_count": len(rows), "message": message, "errors": errors}
+    except Exception as exc:
+        error_text = str(exc)
+        failure_status = {**status, "last_attempt": now_kst.isoformat(), "message": error_text, "diagnostic": error_text}
+        UPDATE_STATUS_FILE.write_text(json.dumps(failure_status, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"ok": False, "message": error_text}
+
+# 앱 시작 시 API 호출을 하지 않습니다. 화면 렌더링을 먼저 완료하고, 사용자가 새로고침 버튼으로 요청하거나 외부 예약 작업이 수집하도록 합니다.
+auto_refresh_result = {"ok": True, "skipped": True, "message": "앱 시작 API 호출 생략 (화면 로딩 안정성)"}
+
+# 관리자 인증: 비밀번호는 .streamlit/secrets.toml의 admin_password 또는 ADMIN_PASSWORD 환경변수
+def get_admin_password():
+    try:
+        configured = st.secrets.get("admin_password", "")
+    except Exception:
+        configured = ""
+    return configured or os.environ.get("ADMIN_PASSWORD", "")
+
+if "admin_authenticated" not in st.session_state:
+    st.session_state.admin_authenticated = False
+
+configured_admin_password = get_admin_password()
+# 관리자 메뉴는 우측 상단의 작은 팝오버에 배치해 화면 공간을 최소화합니다.
+_admin_left, _admin_right = st.columns([12, 1])
+with _admin_right:
+    with st.popover("🔐", help="관리자 로그인", use_container_width=True):
+        if not configured_admin_password:
+            st.warning("관리자 비밀번호가 설정되지 않았습니다. 편집 기능이 잠겨 있습니다.")
+        elif st.session_state.admin_authenticated:
+            st.success("관리자 로그인 상태")
+            if st.button("로그아웃", key="admin_logout", use_container_width=True):
+                st.session_state.admin_authenticated = False
+                st.rerun()
+        else:
+            entered_admin_password = st.text_input("비밀번호", type="password", key="admin_password_input")
+            if st.button("로그인", key="admin_login", use_container_width=True):
+                if entered_admin_password == configured_admin_password:
+                    st.session_state.admin_authenticated = True
+                    st.rerun()
+                else:
+                    st.error("비밀번호가 올바르지 않습니다.")
+
+ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
+
+_refresh_col, _status_col = st.columns([1, 5])
+with _refresh_col:
+    if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
+        with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
+            manual_result = refresh_prices(force=True)
+        if manual_result.get("ok"):
+            st.success(manual_result.get("message", "업데이트 완료"))
+            st.rerun()
+        else:
+            st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+with _status_col:
+    st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
+
+
+
+
+
+def purchase_record_key(record):
+    """같은 구매내용인지 판별하는 기준입니다."""
+    return (
+        record.get("purchase_date", ""),
+        record.get("item", ""),
+        record.get("grade", ""),
+        record.get("unit", ""),
+        price_to_int(record.get("purchase_price", 0)),
+        float(record.get("quantity", 0)),
+    )
+
+
+def load_purchase_records():
+    """저장된 구매기록을 불러오고 완전히 같은 중복 기록은 하나로 정리합니다."""
+    if not PURCHASE_FILE.exists():
+        return []
+
+    try:
+        data = json.loads(PURCHASE_FILE.read_text(encoding="utf-8"))
+        if not isinstance(data, list):
+            return []
+
+        unique = []
+        seen = set()
+
+        for record in data:
+            if not isinstance(record, dict):
+                continue
+
+            key = purchase_record_key(record)
+            if key in seen:
+                continue
+
+            seen.add(key)
+            unique.append(record)
+
+        return unique
+    except Exception:
+        return []
+
+
+def delete_purchase_record(index):
+    """구매기록의 지정된 항목을 삭제합니다."""
+    records = load_purchase_records()
+    if 0 <= index < len(records):
+        records.pop(index)
+        PURCHASE_FILE.write_text(
+            json.dumps(records, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return True
+    return False
+
+
+def save_purchase_record(record):
+    """같은 구매내용이 이미 있으면 다시 저장하지 않습니다."""
+    records = load_purchase_records()
+    new_key = purchase_record_key(record)
+
+    for existing in records:
+        if purchase_record_key(existing) == new_key:
+            return False
+
+    records.append(record)
+
+    PURCHASE_FILE.write_text(
+        json.dumps(records, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return True
+
+
 # ============================================================
 # 화면에 보여줄 품목
 # ============================================================
@@ -43,6 +278,12 @@ TARGET_ITEMS = [
     "피망",
     "파프리카",
     "토마토",
+    "청양고추", "풋고추", "꽈리고추", "홍고추", "쪽파", "실파", "마늘", "생강",
+    "깐마늘", "마늘쫑", "느타리버섯", "팽이버섯", "새송이버섯", "표고버섯", "양송이버섯",
+    "청상추", "적상추", "로메인상추", "치커리", "깻잎순", "미나리", "쑥갓", "근대", "아욱",
+    "냉이", "달래", "고사리", "취나물", "참나물", "청경채", "유채나물", "알배기배추", "봄동",
+    "고구마", "연근", "콜라비", "비트", "적채", "케일", "셀러리", "가지", "풋호박", "단호박",
+    "주키니호박", "방울토마토", "아스파라거스", "방울양배추", "목이버섯", "만가닥버섯", "노루궁뎅이버섯",
 ]
 
 
@@ -80,6 +321,110 @@ PREFERRED_UNITS = {
     "파프리카": ["5키로상자", "10키로상자"],
     "토마토": ["10키로상자", "5키로상자"],
 }
+
+
+# ============================================================
+# 품목 카탈로그 / 카테고리 / 직접 입력 가격
+# ============================================================
+# 사용자가 확정한 14개 카테고리
+CATEGORY_LIST = [
+    "감자/당근", "계란", "고추", "대파/쪽파", "마늘/생강", "버섯",
+    "상추/깻잎/부추", "수입+국산 반찬", "알배기/배추/봄동", "야채나물",
+    "양상추/특수채소", "양파/무/양배추", "오이/호박/가지", "콩나물/숙주/두부/묵",
+]
+CATEGORY_OPTIONS = ["전체"] + CATEGORY_LIST
+CATEGORY_MAP = {
+    "감자":"감자/당근", "당근":"감자/당근", "계란":"계란",
+    "청양고추":"고추", "풋고추":"고추", "오이맛고추":"고추", "꽈리고추":"고추", "홍고추":"고추", "고추":"고추",
+    "대파":"대파/쪽파", "깐대파":"대파/쪽파", "쪽파":"대파/쪽파", "깐쪽파":"대파/쪽파", "깐실파":"대파/쪽파", "실파":"대파/쪽파",
+    "마늘":"마늘/생강", "깐마늘":"마늘/생강", "통마늘":"마늘/생강", "생강":"마늘/생강", "깐생강":"마늘/생강",
+    "느타리버섯":"버섯", "팽이버섯":"버섯", "새송이버섯":"버섯", "표고버섯":"버섯", "양송이버섯":"버섯", "버섯":"버섯",
+    "상추":"상추/깻잎/부추", "청상추":"상추/깻잎/부추", "적상추":"상추/깻잎/부추", "깻잎":"상추/깻잎/부추", "부추":"상추/깻잎/부추",
+    "브로콜리":"수입+국산 반찬", "파프리카":"수입+국산 반찬", "피망":"수입+국산 반찬", "셀러리":"수입+국산 반찬",
+    "배추":"알배기/배추/봄동", "알배기":"알배기/배추/봄동", "알배기배추":"알배기/배추/봄동", "봄동":"알배기/배추/봄동", "얼갈이":"알배기/배추/봄동",
+    "시금치":"야채나물", "근대":"야채나물", "미나리":"야채나물", "쑥갓":"야채나물", "아욱":"야채나물", "열무":"야채나물", "고사리":"야채나물", "취나물":"야채나물", "참나물":"야채나물",
+    "양상추":"양상추/특수채소", "케일":"양상추/특수채소", "라디치오":"양상추/특수채소", "루꼴라":"양상추/특수채소", "비트":"양상추/특수채소", "적채":"양상추/특수채소",
+    "양파":"양파/무/양배추", "무":"양파/무/양배추", "양배추":"양파/무/양배추", "열무":"양파/무/양배추", "알타리무":"양파/무/양배추",
+    "오이":"오이/호박/가지", "애호박":"오이/호박/가지", "호박":"오이/호박/가지", "가지":"오이/호박/가지",
+    "콩나물":"콩나물/숙주/두부/묵", "숙주":"콩나물/숙주/두부/묵", "두부":"콩나물/숙주/두부/묵", "순두부":"콩나물/숙주/두부/묵", "도토리묵":"콩나물/숙주/두부/묵", "청포묵":"콩나물/숙주/두부/묵",
+}
+CATALOG_FILE = Path(__file__).parent / "product_catalog.json"
+MANUAL_PRICE_FILE = Path(__file__).parent / "manual_prices.json"
+
+def load_catalog():
+    if not CATALOG_FILE.exists():
+        return []
+    try:
+        data = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def save_catalog(items):
+    CATALOG_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def load_manual_price_history():
+    if not MANUAL_PRICE_FILE.exists():
+        return []
+    try:
+        data = json.loads(MANUAL_PRICE_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def save_manual_price_history(history):
+    MANUAL_PRICE_FILE.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+
+def get_manual_current_price(item_name):
+    rows = [r for r in load_manual_price_history() if r.get("item") == item_name and price_to_int(r.get("price")) is not None]
+    if not rows:
+        return None
+    rows.sort(key=lambda r: str(r.get("effective_date", "")))
+    return rows[-1]
+
+def add_manual_price(item_name, price, unit, effective_date, supplier=""):
+    history = load_manual_price_history()
+    history.append({"item": item_name, "price": int(price), "unit": unit, "effective_date": str(effective_date), "supplier": supplier, "saved_at": dt.datetime.now().isoformat(timespec="seconds")})
+    save_manual_price_history(history)
+
+# 기본 상품 카탈로그: 기존 19개 시장 연동 품목은 자동시세 방식으로 선등록
+CORE_MARKET_CATEGORIES = {
+    "양파":"양파/무/양배추", "대파":"대파/쪽파", "감자":"감자/당근", "당근":"감자/당근",
+    "배추":"알배기/배추/봄동", "무":"양파/무/양배추", "양배추":"양파/무/양배추",
+    "오이":"오이/호박/가지", "애호박":"오이/호박/가지", "시금치":"야채나물",
+    "상추":"상추/깻잎/부추", "깻잎":"상추/깻잎/부추", "부추":"상추/깻잎/부추",
+    "열무":"야채나물", "얼갈이":"알배기/배추/봄동", "브로콜리":"수입+국산 반찬",
+    "피망":"수입+국산 반찬", "파프리카":"수입+국산 반찬", "토마토":"수입+국산 반찬",
+}
+
+MANUAL_STARTER_ITEMS = {
+    "계란":"계란", "콩나물":"콩나물/숙주/두부/묵", "숙주":"콩나물/숙주/두부/묵",
+    "두부":"콩나물/숙주/두부/묵", "순두부":"콩나물/숙주/두부/묵", "연두부":"콩나물/숙주/두부/묵",
+    "유부":"콩나물/숙주/두부/묵", "도토리묵":"콩나물/숙주/두부/묵", "메밀묵":"콩나물/숙주/두부/묵", "청포묵":"콩나물/숙주/두부/묵",
+}
+
+def ensure_starter_catalog():
+    catalog = load_catalog()
+    known = {x.get("name") for x in catalog}
+    for item, category in CORE_MARKET_CATEGORIES.items():
+        if item not in known:
+            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
+    for item, category in MANUAL_STARTER_ITEMS.items():
+        if item not in known:
+            catalog.append({"name": item, "category": category, "price_mode": "manual", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
+    # 추가 농산물 후보는 우선 시장시세 연동 대상으로 등록. 실제 가격 데이터가 없는 품목은 가격 표시 없이 안내됩니다.
+    for item in TARGET_ITEMS:
+        if item not in known:
+            category = CATEGORY_MAP.get(item, "수입+국산 반찬")
+            catalog.append({"name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록"})
+            known.add(item)
+    save_catalog(catalog)
+
+ensure_starter_catalog()
+
+# 기존 시장 연동 품목은 카탈로그에 등록된 것으로 간주하고, 사용자 추가 품목은 별도 파일에 저장합니다.
 
 
 # ============================================================
@@ -126,31 +471,45 @@ st.markdown(
 .price-card {
     border: 1px solid #e5e7eb;
     border-radius: 12px;
-    padding: 14px 16px 12px 16px;
+    padding: 8px 9px 7px 9px;
     background: white;
-    margin-bottom: 12px;
+    margin-bottom: 6px;
 }
 
+/* 홈페이지 검색창을 더 눈에 띄고 크게 */
+div[data-testid="stTextInput"] input {
+    min-height: 52px !important;
+    font-size: 18px !important;
+    padding: 10px 14px !important;
+}
+div[data-testid="stTextInput"] label {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+}
 .item-name {
-    font-size: 21px;
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 750;
 }
 
 .item-spec {
     color: #999;
-    font-size: 12px;
-    margin-top: 5px;
+    font-size: 10px;
+    margin-top: 2px;
 }
 
 .item-price {
-    font-size: 25px;
+    font-size: 18px;
     font-weight: 800;
-    margin-top: 10px;
+    margin-top: 2px;
 }
 
 .item-change {
-    font-size: 12px;
-    margin-top: 5px;
+    font-size: 10px;
+    margin-top: 2px;
+}
+.item-average {
+    font-size: 10px;
+    margin-top: 2px;
 }
 
 .item-average {
@@ -274,7 +633,7 @@ def unit_matches(actual_unit, wanted_unit):
 # 데이터 읽기
 # ============================================================
 
-@st.cache_data(ttl=3600)
+@st.cache_data
 def load_data():
     if not DATA_FILE.exists():
         return pd.DataFrame()
@@ -348,7 +707,24 @@ def load_data():
 df = load_data()
 
 if df.empty:
-    st.error("prices_15days.json 데이터를 읽을 수 없습니다.")
+    st.error("가격 데이터가 아직 준비되지 않았습니다.")
+    st.caption("위의 ‘시세 새로고침’을 눌러 API 연결을 재시도하세요.")
+    try:
+        diagnostic_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
+    except Exception as status_exc:
+        diagnostic_status = {"message": f"상태 파일 읽기 오류: {status_exc}"}
+    with st.expander("🔎 오류 원인 자세히 보기", expanded=True):
+        st.write("**최근 시도:**", diagnostic_status.get("last_attempt", "기록 없음"))
+        st.write("**최근 성공:**", diagnostic_status.get("last_success", "기록 없음"))
+        st.write("**오류/진단 메시지:**", diagnostic_status.get("diagnostic", diagnostic_status.get("message", "아직 진단 기록이 없습니다.")))
+        st.write("**최근 수집 건수:**", diagnostic_status.get("row_count", 0))
+        if diagnostic_status.get("errors"):
+            st.write("**날짜별 일부 요청 오류:**")
+            for err in diagnostic_status.get("errors", [])[:10]:
+                st.write("-", err)
+        st.write("**데이터 파일:**", str(DATA_FILE))
+        st.write("**데이터 파일 존재:**", DATA_FILE.exists())
+        st.write("**저장된 행 수:**", len(json.loads(DATA_FILE.read_text(encoding="utf-8"))) if DATA_FILE.exists() else 0)
     st.stop()
 
 
@@ -358,6 +734,17 @@ if df.empty:
 
 latest_auction_date = df["date"].max()
 latest_auction_text = latest_auction_date.strftime("%Y.%m.%d")
+
+# 자동 수집 상태 표시
+try:
+    update_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
+    if update_status.get("last_success"):
+        last_update = dt.datetime.fromisoformat(update_status["last_success"]).strftime("%m/%d %H:%M")
+        st.caption(f"🔄 자동 업데이트: {last_update} · 데이터 {update_status.get('row_count', 0):,}건")
+    elif update_status.get("message"):
+        st.caption(f"⚠️ 자동 업데이트 상태: {update_status.get('message')}")
+except Exception:
+    pass
 
 sales_date = latest_auction_date + pd.Timedelta(days=1)
 sales_date_text = sales_date.strftime("%Y.%m.%d")
@@ -537,12 +924,220 @@ def get_price_info(display_item, grade, unit):
     }
 
 
+def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date):
+    """구매일에 실제 적용할 시장가격을 찾습니다.
+
+    가락시장 경매는 전날 저녁에 이루어진다는 앱의 업무 규칙에 따라
+    구매일보다 이전(또는 구매일 직전)의 실제 경매일을 사용합니다.
+    예: 10/1 구매 → 9/30 저녁 경매가격.
+    휴장일이면 그보다 앞선 최근 실제 경매일을 사용합니다.
+    """
+    item_df = df[
+        df["item"].apply(lambda x: item_matches(x, display_item))
+    ].copy()
+
+    if item_df.empty:
+        return None
+
+    result = item_df[
+        (item_df["grade"].astype(str).str.strip() == str(grade).strip())
+        & item_df["unit"].apply(lambda x: unit_matches(x, unit))
+        & (pd.to_numeric(item_df["avg_price"], errors="coerce") > 0)
+    ].copy()
+
+    if result.empty:
+        return None
+
+    result["avg_price"] = pd.to_numeric(
+        result["avg_price"], errors="coerce"
+    )
+    result = result.dropna(subset=["avg_price"])
+
+    # 구매일 전날까지의 실제 경매일만 후보로 사용
+    purchase_ts = pd.Timestamp(purchase_date)
+    candidates = result[result["date"] < purchase_ts].copy()
+
+    if candidates.empty:
+        return None
+
+    auction_date = candidates["date"].max()
+    daily_rows = candidates[candidates["date"] == auction_date]
+
+    market_price = float(daily_rows["avg_price"].mean())
+
+    return {
+        "market_price": market_price,
+        "auction_date": auction_date,
+        "sales_date": auction_date + pd.Timedelta(days=1),
+    }
+
+
 # ============================================================
 # 세션 상태
 # ============================================================
 
 if "selected_item" not in st.session_state:
     st.session_state.selected_item = None
+
+if "show_purchase_dashboard" not in st.session_state:
+    st.session_state.show_purchase_dashboard = False
+
+
+# ============================================================
+# 내 구매 현황 화면
+# ============================================================
+
+if st.session_state.show_purchase_dashboard and not st.session_state.selected_item:
+    if st.button("← 오늘 시세로 돌아가기"):
+        st.session_state.show_purchase_dashboard = False
+        st.rerun()
+
+    st.markdown('<div class="detail-name">📒 내 구매 현황</div>', unsafe_allow_html=True)
+    st.caption("저장한 구매기록을 기준으로 내 구매가격과 당시 시장가격을 한눈에 확인합니다.")
+
+    records = load_purchase_records()
+    clean_records = []
+    for r in records:
+        if not isinstance(r, dict):
+            continue
+        pp = price_to_int(r.get("purchase_price", 0))
+        mp = price_to_int(r.get("market_price", 0))
+        if not r.get("purchase_date") or not r.get("item") or not pp or not mp:
+            continue
+        rr = dict(r)
+        rr["purchase_price_num"] = pp
+        rr["market_price_num"] = mp
+        rr["difference"] = pp - mp
+        rr["difference_percent"] = (pp - mp) / mp * 100
+        clean_records.append(rr)
+
+    if not clean_records:
+        st.info("아직 저장된 구매기록이 없습니다. 품목 상세페이지에서 구매가격을 저장해 보세요.")
+        st.stop()
+
+    purchase_df = pd.DataFrame(clean_records)
+    purchase_df["purchase_date_dt"] = pd.to_datetime(purchase_df["purchase_date"], errors="coerce")
+    purchase_df = purchase_df.dropna(subset=["purchase_date_dt"]).sort_values("purchase_date_dt", ascending=False)
+
+    period = st.selectbox(
+        "분석 기간",
+        ["전체 기간", "최근 30일", "최근 90일"],
+        key="purchase_dashboard_period",
+    )
+
+    if period == "최근 30일":
+        cutoff = pd.Timestamp(dt.date.today()) - pd.Timedelta(days=30)
+        view_df = purchase_df[purchase_df["purchase_date_dt"] >= cutoff].copy()
+    elif period == "최근 90일":
+        cutoff = pd.Timestamp(dt.date.today()) - pd.Timedelta(days=90)
+        view_df = purchase_df[purchase_df["purchase_date_dt"] >= cutoff].copy()
+    else:
+        view_df = purchase_df.copy()
+
+    if view_df.empty:
+        st.info("선택한 기간에 저장된 구매기록이 없습니다.")
+        st.stop()
+
+    avg_purchase = view_df["purchase_price_num"].mean()
+    # 전체 요약의 차이율은 각 기록의 차이율을 평균한 참고치입니다.
+    # 실제 가격 판단은 아래의 동일 품목·등급·규격별 표를 기준으로 합니다.
+    record_gap_pct = (
+        (view_df["purchase_price_num"] - view_df["market_price_num"])
+        / view_df["market_price_num"].replace(0, pd.NA)
+        * 100
+    ).dropna()
+    avg_difference_percent = record_gap_pct.mean() if not record_gap_pct.empty else 0
+    avg_difference = None
+    item_count = view_df["item"].nunique()
+    purchase_count = len(view_df)
+    latest_purchase = view_df["purchase_date_dt"].max().strftime("%Y-%m-%d")
+
+    st.markdown("### 내 구매 요약")
+    summary_cols = st.columns(4)
+    with summary_cols[0]:
+        st.metric("구매 횟수", f"{purchase_count}회")
+    with summary_cols[1]:
+        st.metric("구매 품목", f"{item_count}종")
+    with summary_cols[2]:
+        spec_count = view_df[["item", "grade", "unit"]].fillna("-").astype(str).drop_duplicates().shape[0]
+        st.metric("분석 규격", f"{spec_count}종")
+    with summary_cols[3]:
+        st.metric("기록별 평균 차이율", f"{avg_difference_percent:+.1f}%")
+
+    st.caption("평균 차이율은 기록별 차이율의 참고 평균입니다. 정확한 가격 비교는 아래의 동일 규격별 분석을 확인하세요.")
+
+    st.caption(f"최근 구매일: {latest_purchase}")
+    st.divider()
+
+    st.markdown("### 품목·규격별 구매 현황")
+    st.caption("서로 다른 등급이나 규격은 가격 차이가 크므로, 같은 품목·등급·규격끼리만 비교합니다.")
+
+    # 품목 + 등급 + 규격 조합별로만 집계해 서로 다른 단위가 평균에 섞이지 않도록 합니다.
+    group_cols = ["item", "grade", "unit"]
+    for col in group_cols:
+        if col not in view_df.columns:
+            view_df[col] = "-"
+        view_df[col] = view_df[col].fillna("-").astype(str).str.strip()
+
+    item_summary = (
+        view_df.groupby(group_cols, dropna=False, as_index=False)
+        .agg(
+            구매횟수=("purchase_price_num", "size"),
+            평균구매가격=("purchase_price_num", "mean"),
+            평균시장가격=("market_price_num", "mean"),
+            최근구매일=("purchase_date_dt", "max"),
+        )
+    )
+    item_summary["가격차이"] = item_summary["평균구매가격"] - item_summary["평균시장가격"]
+    item_summary["차이율"] = item_summary.apply(
+        lambda row: (row["가격차이"] / row["평균시장가격"] * 100)
+        if row["평균시장가격"] else 0,
+        axis=1,
+    )
+    item_summary["평균구매가격"] = item_summary["평균구매가격"].apply(format_price)
+    item_summary["평균시장가격"] = item_summary["평균시장가격"].apply(format_price)
+    item_summary["가격차이"] = item_summary["가격차이"].apply(lambda x: f"{x:+,.0f}원")
+    item_summary["차이율"] = item_summary["차이율"].apply(lambda x: f"{x:+.1f}%")
+    item_summary["최근구매일"] = pd.to_datetime(item_summary["최근구매일"], errors="coerce").dt.strftime("%Y-%m-%d")
+    item_summary = item_summary.sort_values(["item", "grade", "unit"])
+
+    st.dataframe(
+        item_summary.rename(
+            columns={
+                "item": "품목",
+                "grade": "등급",
+                "unit": "규격",
+                "구매횟수": "구매횟수",
+                "평균구매가격": "평균 내 구매가격",
+                "평균시장가격": "평균 당시 시장가격",
+                "가격차이": "평균 차이금액",
+                "차이율": "평균 차이율",
+                "최근구매일": "최근 구매일",
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.divider()
+    st.markdown("### 최근 구매기록")
+
+    recent = view_df.head(20).copy()
+    recent["구매일"] = recent["purchase_date_dt"].dt.strftime("%Y-%m-%d")
+    recent["내 구매가격"] = recent["purchase_price_num"].apply(format_price)
+    recent["시장가격"] = recent["market_price_num"].apply(format_price)
+    recent["차이"] = recent["difference"].apply(lambda x: f"{x:+,.0f}원")
+    recent["차이율"] = recent["difference_percent"].apply(lambda x: f"{x:+.1f}%")
+
+    st.dataframe(
+        recent[["구매일", "item", "grade", "unit", "내 구매가격", "시장가격", "차이", "차이율"]].rename(
+            columns={"item": "품목", "grade": "등급", "unit": "규격"}
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.stop()
 
 
 # ============================================================
@@ -566,6 +1161,75 @@ if st.session_state.selected_item:
         f"{sales_date_text} 판매 기준 · "
         f"{latest_auction_text} 저녁 경매 기준"
     )
+
+    catalog_items = load_catalog()
+    custom_item = next((x for x in catalog_items if x.get("name") == selected_item), None)
+    if custom_item and custom_item.get("price_mode") == "manual":
+        st.caption(f"{custom_item.get('category', '기타')} · 직접 입력 관리 가격 · 규격 {custom_item.get('unit', '-')} · 공급처 {custom_item.get('supplier', '-') or '-'}")
+        current_manual = get_manual_current_price(selected_item)
+        if current_manual:
+            st.markdown(f'<div class="detail-price">{format_price(current_manual.get("price"))}</div>', unsafe_allow_html=True)
+            st.caption(f"기준가격 · {current_manual.get('effective_date', '-')} · {current_manual.get('unit', custom_item.get('unit', '-'))}")
+        else:
+            st.info("아직 가격이 등록되지 않았습니다. 아래에서 첫 가격을 입력하세요.")
+        if ADMIN_MODE:
+            with st.form(f"manual_price_update_{selected_item}"):
+                new_price = st.number_input("가격 입력 (원)", min_value=0, step=100, value=int(current_manual.get('price', 0)) if current_manual else 0)
+                new_date = st.date_input("가격 적용일", value=dt.date.today())
+                new_supplier = st.text_input("공급처", value=custom_item.get("supplier", ""))
+                save_manual = st.form_submit_button("가격 저장 / 변경 이력 추가")
+            if save_manual and new_price > 0:
+                add_manual_price(selected_item, new_price, custom_item.get("unit", ""), new_date, new_supplier)
+                custom_item["supplier"] = new_supplier
+                save_catalog(catalog_items)
+                st.success("가격과 이력이 저장되었습니다.")
+                st.rerun()
+        else:
+            st.info("가격 수정은 관리자 로그인 후 가능합니다.")
+        history = [r for r in load_manual_price_history() if r.get("item") == selected_item]
+        if history:
+            st.subheader("가격 변경 이력")
+            hist_df = pd.DataFrame(history).sort_values("effective_date", ascending=False)
+            hist_df["가격"] = hist_df["price"].apply(format_price)
+            st.dataframe(hist_df[["effective_date", "가격", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
+        st.divider()
+        st.subheader("💰 실제 구매가격 기록")
+        manual_purchase = st.number_input("구매가격 (원)", min_value=0, step=100, key=f"manual_purchase_{selected_item}")
+        manual_purchase_date = st.date_input("구매일", value=dt.date.today(), key=f"manual_purchase_date_{selected_item}")
+        if st.button("구매 기록 저장", key=f"save_manual_purchase_{selected_item}"):
+            if manual_purchase > 0 and current_manual:
+                saved = save_purchase_record({"purchase_date": str(manual_purchase_date), "item": selected_item, "grade": "직접관리", "unit": custom_item.get("unit", ""), "purchase_price": int(manual_purchase), "market_price": int(current_manual["price"]), "market_date": current_manual.get("effective_date", ""), "price_source": "manual", "quantity": 0})
+                st.success("구매 기록을 저장했습니다." if saved else "같은 구매 기록이 이미 있습니다.")
+                st.rerun()
+            else:
+                st.warning("구매가격과 기준가격을 먼저 등록해 주세요.")
+        st.stop()
+
+    # 혼합관리 품목은 시장 상세정보를 유지하면서 별도의 내 기준가격도 등록/변경 가능
+    if custom_item and custom_item.get("price_mode") == "mixed":
+        st.markdown("### ✍️ 내 기준가격 관리")
+        current_manual = get_manual_current_price(selected_item)
+        if current_manual:
+            st.metric("내 기준가격", format_price(current_manual.get("price")))
+            st.caption(f"적용일 {current_manual.get('effective_date', '-')} · 공급처 {current_manual.get('supplier', '-') or '-'}")
+        if ADMIN_MODE:
+            with st.form(f"mixed_price_update_{selected_item}"):
+                mixed_price = st.number_input("내 기준가격 입력 (원)", min_value=0, step=100, value=int(current_manual.get("price", 0)) if current_manual else 0)
+                mixed_date = st.date_input("가격 적용일", value=dt.date.today(), key=f"mixed_price_date_{selected_item}")
+                mixed_supplier = st.text_input("공급처", value=custom_item.get("supplier", ""), key=f"mixed_supplier_{selected_item}")
+                mixed_save = st.form_submit_button("내 기준가격 저장 / 이력 추가")
+            if mixed_save and mixed_price > 0:
+                add_manual_price(selected_item, mixed_price, custom_item.get("unit", ""), mixed_date, mixed_supplier)
+                custom_item["supplier"] = mixed_supplier
+                save_catalog(catalog_items)
+                st.success("내 기준가격과 이력을 저장했습니다.")
+                st.rerun()
+        else:
+            st.info("내 기준가격 수정은 관리자 로그인 후 가능합니다.")
+        mixed_history = [r for r in load_manual_price_history() if r.get("item") == selected_item]
+        if mixed_history:
+            st.dataframe(pd.DataFrame(mixed_history).sort_values("effective_date", ascending=False)[["effective_date", "price", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "price":"가격", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
+        st.divider()
 
     item_df = df[
         df["item"].apply(
@@ -694,15 +1358,179 @@ if st.session_state.selected_item:
                 st.write("현재 가격이 최근 7회 평균과 같습니다.")
 
     st.divider()
-    st.subheader("❓ 어디서 사면 저렴할까요?")
-    st.caption("품목명과 계신 지역을 카톡으로 알려주시면 구매처를 함께 찾아드릴게요.")
-    contact_cols = st.columns(3)
-    with contact_cols[0]:
-        st.link_button("💬 카카오톡 문의", KAKAO_CHAT_URL, use_container_width=True)
-    with contact_cols[1]:
-        st.link_button("📞 전화 문의", f"tel:{CONTACT_PHONE}", use_container_width=True)
-    with contact_cols[2]:
-        st.link_button("✉️ 문자 보내기", f"sms:{CONTACT_PHONE}", use_container_width=True)
+
+    # ========================================================
+    # 내 구매가격 비교
+    # ========================================================
+    st.subheader("💰 내가 산 가격과 비교")
+    st.caption("오늘 시장가격과 실제 구매가격을 비교해 볼 수 있습니다.")
+
+    purchase_price_input = st.number_input(
+        "내가 실제로 구매한 가격 (원)",
+        min_value=0,
+        value=0,
+        step=100,
+        key=f"purchase_price_{selected_item}_{selected_grade}_{selected_unit}",
+    )
+
+    purchase_date = st.date_input(
+        "구매일",
+        value=dt.date.today(),
+        key=f"purchase_date_{selected_item}_{selected_grade}_{selected_unit}",
+    )
+
+    # 구매일에 실제로 적용되는 시장가격을 별도로 계산합니다.
+    purchase_market = get_market_price_for_purchase_date(
+        selected_item,
+        selected_grade,
+        selected_unit,
+        purchase_date,
+    )
+
+    if purchase_market is None:
+        st.warning(
+            "선택한 구매일보다 이전에 해당 규격의 실제 경매 데이터가 없습니다."
+        )
+    else:
+        market_price = price_to_int(purchase_market["market_price"])
+        purchase_price = price_to_int(purchase_price_input)
+
+        st.caption(
+            f"구매일 {purchase_date.strftime('%Y.%m.%d')} 기준 · "
+            f"{purchase_market['auction_date'].strftime('%Y.%m.%d')} 저녁 경매가격 적용"
+        )
+
+        if purchase_price is not None and purchase_price > 0 and market_price:
+            difference = purchase_price - market_price
+            difference_percent = difference / market_price * 100
+
+            st.markdown("#### 구매가격 비교")
+            compare_cols = st.columns(3)
+
+            with compare_cols[0]:
+                st.metric("내 구매가격", format_price(purchase_price))
+
+            with compare_cols[1]:
+                st.metric("당시 시장가격", format_price(market_price))
+
+            with compare_cols[2]:
+                if difference > 0:
+                    st.metric(
+                        "시장가격과 차이",
+                        format_price(difference),
+                        f"+{difference_percent:.1f}%",
+                    )
+                elif difference < 0:
+                    st.metric(
+                        "시장가격과 차이",
+                        format_price(abs(difference)),
+                        f"{difference_percent:.1f}%",
+                    )
+                else:
+                    st.metric("시장가격과 차이", "동일", "0.0%")
+
+            if difference > 0:
+                st.warning(
+                    f"당시 시장가격보다 {format_price(difference)} "
+                    f"({difference_percent:.1f}%) 높은 가격으로 구매했습니다."
+                )
+            elif difference < 0:
+                st.success(
+                    f"당시 시장가격보다 {format_price(abs(difference))} "
+                    f"({abs(difference_percent):.1f}%) 낮은 가격으로 구매했습니다."
+                )
+            else:
+                st.info("당시 시장가격과 같은 가격으로 구매했습니다.")
+
+            st.markdown("#### 구매기록 저장")
+
+            can_save = purchase_price > 0
+
+            if st.button(
+                "💾 이 구매내용 저장",
+                type="primary",
+                disabled=not can_save,
+                key=f"save_purchase_{selected_item}_{selected_grade}_{selected_unit}",
+            ):
+                record = {
+                    "purchase_date": purchase_date.isoformat(),
+                    "item": selected_item,
+                    "grade": selected_grade,
+                    "unit": selected_unit,
+                    "purchase_price": float(purchase_price),
+                    "market_price": market_price,
+                    "market_auction_date": purchase_market["auction_date"].strftime("%Y-%m-%d"),
+                    "difference": difference,
+                    "difference_percent": difference_percent,
+                    "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
+                }
+
+                saved = save_purchase_record(record)
+
+                if saved:
+                    st.success(
+                        f"{purchase_date.strftime('%Y.%m.%d')} 구매기록을 저장했습니다."
+                    )
+                else:
+                    st.info(
+                        "같은 구매내용이 이미 저장되어 있습니다. 중복 저장하지 않았습니다."
+                    )
+
+    st.divider()
+
+    # ========================================================
+    # 내 구매기록
+    # ========================================================
+    st.subheader("📒 내 구매기록")
+    records = load_purchase_records()
+    item_records = [
+        (idx, r) for idx, r in enumerate(records)
+        if r.get("item") == selected_item
+        and r.get("grade") == selected_grade
+        and unit_matches(r.get("unit", ""), selected_unit)
+    ]
+
+    if item_records:
+        # 최신 구매일이 위로 오도록 정렬
+        item_records = sorted(
+            item_records,
+            key=lambda x: str(x[1].get("purchase_date", "")),
+            reverse=True,
+        )
+
+        header = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+        for col, title in zip(
+            header,
+            ["구매일", "내 구매가격", "시장가격", "차이", "차이율", "관리"],
+        ):
+            col.caption(title)
+
+        for original_index, r in item_records[-20:]:
+            purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
+            market_price_row = price_to_int(r.get("market_price", 0)) or 0
+            difference = purchase_price - market_price_row
+            difference_percent = (
+                difference / market_price_row * 100
+                if market_price_row
+                else 0
+            )
+
+            cols = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+            cols[0].write(r.get("purchase_date", "-"))
+            cols[1].write(format_price(purchase_price))
+            cols[2].write(format_price(market_price_row))
+            cols[3].write(f"{difference:+,}원")
+            cols[4].write(f"{difference_percent:+.1f}%")
+
+            if cols[5].button(
+                "삭제",
+                key=f"delete_purchase_{selected_item}_{selected_grade}_{selected_unit}_{original_index}",
+            ):
+                if delete_purchase_record(original_index):
+                    st.rerun()
+    else:
+        st.info("아직 이 품목의 구매기록이 없습니다. 위에서 구매내용을 저장해 보세요.")
+
 
     chart_df = grade_df[
         grade_df["unit"].apply(
@@ -782,10 +1610,47 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True,
 )
-st.info(
-    "📞 전화 문의 010-9819-8543 · 상담 시간: 월요일부터 토요일까지, 오전 8시부터 오후 1시까지.\n\n"
-    "통화가 어려우시면 문자 메시지를 남겨주세요. 확인 후 연락드리겠습니다."
-)
+
+
+# ============================================================
+# 내 구매 현황
+# ============================================================
+
+purchase_records = load_purchase_records()
+valid_purchase_records = []
+for r in purchase_records:
+    pp = price_to_int(r.get("purchase_price", 0))
+    mp = price_to_int(r.get("market_price", 0))
+    if r.get("purchase_date") and r.get("item") and pp and mp:
+        valid_purchase_records.append((r, pp, mp))
+
+if valid_purchase_records:
+    avg_my_price = sum(pp for _, pp, _ in valid_purchase_records) / len(valid_purchase_records)
+    avg_market_price = sum(mp for _, _, mp in valid_purchase_records) / len(valid_purchase_records)
+    avg_gap_pct = ((avg_my_price - avg_market_price) / avg_market_price * 100) if avg_market_price else 0
+    latest_purchase = max(
+        valid_purchase_records,
+        key=lambda x: str(x[0].get("purchase_date", "")),
+    )[0]
+
+    st.markdown("### 📒 내 구매 현황")
+    st.caption("저장한 구매기록을 기준으로 최근 내 구매가격을 요약합니다.")
+    cols = st.columns(4)
+    with cols[0]:
+        st.metric("최근 구매", f"{len(valid_purchase_records)}회")
+    with cols[1]:
+        st.metric("구매 품목", f"{len(set(r.get('item') for r, _, _ in valid_purchase_records))}종")
+    with cols[2]:
+        st.metric("평균 구매가격", format_price(avg_my_price))
+    with cols[3]:
+        st.metric("시장가격 대비", f"{avg_gap_pct:+.1f}%")
+
+    if st.button("내 구매 현황 자세히 보기 →", key="open_purchase_dashboard"):
+        st.session_state.show_purchase_dashboard = True
+        st.rerun()
+
+    st.caption(f"최근 구매일: {latest_purchase.get('purchase_date', '-')} · 최근 구매 품목: {latest_purchase.get('item', '-')}")
+    st.divider()
 
 
 # ============================================================
@@ -908,122 +1773,140 @@ search_text = st.text_input(
     placeholder="양파, 대파, 오이 등을 검색해보세요.",
 )
 
-display_items = TARGET_ITEMS.copy()
+catalog_items = load_catalog()
+manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
+display_items = list(dict.fromkeys(TARGET_ITEMS + [x.get("name", "") for x in catalog_items if x.get("name")]))
+# 카테고리 선택을 드롭다운 대신 버튼형으로 표시
+if "home_category_filter" not in st.session_state:
+    st.session_state.home_category_filter = "전체"
+category_filter = st.session_state.home_category_filter
+
+category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
+for start in range(0, len(category_buttons), 5):
+    button_row = st.columns(5)
+    for col, category_name in zip(button_row, category_buttons[start:start + 5]):
+        with col:
+            if st.button(
+                category_name,
+                key=f"home_category_btn_{category_name}",
+                type="primary" if category_filter == category_name else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state.home_category_filter = category_name
+                category_filter = category_name
+
+category_filter = st.session_state.home_category_filter
+st.caption(f"현재 선택: {category_filter}")
+
+if category_filter != "전체":
+    display_items = [item for item in display_items if (next((x.get("category") for x in catalog_items if x.get("name") == item), CATEGORY_MAP.get(item, "기타")) == category_filter)]
 
 if search_text.strip():
     keyword = clean_text(search_text)
-
-    display_items = [
-        item
-        for item in display_items
-        if keyword in clean_text(item)
-        or any(
-            keyword in clean_text(alias)
-            for alias in ITEM_ALIASES.get(item, [])
-        )
-    ]
+    display_items = [item for item in display_items if keyword in clean_text(item) or any(keyword in clean_text(alias) for alias in ITEM_ALIASES.get(item, []))]
 
 
 # ============================================================
-# 카드 출력
-# ============================================================
-
-for row_start in range(0, len(display_items), 2):
-
-    cols = st.columns(2)
-
-    pair = display_items[row_start:row_start + 2]
+# 압축형 카드 출력: 한 화면에 더 많은 품목을 보여주도록 크기 축소
+for row_start in range(0, len(display_items), 3):
+    cols = st.columns(3)
+    pair = display_items[row_start:row_start + 3]
 
     for col, item in zip(cols, pair):
-
         with col:
-
-            representative = choose_representative_spec(item)
-
-            if not representative:
-                continue
-
-            info = get_price_info(
-                item,
-                representative["grade"],
-                representative["unit"],
-            )
-
-            if not info:
-                continue
-
-            # Streamlit의 실제 컨테이너를 사용해야 카드 테두리가
-            # 내용 전체를 정확히 감쌉니다.
+            custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
             with st.container(border=True):
-                st.markdown(
-                    f'<div class="item-name">{item}</div>',
-                    unsafe_allow_html=True,
-                )
-
-                st.markdown(
-                    f'<div class="item-spec">'
-                    f'{representative["grade"]} · '
-                    f'{representative["unit"]}'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-
-                st.markdown(
-                    f'<div class="item-price">'
-                    f'{format_price(info["current_price"])}'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-
-                change = info["previous_change"]
-
-                if change is None:
-                    change_text = "변동 데이터 없음"
-                elif change > 0:
-                    change_text = f"🔴 ▲ {change:.1f}% · 전 경매 대비"
-                elif change < 0:
-                    change_text = f"🔵 ▼ {abs(change):.1f}% · 전 경매 대비"
-                else:
-                    change_text = "⚪ 변동 없음 · 전 경매 대비"
-
-                st.markdown(
-                    f'<div class="item-change">{change_text}</div>',
-                    unsafe_allow_html=True,
-                )
-
-                if info["recent_average"] is not None:
-                    avg_change = info["average_change"]
-
-                    if avg_change is None:
-                        average_text = "최근 7회 평균 비교 불가"
-                    elif avg_change > 0:
-                        average_text = (
-                            f"최근 7회 평균 대비 {avg_change:.1f}% 높음"
-                        )
-                    elif avg_change < 0:
-                        average_text = (
-                            f"최근 7회 평균 대비 {abs(avg_change):.1f}% 낮음"
-                        )
+                left, right = st.columns([1.35, 1])
+                with left:
+                    st.markdown(f'<div class="item-name">{item}</div>', unsafe_allow_html=True)
+                    if custom_item:
+                        mode_label = "혼합관리" if custom_item.get("price_mode") == "mixed" else "직접관리"
+                        spec_label = custom_item.get("unit", "규격 미입력")
+                        st.markdown(f'<div class="item-spec">{custom_item.get("category", "기타")} · {spec_label} · {mode_label}</div>', unsafe_allow_html=True)
                     else:
-                        average_text = "최근 7회 평균과 동일"
-
-                    st.markdown(
-                        f'<div class="item-average">{average_text}</div>',
-                        unsafe_allow_html=True,
-                    )
-
-                if st.button(
-                    "상세보기 →",
-                    key=f"detail_{item}",
-                ):
+                        representative = choose_representative_spec(item)
+                        if representative:
+                            st.markdown(f'<div class="item-spec">{representative["grade"]} · {representative["unit"]}</div>', unsafe_allow_html=True)
+                        else:
+                            st.markdown('<div class="item-spec">시장 시세</div>', unsafe_allow_html=True)
+                with right:
+                    if custom_item:
+                        current_manual = get_manual_current_price(item)
+                        price_value = current_manual.get("price") if current_manual else None
+                        st.markdown(f'<div class="item-price">{format_price(price_value)}</div>', unsafe_allow_html=True)
+                        date_label = current_manual.get("effective_date", "가격 미등록") if current_manual else "가격 미등록"
+                        st.markdown(f'<div class="item-change">✍️ {date_label}</div>', unsafe_allow_html=True)
+                    else:
+                        representative = choose_representative_spec(item)
+                        info = get_price_info(item, representative["grade"], representative["unit"]) if representative else None
+                        if info:
+                            st.markdown(f'<div class="item-price">{format_price(info["current_price"])}</div>', unsafe_allow_html=True)
+                            change = info.get("previous_change")
+                            if change is None:
+                                change_text = "변동 정보 없음"
+                            elif change > 0:
+                                change_text = f"🔴 +{change:.1f}%"
+                            elif change < 0:
+                                change_text = f"🔵 {change:.1f}%"
+                            else:
+                                change_text = "⚪ 보합"
+                            st.markdown(f'<div class="item-change">{change_text}</div>', unsafe_allow_html=True)
+                        else:
+                            st.markdown('<div class="item-spec">시세 미제공</div>', unsafe_allow_html=True)
+                if st.button("상세", key=f"detail_{item}", use_container_width=True):
                     st.session_state.selected_item = item
                     st.rerun()
 
-                st.markdown("❓ **어디서 사면 저렴할까요?**")
-                contact_cols = st.columns(3)
-                with contact_cols[0]:
-                    st.link_button("💬 카톡", KAKAO_CHAT_URL, use_container_width=True)
-                with contact_cols[1]:
-                    st.link_button("📞 전화", f"tel:{CONTACT_PHONE}", use_container_width=True)
-                with contact_cols[2]:
-                    st.link_button("✉️ 문자", f"sms:{CONTACT_PHONE}", use_container_width=True)
+
+# ============================================================
+# 직접 관리 품목 등록 / 편집
+# ============================================================
+st.divider()
+st.markdown("## ✍️ 직접 입력 가격 품목 관리")
+st.caption("시장 경매 데이터가 없는 공산품·고정 공급가·계약 품목을 등록하고 가격 이력을 관리합니다.")
+if ADMIN_MODE:
+    with st.expander("새 직접관리 품목 등록", expanded=False):
+        with st.form("new_manual_item_form"):
+            manual_name = st.text_input("품목명", placeholder="예: 식용유, 비닐봉투, 깐마늘")
+            manual_category = st.selectbox("카테고리", CATEGORY_LIST)
+            manual_mode_label = st.selectbox("가격 관리 방식", ["직접 단가 관리", "시장시세 자동 연동", "시장시세 + 직접단가 혼합"])
+            manual_mode = {"직접 단가 관리":"manual", "시장시세 자동 연동":"market", "시장시세 + 직접단가 혼합":"mixed"}[manual_mode_label]
+            manual_unit = st.text_input("규격 / 단위", placeholder="예: 18L, 1개, 10kg, 1박스")
+            manual_supplier = st.text_input("공급처 (선택)")
+            first_price = st.number_input("현재 가격 (원)", min_value=0, step=100)
+            first_date = st.date_input("가격 적용일", value=dt.date.today(), key="new_manual_item_date")
+            add_item_submit = st.form_submit_button("품목 등록")
+        if add_item_submit:
+            if not manual_name.strip() or not manual_unit.strip():
+                st.warning("품목명과 규격을 입력해 주세요.")
+            else:
+                existing_catalog = load_catalog()
+                if any(x.get("name") == manual_name.strip() for x in existing_catalog):
+                    st.warning("이미 등록된 품목명입니다.")
+                else:
+                    new_entry = {"name": manual_name.strip(), "category": manual_category, "price_mode": manual_mode, "unit": manual_unit.strip(), "supplier": manual_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds")}
+                    existing_catalog.append(new_entry)
+                    save_catalog(existing_catalog)
+                    if first_price > 0:
+                        add_manual_price(manual_name.strip(), first_price, manual_unit.strip(), first_date, manual_supplier.strip())
+                    st.success("품목 등록 완료! 홈페이지 품목 목록에 추가되었습니다.")
+                    st.rerun()
+else:
+    st.info("직접관리 품목 등록·삭제는 관리자 로그인 후 사용할 수 있습니다.")
+
+manual_catalog = [x for x in load_catalog() if x.get("price_mode") in ("manual", "mixed")]
+if manual_catalog:
+    st.markdown("### 등록된 직접관리 품목")
+    display_catalog = []
+    for entry in manual_catalog:
+        cur = get_manual_current_price(entry.get("name", ""))
+        display_catalog.append({"품목": entry.get("name"), "카테고리": entry.get("category"), "가격관리": {"manual":"직접", "mixed":"혼합", "market":"자동"}.get(entry.get("price_mode"), entry.get("price_mode")), "규격": entry.get("unit"), "공급처": entry.get("supplier", ""), "현재가격": format_price(cur.get("price") if cur else None), "가격기준일": cur.get("effective_date") if cur else "미등록"})
+    st.dataframe(pd.DataFrame(display_catalog), use_container_width=True, hide_index=True)
+    item_to_delete = st.selectbox("삭제할 직접관리 품목", [x.get("name") for x in manual_catalog], key="delete_manual_item_select")
+    if ADMIN_MODE:
+        if st.button("선택 품목 삭제", type="secondary"):
+            remaining = [x for x in load_catalog() if x.get("name") != item_to_delete]
+            save_catalog(remaining)
+            save_manual_price_history([r for r in load_manual_price_history() if r.get("item") != item_to_delete])
+            st.success(f"{item_to_delete} 품목과 가격 이력을 삭제했습니다.")
+            st.rerun()
