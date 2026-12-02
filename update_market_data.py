@@ -53,92 +53,72 @@ def save_json(path, data):
 
 
 def request_price(item, auction_date):
-    """
-    특정 품목 + 특정 경매일의 가격을 조회합니다.
-    오늘 판매가격은 전날 저녁 경매 기준이라는 현재 앱 규칙을 사용합니다.
-    """
-
+    """특정 품목/경매일 조회. 빈 응답과 일시 오류는 재시도합니다."""
     from urllib.parse import quote
 
     encoded_item = quote(item, safe="")
-
     url = (
         f"{BASE_URL}/{API_KEY}/json/"
-        f"foodAuctionItemPrice/1/1000/"
-        f"{encoded_item}/{auction_date}"
+        f"foodAuctionItemPrice/1/1000/{encoded_item}/{auction_date}"
     )
-
-    for attempt in range(3):
-
+    last_error = None
+    for attempt in range(4):
         try:
             response = requests.get(
-                url,
-                timeout=15
+                url, timeout=(8, 25),
+                headers={"Accept": "application/json", "User-Agent": "AgriculturePriceApp/1.0"},
             )
-
             response.raise_for_status()
-            payload = response.json()
+            body = (response.text or "").strip()
+            if not body:
+                raise ValueError("서울시 API가 빈 응답을 반환했습니다.")
+            try:
+                payload = response.json()
+            except (ValueError, json.JSONDecodeError) as exc:
+                raise ValueError(f"JSON이 아닌 응답입니다: {body[:160]!r}") from exc
+            if not isinstance(payload, dict):
+                raise ValueError(f"예상하지 못한 API 응답 형식: {type(payload).__name__}")
 
             service = payload.get("foodAuctionItemPrice")
-
             if service is None:
                 api_result = payload.get("RESULT", {})
-                result_code = str(api_result.get("CODE", ""))
-                if result_code == "INFO-200":
+                code = str(api_result.get("CODE", "")) if isinstance(api_result, dict) else ""
+                if code == "INFO-200":
                     return []
-                raise RuntimeError(
-                    f"서울시 API 응답 오류: {api_result or payload}"
-                )
+                raise RuntimeError(f"서울시 API 응답 오류: {api_result or payload}")
 
             rows = service.get("row", [])
-
-            if not rows:
-                return []
-
+            if isinstance(rows, dict):
+                rows = [rows]
             result = []
-
-            for row in rows:
-
+            for row in rows or []:
                 try:
-                    price = float(
-                        row.get("AV_P_A", 0) or 0
-                    )
-                except Exception:
+                    price = float(row.get("AV_P_A", 0) or 0)
+                except (TypeError, ValueError):
                     price = 0
-
                 if price <= 0:
                     continue
-
                 result.append({
                     "date": auction_date,
                     "auction_date": auction_date,
-                    "item": str(
-                        row.get("PUM_MN_A", item)
-                    ).strip(),
-                    "grade": str(
-                        row.get("G_NAME_A", "")
-                    ).strip(),
+                    "item": str(row.get("PUM_MN_A", item)).strip(),
+                    "grade": str(row.get("G_NAME_A", "")).strip(),
                     "quantity": row.get("UNIT_QTY", ""),
-                    "unit": str(
-                        row.get("U_NAME", "")
-                    ).strip(),
+                    "unit": str(row.get("U_NAME", "")).strip(),
                     "avg_price": price,
                     "previous_price": row.get("PAV_P_A", ""),
                     "market": row.get("P_PS_GUBUN", ""),
                     "unit_code": row.get("UNIT_CD", ""),
                     "grade_code": row.get("GRADE_CD", ""),
                 })
-
             return result
-
-        except Exception as e:
-
-            if attempt == 2:
-                raise RuntimeError(
-                    f"{item} {auction_date} 조회 실패: {e}"
-                ) from e
-
-            time.sleep(1)
+        except (requests.RequestException, ValueError, RuntimeError) as exc:
+            last_error = exc
+            if attempt < 3:
+                wait = (2, 4, 8)[attempt]
+                print(f"⚠️ {item} {auction_date} 재시도 {attempt + 1}/3: {exc}")
+                time.sleep(wait)
+    raise RuntimeError(f"{item} {auction_date} 조회 실패(4회 시도): {last_error}") from last_error
 
 
 def get_latest_completed_auction_date():
@@ -177,82 +157,54 @@ def get_latest_completed_auction_date():
 
 
 def collect_15days(latest_date):
-    latest = datetime.strptime(
-        latest_date,
-        "%Y-%m-%d"
-    ).date()
-
-    dates = [
-        (latest - timedelta(days=i)).strftime("%Y-%m-%d")
-        for i in range(15)
-    ]
-
-    all_rows = []
-
-    total = len(TARGET_ITEMS) * len(dates)
-    current = 0
+    latest = datetime.strptime(latest_date, "%Y-%m-%d").date()
+    dates = [(latest - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(15)]
+    all_rows, failed_pairs = [], []
+    total, current = len(TARGET_ITEMS) * len(dates), 0
 
     for item in TARGET_ITEMS:
-
-        print()
-        print(f"🌱 {item}")
-
+        print(f"\n🌱 {item}")
         for auction_date in dates:
-
             current += 1
+            print(f"[{current}/{total}] {auction_date} → ", end="", flush=True)
+            try:
+                rows = request_price(item, auction_date)
+                print(f"{len(rows)}건")
+                all_rows.extend(rows)
+            except Exception as exc:
+                failed_pairs.append((item, auction_date, str(exc)))
+                print(f"실패(다음 품목 계속): {exc}")
+            time.sleep(0.2)
 
-            print(
-                f"[{current}/{total}] "
-                f"{auction_date} → ",
-                end="",
-                flush=True
-            )
+    # API 실패 조합에 한해서 기존 파일의 동일 품목/날짜 기록을 보존합니다.
+    if failed_pairs and DATA_FILE.exists():
+        old_rows = load_json(DATA_FILE, [])
+        failed_keys = {(item, day) for item, day, _ in failed_pairs}
+        for old in old_rows:
+            old_item = str(old.get("item", "")).strip()
+            old_date = str(old.get("date") or old.get("auction_date") or "")[:10]
+            if (old_item, old_date) in failed_keys:
+                all_rows.append(old)
 
-            rows = request_price(
-                item,
-                auction_date
-            )
-
-            print(f"{len(rows)}건")
-
-            all_rows.extend(rows)
-
-            # API에 너무 빠르게 연속 요청하지 않도록 약간 쉬어줍니다.
-            time.sleep(0.15)
-
-    # 중복 제거
     unique = {}
-
     for row in all_rows:
-
         key = (
-            row["date"],
-            row["item"],
-            row["grade"],
-            row["unit"],
-            str(row["unit_code"]),
-            str(row["grade_code"]),
-            row["avg_price"],
+            row.get("date") or row.get("auction_date"), row.get("item"),
+            row.get("grade"), row.get("unit"), str(row.get("unit_code", "")),
+            str(row.get("grade_code", "")), row.get("avg_price"),
         )
-
         unique[key] = row
-
     result = list(unique.values())
-
     if not result:
-        raise RuntimeError(
-            "시세 데이터가 한 건도 수집되지 않아 기존 파일을 유지합니다."
-        )
-
-    result.sort(
-        key=lambda x: (
-            x["date"],
-            x["item"],
-            x["grade"],
-            x["unit"]
-        )
-    )
-
+        raise RuntimeError("시세 데이터가 한 건도 수집되지 않아 기존 파일을 유지합니다.")
+    result.sort(key=lambda x: (
+        x.get("date") or x.get("auction_date", ""), x.get("item", ""),
+        x.get("grade", ""), x.get("unit", ""),
+    ))
+    if failed_pairs:
+        print(f"⚠️ 일부 요청 실패 {len(failed_pairs)}건. 기존 데이터로 보완 가능한 항목은 보완했습니다.")
+        for item, day, error in failed_pairs[:15]:
+            print(f"  - {item} {day}: {error}")
     return result
 
 
@@ -364,14 +316,14 @@ def main():
     print()
     print("📥 최근 15일 시세 수집 시작")
 
-    rows = collect_15days(
-        latest_date
-    )
-
-    save_json(
-        DATA_FILE,
-        rows
-    )
+    rows = collect_15days(latest_date)
+    previous_rows = load_json(DATA_FILE, [])
+    if previous_rows and len(rows) < max(1, int(len(previous_rows) * 0.5)):
+        raise RuntimeError(
+            f"수집 데이터가 기존의 절반 미만입니다({len(rows):,}건 / {len(previous_rows):,}건). "
+            "기존 가격 파일을 보존했습니다."
+        )
+    save_json(DATA_FILE, rows)
 
     print()
     print(

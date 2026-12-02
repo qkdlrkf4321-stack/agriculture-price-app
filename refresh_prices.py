@@ -40,11 +40,22 @@ def fetch_one_date(api_key: str, date_text: str):
             f"{start_index}/{start_index + PAGE_SIZE - 1}/%20/{date_text}/"
         )
         last_error = None
-        for attempt in range(2):
+        for attempt in range(4):
             try:
-                response = requests.get(url, timeout=(5, 20))
+                response = requests.get(
+                    url, timeout=(8, 25),
+                    headers={"Accept": "application/json", "User-Agent": "AgriculturePriceApp/1.0"},
+                )
                 response.raise_for_status()
-                payload = response.json()
+                body = (response.text or "").strip()
+                if not body:
+                    raise ValueError("서울시 API가 빈 응답을 반환했습니다.")
+                try:
+                    payload = response.json()
+                except (ValueError, json.JSONDecodeError) as exc:
+                    raise ValueError(f"JSON이 아닌 응답입니다: {body[:160]!r}") from exc
+                if not isinstance(payload, dict):
+                    raise ValueError("예상하지 못한 API 응답 형식입니다.")
                 block = payload.get(SERVICE)
                 if not block:
                     result = payload.get("RESULT", {})
@@ -61,10 +72,13 @@ def fetch_one_date(api_key: str, date_text: str):
                 if not batch or start_index + PAGE_SIZE - 1 >= total:
                     return rows
                 start_index += PAGE_SIZE
-            except Exception as exc:
+                break
+            except (requests.RequestException, ValueError, RuntimeError) as exc:
                 last_error = exc
-                if attempt == 1:
-                    raise RuntimeError(f"{date_text}: {last_error}")
+                if attempt < 3:
+                    time.sleep((2, 4, 8)[attempt])
+                else:
+                    raise RuntimeError(f"{date_text} 조회 실패(4회 시도): {last_error}") from last_error
     return rows
 
 
@@ -85,7 +99,18 @@ def main():
             except Exception as exc:
                 errors.append(f"{day}: {exc}")
 
+    # 조회 실패 날짜는 기존 파일의 같은 날짜 데이터를 유지합니다.
+    failed_dates = {entry.split(":", 1)[0].strip() for entry in errors}
+    if failed_dates and DATA_FILE.exists():
+        try:
+            old_rows_for_merge = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+            rows.extend(row for row in old_rows_for_merge
+                        if str(row.get("GET_DATE", ""))[:10] in failed_dates)
+        except Exception:
+            pass
+
     valid_rows = []
+    seen = set()
     for row in rows:
         raw_date = str(row.get("GET_DATE", "")).strip()
         try:
@@ -95,7 +120,12 @@ def main():
             continue
         if price > 0:
             row["GET_DATE"] = parsed_date.isoformat()
-            valid_rows.append(row)
+            key = (row["GET_DATE"], str(row.get("PUM_NM", "")),
+                   str(row.get("G_NAME_A", "")), str(row.get("U_NAME", "")),
+                   str(row.get("UNIT_CD", "")), str(row.get("GRADE_CD", "")), price)
+            if key not in seen:
+                seen.add(key)
+                valid_rows.append(row)
 
     if not valid_rows:
         raise RuntimeError("최근 30일 동안 유효한 가격 데이터가 없습니다. " + " | ".join(errors[:3]))
