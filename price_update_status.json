@@ -1,16 +1,8 @@
 {
-  "last_success": "2026-12-04T05:31:38.747469+09:00",
-  "last_attempt": "2026-12-04T05:31:38.747469+09:00",
-  "row_count": 31435,
-  "latest_auction_date": "2026-12-03",
-  "unique_item_count": 238,
-  "auction_date_count": 25,
-  "duplicate_rows_removed": 31438,
-  "successful_query_days": 30,
-  "failed_query_days": 0,
-  "validation": "유효가격 31,435건, 품목 238개, 경매일 25일, 중복 제거 31438건, 조회 성공 30/30일",
-  "message": "정상 수집: 31,435건 / 최근 30일 / 최신 경매일 2026-12-03",
-  "diagnostic": "날짜별 조회 30일, 수집 31435건, 최신 경매일 2026-12-03, 오류 0건",
-  "errors": [],
-  "source": "GitHub Actions scheduled workflow"
+  "last_success": "2026-12-04T13:53:53.125578+09:00",
+  "last_attempt": "2026-12-04T13:53:53.125578+09:00",
+  "row_count": 51697,
+  "message": "정상 수집 완료: 51,697건 / 15일 날짜 조회",
+  "diagnostic": "날짜별 조회 15일, 수집 51697건, 오류 0건",
+  "errors": []
 }
