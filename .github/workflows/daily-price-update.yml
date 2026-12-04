@@ -36,14 +36,30 @@ jobs:
           SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
         run: python scripts/refresh_prices.py
 
-      - name: Commit updated data
+      # Always save the status file, including when collection fails.
+      - name: Commit collected data and status
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add prices_15days.json price_update_status.json
+          if [ -f prices_15days.json ]; then git add prices_15days.json; fi
+          if [ -f price_update_status.json ]; then git add price_update_status.json; fi
           if git diff --cached --quiet; then
-            echo "No data changes to commit."
+            echo "No data or status changes to commit."
           else
-            git commit -m "chore: update agricultural prices"
+            git commit -m "chore: update agricultural prices and status"
             git push
+          fi
+
+      # Leave a readable result in the GitHub Actions run page.
+      - name: Write run summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          echo "## Daily agricultural price update" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Result: **${JOB_STATUS}**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Scheduled time: 05:15 KST" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${JOB_STATUS}" != "success" ]; then
+            echo "- Check the failed step above for the error details." >> "$GITHUB_STEP_SUMMARY"
           fi
