@@ -470,35 +470,133 @@ CATEGORY_MAP = {
 CATALOG_FILE = Path(__file__).parent / "product_catalog.json"
 MANUAL_PRICE_FILE = Path(__file__).parent / "manual_prices.json"
 
-def load_catalog():
-    if not CATALOG_FILE.exists():
+def _load_local_json_list(path):
+    if not path.exists():
         return []
     try:
-        data = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, list) else []
     except Exception:
         return []
 
-def save_catalog(items):
-    # 모든 품목에 고유 ID와 활성 상태를 부여합니다. 삭제는 물리 삭제 대신 비활성 처리합니다.
+
+def _save_local_json_list(path, rows):
+    path.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _ensure_catalog_ids(items):
     for item in items:
         if not item.get("id"):
             item["id"] = str(uuid.uuid4())
         if "active" not in item:
             item["active"] = True
-    CATALOG_FILE.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    return items
+
+
+def _ensure_manual_price_ids(history):
+    # 구버전 이력에도 결정적 UUID를 부여해 재시작/재이관 시 중복 생성을 막습니다.
+    for row in history:
+        if not row.get("id"):
+            identity = "|".join(str(row.get(k, "")) for k in ("item", "price", "unit", "effective_date", "supplier", "saved_at"))
+            row["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "agri-manual-price:" + identity))
+    return history
+
+
+def _migrate_missing_rows(table, local_rows):
+    """로컬 JSON의 행 중 DB에 없는 ID만 최초/추가 이관합니다. 클라우드 데이터를 덮어쓰지 않습니다."""
+    if not local_rows:
+        return
+    remote = supabase_request("GET", table, params={"select": "id"})
+    remote_ids = {str(row.get("id")) for row in remote if row.get("id") is not None}
+    missing = [row for row in local_rows if str(row.get("id")) not in remote_ids]
+    if missing:
+        supabase_request(
+            "POST", table,
+            params={"on_conflict": "id"},
+            payload=missing,
+            prefer="resolution=ignore-duplicates,return=minimal",
+        )
+
+
+def load_catalog():
+    local_rows = _ensure_catalog_ids(_load_local_json_list(CATALOG_FILE))
+    if not local_rows and CATALOG_FILE.exists():
+        _save_local_json_list(CATALOG_FILE, local_rows)
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            _migrate_missing_rows("product_catalog", local_rows)
+            rows = supabase_request("GET", "product_catalog", params={"select": "*", "order": "created_at.asc"})
+            if not isinstance(rows, list):
+                raise RuntimeError("상품 카탈로그 응답 형식이 올바르지 않습니다.")
+            _save_local_json_list(CATALOG_FILE, rows)
+            return rows
+        except Exception as exc:
+            st.error(f"Supabase 상품 카탈로그 조회/이관 실패: {exc}")
+            return local_rows
+    return local_rows
+
+
+def save_catalog(items):
+    # 모든 품목에 고유 ID와 활성 상태를 부여합니다. 삭제는 물리 삭제 대신 비활성 처리합니다.
+    items = _ensure_catalog_ids(items)
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            if items:
+                supabase_request(
+                    "POST", "product_catalog",
+                    params={"on_conflict": "id"},
+                    payload=items,
+                    prefer="resolution=merge-duplicates,return=minimal",
+                )
+            _save_local_json_list(CATALOG_FILE, items)
+            return True
+        except Exception as exc:
+            st.error(f"Supabase 상품 카탈로그 저장 실패: {exc}")
+            return False
+    _save_local_json_list(CATALOG_FILE, items)
+    return True
+
 
 def load_manual_price_history():
-    if not MANUAL_PRICE_FILE.exists():
-        return []
-    try:
-        data = json.loads(MANUAL_PRICE_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+    local_rows = _ensure_manual_price_ids(_load_local_json_list(MANUAL_PRICE_FILE))
+    if local_rows:
+        _save_local_json_list(MANUAL_PRICE_FILE, local_rows)
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            _migrate_missing_rows("manual_prices", local_rows)
+            rows = supabase_request("GET", "manual_prices", params={"select": "*", "order": "effective_date.asc,saved_at.asc"})
+            if not isinstance(rows, list):
+                raise RuntimeError("직접 입력 가격 이력 응답 형식이 올바르지 않습니다.")
+            _save_local_json_list(MANUAL_PRICE_FILE, rows)
+            return rows
+        except Exception as exc:
+            st.error(f"Supabase 직접 입력 가격 이력 조회/이관 실패: {exc}")
+            return local_rows
+    return local_rows
+
 
 def save_manual_price_history(history):
-    MANUAL_PRICE_FILE.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+    history = _ensure_manual_price_ids(history)
+    url, secret = get_supabase_config()
+    if url and secret:
+        try:
+            if history:
+                supabase_request(
+                    "POST", "manual_prices",
+                    params={"on_conflict": "id"},
+                    payload=history,
+                    prefer="resolution=merge-duplicates,return=minimal",
+                )
+            _save_local_json_list(MANUAL_PRICE_FILE, history)
+            return True
+        except Exception as exc:
+            st.error(f"Supabase 직접 입력 가격 저장 실패: {exc}")
+            return False
+    _save_local_json_list(MANUAL_PRICE_FILE, history)
+    return True
 
 def get_manual_current_price(item_name):
     rows = [r for r in load_manual_price_history() if r.get("item") == item_name and price_to_int(r.get("price")) is not None]
@@ -509,7 +607,7 @@ def get_manual_current_price(item_name):
 
 def add_manual_price(item_name, price, unit, effective_date, supplier=""):
     history = load_manual_price_history()
-    history.append({"item": item_name, "price": int(price), "unit": unit, "effective_date": str(effective_date), "supplier": supplier, "saved_at": dt.datetime.now().isoformat(timespec="seconds")})
+    history.append({"id": str(uuid.uuid4()), "item": item_name, "price": int(price), "unit": unit, "effective_date": str(effective_date), "supplier": supplier, "saved_at": dt.datetime.now().isoformat(timespec="seconds")})
     save_manual_price_history(history)
 
 # 기본 상품 카탈로그: 기존 19개 시장 연동 품목은 자동시세 방식으로 선등록
