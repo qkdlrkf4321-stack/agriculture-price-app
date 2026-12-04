@@ -502,6 +502,23 @@ def _ensure_manual_price_ids(history):
     return history
 
 
+def _normalize_supabase_rows(table, rows):
+    # PostgREST bulk insert requires identical keys in every object of a JSON array.
+    if table == "product_catalog":
+        columns = ("id", "name", "category", "price_mode", "unit", "supplier",
+                   "created_at", "active", "updated_at", "deleted_at")
+        defaults = {"id": None, "name": "", "category": "", "price_mode": "market",
+                    "unit": "", "supplier": "", "created_at": "", "active": True,
+                    "updated_at": None, "deleted_at": None}
+    elif table == "manual_prices":
+        columns = ("id", "item", "price", "unit", "effective_date", "supplier", "saved_at")
+        defaults = {"id": None, "item": "", "price": 0, "unit": "",
+                    "effective_date": "", "supplier": "", "saved_at": ""}
+    else:
+        raise ValueError(f"지원하지 않는 Supabase 테이블: {table}")
+    return [{key: row.get(key, defaults[key]) for key in columns} for row in (rows or [])]
+
+
 def _migrate_missing_rows(table, local_rows):
     """로컬 JSON의 행 중 DB에 없는 ID만 최초/추가 이관합니다. 클라우드 데이터를 덮어쓰지 않습니다."""
     if not local_rows:
@@ -513,7 +530,7 @@ def _migrate_missing_rows(table, local_rows):
         supabase_request(
             "POST", table,
             params={"on_conflict": "id"},
-            payload=missing,
+            payload=_normalize_supabase_rows(table, missing),
             prefer="resolution=ignore-duplicates,return=minimal",
         )
 
@@ -547,7 +564,7 @@ def save_catalog(items):
                 supabase_request(
                     "POST", "product_catalog",
                     params={"on_conflict": "id"},
-                    payload=items,
+                    payload=_normalize_supabase_rows("product_catalog", items),
                     prefer="resolution=merge-duplicates,return=minimal",
                 )
             _save_local_json_list(CATALOG_FILE, items)
@@ -587,7 +604,7 @@ def save_manual_price_history(history):
                 supabase_request(
                     "POST", "manual_prices",
                     params={"on_conflict": "id"},
-                    payload=history,
+                    payload=_normalize_supabase_rows("manual_prices", history),
                     prefer="resolution=merge-duplicates,return=minimal",
                 )
             _save_local_json_list(MANUAL_PRICE_FILE, history)
