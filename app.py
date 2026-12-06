@@ -851,14 +851,19 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 
 /* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
+  /* 모바일에서는 카드·요약·분류 버튼을 2열로 배치해 세로 길이를 줄입니다. */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
-  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] { flex:1 1 100% !important; width:100% !important; min-width:100% !important; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+    flex:1 1 calc(50% - 6px) !important;
+    width:calc(50% - 6px) !important;
+    min-width:calc(50% - 6px) !important;
+  }
   .section-title { font-size: 21px !important; margin-top: 8px !important; }
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
-  .mobile-produce-card { gap:9px; padding:7px 8px; min-height:70px; }
-  .mobile-produce-photo { width:60px; min-width:60px; height:60px; }
-  .mobile-produce-pricebox { min-width:95px; }
+  .mobile-produce-card { gap:8px; padding:7px 8px; min-height:70px; }
+  .mobile-produce-photo { width:56px; min-width:56px; height:56px; }
+  .mobile-produce-pricebox { min-width:88px; }
   .mobile-produce-price { font-size:16px; }
   .mobile-produce-name { font-size:16px; font-weight:950; }
   .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
@@ -2057,7 +2062,14 @@ st.markdown("""<style>
  .contact-link { min-height:55px; border-radius:11px; font-size:12px; gap:3px; flex-direction:column; line-height:1.2; text-align:center; padding:5px 2px; }
  .info-box { font-size:12px; padding:10px 12px; margin-bottom:16px; line-height:1.5; }
 }
-@media (max-width:390px) { .market-title { font-size:20px; } .market-date-main { font-size:12px; } .contact-link { font-size:11px; } }
+@media (max-width:390px) {
+  .market-title { font-size:20px; }
+  .market-date-main { font-size:12px; }
+  .contact-link { font-size:11px; }
+  .mobile-produce-name { font-size:14px; }
+  .mobile-produce-price { font-size:15px; }
+  .mobile-produce-pricebox { min-width:80px; }
+}
 </style>""", unsafe_allow_html=True)
 
 st.markdown(
