@@ -24,6 +24,18 @@ DATA_FILE = Path(__file__).parent / "prices_15days.json"
 PURCHASE_FILE = Path(__file__).parent / "purchase_records.json"
 UPDATE_STATUS_FILE = Path(__file__).parent / "price_update_status.json"
 
+
+def atomic_write_json(path, payload):
+    """JSON 파일을 임시 파일에 쓴 뒤 원자적으로 교체합니다."""
+    temp_path = path.with_suffix(path.suffix + ".tmp")
+    try:
+        temp_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(temp_path, path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
 # 가격 API 자동/수동 갱신 및 오류 진단
 # 서울 OpenAPI는 선택 파라미터를 URL 경로 뒤에 붙입니다. 품목명은 비워두고 거래일을 지정해
 # 전체 데이터를 날짜별로 조회하면 과거 전체 데이터 수백만 건을 페이지 조회하는 문제를 피합니다.
@@ -48,10 +60,18 @@ def refresh_prices(force=False):
                 if (now_kst - attempt_dt).total_seconds() < 2 * 3600:
                     return {"ok": False, "skipped": True, "message": "최근 실패 후 2시간 재시도 제한 중입니다. 수동 새로고침으로 다시 시도할 수 있습니다."}
         try:
-            api_key = st.secrets.get("seoul_api_key", "")
+            api_key = (
+                st.secrets.get("SEOUL_API_KEY", "")
+                or st.secrets.get("seoul_api_key", "")
+            )
         except Exception:
             api_key = ""
-        api_key = api_key or os.environ.get("SEOUL_API_KEY", "567673756a6464643233424954495a")
+        api_key = api_key or os.environ.get("SEOUL_API_KEY", "")
+        if not api_key:
+            raise RuntimeError(
+                "서울시 API 인증키가 설정되지 않았습니다. "
+                "Streamlit Secrets에 SEOUL_API_KEY를 등록해 주세요."
+            )
         import requests
         from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -165,13 +185,13 @@ def refresh_prices(force=False):
             "diagnostic": f"가락시장 날짜별 조회 {len(dates)}일, 성공 {len(dates)-len(errors)}일, 저장 {len(rows):,}건, 오류 {len(errors)}건",
             "errors": errors[:10],
         }
-        UPDATE_STATUS_FILE.write_text(json.dumps(success_status, ensure_ascii=False, indent=2), encoding="utf-8")
+        atomic_write_json(UPDATE_STATUS_FILE, success_status)
         st.cache_data.clear()
         return {"ok": True, "row_count": len(rows), "message": message, "errors": errors}
     except Exception as exc:
         error_text = str(exc)
         failure_status = {**status, "last_attempt": now_kst.isoformat(), "message": error_text, "diagnostic": error_text}
-        UPDATE_STATUS_FILE.write_text(json.dumps(failure_status, ensure_ascii=False, indent=2), encoding="utf-8")
+        atomic_write_json(UPDATE_STATUS_FILE, failure_status)
         return {"ok": False, "message": error_text}
 
 # 앱 시작 시 API 호출을 하지 않습니다. 화면 렌더링을 먼저 완료하고, 사용자가 새로고침 버튼으로 요청하거나 외부 예약 작업이 수집하도록 합니다.
@@ -851,6 +871,9 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 
 /* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
+  /* 모바일은 긴 카테고리 버튼 목록 대신 하나의 선택창으로 압축합니다. */
+  .st-key-category_button_group { display:none !important; }
+  .st-key-mobile_category_select { display:block !important; }
   /* 모바일에서는 카드·요약·분류 버튼을 2열로 배치해 세로 길이를 줄입니다. */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
@@ -1093,6 +1116,16 @@ except Exception:
     update_status = {}
 
 now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+
+# Supabase가 없으면 Streamlit 로컬 파일은 재배포/재시작 시 영구 보존을 보장하지 않습니다.
+_supabase_url, _supabase_secret = get_supabase_config()
+if not (_supabase_url and _supabase_secret):
+    st.warning(
+        "구매기록 영구 저장소(Supabase)가 연결되지 않았습니다. "
+        "현재 로컬 JSON 저장은 앱 재배포·재시작 시 보존을 보장하지 않으므로 "
+        "정식 운영 전 Supabase 연결을 확인해 주세요."
+    )
+
 last_success_text = update_status.get("last_success", "")
 last_success_dt = None
 if last_success_text:
@@ -2070,6 +2103,10 @@ st.markdown("""<style>
   .mobile-produce-price { font-size:15px; }
   .mobile-produce-pricebox { min-width:80px; }
 }
+@media (min-width: 769px) {
+  .st-key-mobile_category_select { display:none !important; }
+  .st-key-category_button_group { display:block !important; }
+}
 </style>""", unsafe_allow_html=True)
 
 st.markdown(
@@ -2286,18 +2323,38 @@ if "home_category_filter" not in st.session_state:
 category_filter = st.session_state.home_category_filter
 
 category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
-for start in range(0, len(category_buttons), 5):
-    button_row = st.columns(5)
-    for col, category_name in zip(button_row, category_buttons[start:start + 5]):
-        with col:
-            if st.button(
-                category_name,
-                key=f"home_category_btn_{category_name}",
-                type="primary" if category_filter == category_name else "secondary",
-                use_container_width=True,
-            ):
-                st.session_state.home_category_filter = category_name
-                category_filter = category_name
+
+# PC에서는 기존 카테고리 버튼을 유지합니다.
+with st.container(key="category_button_group"):
+    for start in range(0, len(category_buttons), 5):
+        button_row = st.columns(5)
+        for col, category_name in zip(button_row, category_buttons[start:start + 5]):
+            with col:
+                if st.button(
+                    category_name,
+                    key=f"home_category_btn_{category_name}",
+                    type="primary" if category_filter == category_name else "secondary",
+                    use_container_width=True,
+                ):
+                    st.session_state.home_category_filter = category_name
+                    # 모바일 선택창도 PC 버튼 선택과 동일한 상태로 맞춥니다.
+                    st.session_state["home_category_mobile_select"] = category_name
+                    category_filter = category_name
+
+# 모바일에서는 긴 버튼 목록 대신 한 줄 선택창을 제공합니다.
+def _sync_mobile_category():
+    st.session_state.home_category_filter = st.session_state["home_category_mobile_select"]
+
+with st.container(key="mobile_category_select"):
+    mobile_category = st.selectbox(
+        "품목 카테고리",
+        category_buttons,
+        index=category_buttons.index(category_filter) if category_filter in category_buttons else 0,
+        key="home_category_mobile_select",
+        label_visibility="collapsed",
+        on_change=_sync_mobile_category,
+    )
+    category_filter = mobile_category
 
 category_filter = st.session_state.home_category_filter
 st.caption(f"현재 선택: {category_filter}")
