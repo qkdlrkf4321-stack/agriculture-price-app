@@ -68,6 +68,35 @@ def fetch_one_date(api_key: str, date_text: str):
     return rows
 
 
+def load_old_rows():
+    if not DATA_FILE.exists():
+        return []
+    try:
+        payload = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, list) else []
+    except Exception:
+        return []
+
+
+def row_date(row):
+    try:
+        return dt.date.fromisoformat(str(row.get("GET_DATE", ""))[:10]).isoformat()
+    except (TypeError, ValueError):
+        return None
+
+
+def dedupe(rows):
+    unique = {}
+    for row in rows:
+        key = (
+            row.get("GET_DATE", ""), row.get("PUM_MN_A", ""),
+            row.get("G_NAME_A", ""), row.get("UNIT_QTY", ""),
+            row.get("U_NAME", ""), row.get("AV_P_A", ""),
+        )
+        unique[key] = row
+    return list(unique.values())
+
+
 def main():
     now = dt.datetime.now(SEOUL_TZ)
     api_key = os.environ.get("SEOUL_API_KEY", "").strip()
@@ -75,116 +104,89 @@ def main():
         raise RuntimeError("GitHub Actions Secret SEOUL_API_KEY가 설정되지 않았습니다.")
 
     dates = [(now.date() - dt.timedelta(days=i)).isoformat() for i in range(LOOKBACK_DAYS)]
-    rows, errors = [], []
+    results_by_date = {}
+    errors = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         future_map = {pool.submit(fetch_one_date, api_key, day): day for day in dates}
         for future in concurrent.futures.as_completed(future_map):
             day = future_map[future]
             try:
-                rows.extend(future.result())
+                results_by_date[day] = future.result()
             except Exception as exc:
                 errors.append(f"{day}: {exc}")
 
-    valid_rows = []
-    for row in rows:
-        raw_date = str(row.get("GET_DATE", "")).strip()
-        try:
-            parsed_date = dt.date.fromisoformat(raw_date[:10])
-            price = float(str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0)
-        except (TypeError, ValueError):
-            continue
-        if price > 0:
+    old_rows = load_old_rows()
+    old_by_date = {}
+    for row in old_rows:
+        day = row_date(row)
+        if day:
+            old_by_date.setdefault(day, []).append(row)
+
+    new_by_date = {}
+    invalid_rows = 0
+    validation_errors = []
+    for day, day_rows in results_by_date.items():
+        valid = []
+        for row in day_rows:
+            raw_date = str(row.get("GET_DATE", "")).strip()
+            item_name = str(row.get("PUM_MN_A", "")).strip()
+            try:
+                parsed_date = dt.date.fromisoformat(raw_date[:10])
+                price = float(str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0)
+            except (TypeError, ValueError):
+                invalid_rows += 1
+                continue
+            if parsed_date.isoformat() != day or not item_name or price <= 0:
+                invalid_rows += 1
+                continue
             row["GET_DATE"] = parsed_date.isoformat()
-            valid_rows.append(row)
+            valid.append(row)
 
-    if not valid_rows:
-        raise RuntimeError("최근 30일 동안 유효한 가격 데이터가 없습니다. " + " | ".join(errors[:3]))
+        # 원천 응답이 있었는데 유효 행이 하나도 없으면 해당 날짜의 기존 데이터 보존
+        if day_rows and not valid:
+            validation_errors.append(f"{day}: 응답 {len(day_rows)}건 모두 유효성 검사 실패")
+            continue
 
-    # 날짜 조회가 대량으로 실패한 불완전 수집 결과는 기존 파일을 덮어쓰지 않습니다.
-    successful_days = LOOKBACK_DAYS - len(set(e.split(":", 1)[0] for e in errors))
-    if successful_days < max(3, int(LOOKBACK_DAYS * 0.70)):
-        raise RuntimeError(
-            f"날짜별 API 조회 성공률이 낮아 저장을 중단했습니다. "
-            f"성공 {successful_days}/{LOOKBACK_DAYS}일, 오류 {len(errors)}건"
-        )
+        # 기존에 데이터가 있는데 API가 빈 결과를 주면 누락 가능성으로 보고 기존 날짜 보존
+        if not day_rows and old_by_date.get(day):
+            validation_errors.append(f"{day}: 기존 {len(old_by_date[day])}건이 있으나 API가 빈 결과를 반환")
+            continue
 
-    latest = max(dt.date.fromisoformat(row["GET_DATE"]) for row in valid_rows)
-    if DATA_FILE.exists():
-        try:
-            old_rows = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-            old_dates = [dt.date.fromisoformat(str(r.get("GET_DATE", ""))[:10]) for r in old_rows if r.get("GET_DATE")]
-            old_latest = max(old_dates) if old_dates else None
-        except Exception:
-            old_latest = None
-        if old_latest and latest < old_latest:
-            raise RuntimeError(f"API 최신 경매일 {latest}이 기존 데이터 {old_latest}보다 오래되어 기존 파일을 보존했습니다.")
+        # 해당 날짜의 신규 결과가 기존보다 70% 이상 줄면 부분 누락 가능성으로 보존
+        old_count = len(old_by_date.get(day, []))
+        if old_count >= 100 and len(valid) < old_count * 0.30:
+            validation_errors.append(
+                f"{day}: 수집량 급감(기존 {old_count:,}건 / 신규 {len(valid):,}건), 기존 날짜 데이터 보존"
+            )
+            continue
+        new_by_date[day] = valid
 
-    # 동일 원천 행 중복을 제거하고 데이터 품질 지표를 계산합니다.
-    before_dedupe = len(valid_rows)
-    unique_rows = {}
-    for row in valid_rows:
-        key = (
-            row.get("GET_DATE", ""), row.get("PUM_MN_A", ""),
-            row.get("G_NAME_A", ""), row.get("UNIT_QTY", ""),
-            row.get("U_NAME", ""), row.get("AV_P_A", ""),
-        )
-        unique_rows[key] = row
-    valid_rows = list(unique_rows.values())
-    duplicate_rows = before_dedupe - len(valid_rows)
+    failed_dates = {e.split(":", 1)[0] for e in errors + validation_errors}
+    successful_dates = set(results_by_date) - failed_dates
 
-    # 기존 데이터보다 현저히 적은 결과는 API 일부 누락 가능성이 있어 보존합니다.
-    old_count = 0
-    if DATA_FILE.exists():
-        try:
-            old_payload = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-            old_count = len(old_payload) if isinstance(old_payload, list) else 0
-        except Exception:
-            old_count = 0
-    if old_count >= 100 and len(valid_rows) < old_count * 0.30:
-        raise RuntimeError(
-            f"수집 행 수가 기존 데이터 대비 지나치게 적어 저장을 중단했습니다. "
-            f"기존 {old_count:,}건 / 신규 {len(valid_rows):,}건"
-        )
+    # 성공적으로 조회된 날짜만 신규 결과로 교체하고, 실패/이상 날짜는 기존 데이터를 유지
+    merged_rows = []
+    requested_dates = set(dates)
+    for day, day_rows in old_by_date.items():
+        if day in requested_dates and day not in successful_dates:
+            merged_rows.extend(day_rows)
+    for day in successful_dates:
+        merged_rows.extend(new_by_date.get(day, []))
 
-    valid_rows.sort(key=lambda r: (r.get("GET_DATE", ""), r.get("PUM_NM", "")))
-    atomic_json_write(DATA_FILE, valid_rows)
-    unique_dates = sorted({r.get("GET_DATE", "") for r in valid_rows if r.get("GET_DATE")})
-    unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in valid_rows if r.get("PUM_MN_A")})
-    message = f"정상 수집: {len(valid_rows):,}건 / 최근 {LOOKBACK_DAYS}일 / 최신 경매일 {latest}"
-    if errors:
-        message += f" / 일부 날짜 오류 {len(errors)}건"
-    status = {
-        "last_success": now.isoformat(),
-        "last_attempt": now.isoformat(),
-        "row_count": len(valid_rows),
-        "latest_auction_date": latest.isoformat(),
-        "unique_item_count": unique_items,
-        "auction_date_count": len(unique_dates),
-        "duplicate_rows_removed": duplicate_rows,
-        "successful_query_days": successful_days,
-        "failed_query_days": len(errors),
-        "validation": f"유효가격 {len(valid_rows):,}건, 품목 {unique_items}개, 경매일 {len(unique_dates)}일, 중복 제거 {duplicate_rows}건, 조회 성공 {successful_days}/{LOOKBACK_DAYS}일",
-        "message": message,
-        "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(valid_rows)}건, 최신 경매일 {latest}, 오류 {len(errors)}건",
-        "errors": errors[:10],
-        "source": "GitHub Actions scheduled workflow",
-    }
-    atomic_json_write(STATUS_FILE, status)
-    print(message)
-    if errors:
-        print("일부 날짜 요청 오류:", *errors[:10], sep="\n- ")
+    merged_rows = dedupe(merged_rows)
+    merged_rows.sort(key=lambda r: (str(r.get("GET_DATE", "")), str(r.get("PUM_NM", ""))))
 
+    if not merged_rows:
+        raise RuntimeError("유효한 신규 데이터와 보존 가능한 기존 데이터가 없습니다. 기존 파일은 변경하지 않았습니다.")
 
-if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        now = dt.datetime.now(SEOUL_TZ)
-        try:
-            previous = json.loads(STATUS_FILE.read_text(encoding="utf-8")) if STATUS_FILE.exists() else {}
-        except Exception:
-            previous = {}
-        previous.update({"last_attempt": now.isoformat(), "message": str(exc), "diagnostic": str(exc)})
-        atomic_json_write(STATUS_FILE, previous)
-        print(f"ERROR: {exc}", file=sys.stderr)
-        raise
+    # 날짜별 신규 수집량 및 최종 저장량 집계
+    fetched_counts = {day: len(new_by_date.get(day, [])) for day in sorted(successful_dates)}
+    saved_counts = {}
+    for row in merged_rows:
+        day = row_date(row)
+        if day:
+            saved_counts[day] = saved_counts.get(day, 0) + 1
+
+    atomic_json_write(DATA_FILE, merged_rows)
+    latest = max(dt.date.fromisoformat(row["GET_DATE"]) for row in merged_rows if row.get("GET_DATE"))
+    unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in merged_rows if r.get("PUM_MN_A")})
