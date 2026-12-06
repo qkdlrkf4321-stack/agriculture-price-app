@@ -871,9 +871,9 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 
 /* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
-  /* 모바일은 긴 카테고리 버튼 목록 대신 하나의 선택창으로 압축합니다. */
+  /* 모바일은 자주 쓰는 카테고리를 버튼으로 노출하고 나머지는 더보기로 접습니다. */
   .st-key-category_button_group { display:none !important; }
-  .st-key-mobile_category_select { display:block !important; }
+  .st-key-mobile_category_tabs { display:block !important; }
   /* 모바일에서는 카드·요약·분류 버튼을 2열로 배치해 세로 길이를 줄입니다. */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
@@ -2104,7 +2104,7 @@ st.markdown("""<style>
   .mobile-produce-pricebox { min-width:80px; }
 }
 @media (min-width: 769px) {
-  .st-key-mobile_category_select { display:none !important; }
+  .st-key-mobile_category_tabs { display:none !important; }
   .st-key-category_button_group { display:block !important; }
 }
 </style>""", unsafe_allow_html=True)
@@ -2317,44 +2317,57 @@ search_text = st.session_state.home_search_query
 catalog_items = [x for x in load_catalog() if x.get("active", True)]
 manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
 display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-# 카테고리 선택을 드롭다운 대신 버튼형으로 표시
+# 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
 if "home_category_filter" not in st.session_state:
     st.session_state.home_category_filter = "전체"
 category_filter = st.session_state.home_category_filter
 
 category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
+category_label = lambda name: "전체 품목" if name == "전체" else name
 
-# PC에서는 기존 카테고리 버튼을 유지합니다.
+# PC에서는 기존 5열 버튼 구성을 유지합니다.
 with st.container(key="category_button_group"):
-    for start in range(0, len(category_buttons), 5):
+    for row_start in range(0, len(category_buttons), 5):
         button_row = st.columns(5)
-        for col, category_name in zip(button_row, category_buttons[start:start + 5]):
+        for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
             with col:
                 if st.button(
-                    category_name,
+                    category_label(category_name),
                     key=f"home_category_btn_{category_name}",
                     type="primary" if category_filter == category_name else "secondary",
                     use_container_width=True,
                 ):
                     st.session_state.home_category_filter = category_name
-                    # 모바일 선택창도 PC 버튼 선택과 동일한 상태로 맞춥니다.
-                    st.session_state["home_category_mobile_select"] = category_name
                     category_filter = category_name
 
-# 모바일에서는 긴 버튼 목록 대신 한 줄 선택창을 제공합니다.
-def _sync_mobile_category():
-    st.session_state.home_category_filter = st.session_state["home_category_mobile_select"]
+# 모바일에서는 첫 6개를 바로 보여주고 나머지는 '카테고리 더보기' 안에 넣습니다.
+mobile_primary_categories = category_buttons[:6]
+mobile_more_categories = category_buttons[6:]
 
-with st.container(key="mobile_category_select"):
-    mobile_category = st.selectbox(
-        "품목 카테고리",
-        category_buttons,
-        index=category_buttons.index(category_filter) if category_filter in category_buttons else 0,
-        key="home_category_mobile_select",
-        label_visibility="collapsed",
-        on_change=_sync_mobile_category,
-    )
-    category_filter = mobile_category
+def _render_mobile_category_button(category_name, key_suffix):
+    if st.button(
+        category_label(category_name),
+        key=f"mobile_category_{key_suffix}_{category_name}",
+        type="primary" if st.session_state.home_category_filter == category_name else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.home_category_filter = category_name
+
+with st.container(key="mobile_category_tabs"):
+    st.caption("원하는 품목 분류를 선택하세요.")
+    for row_start in range(0, len(mobile_primary_categories), 3):
+        mobile_row = st.columns(3)
+        for col, category_name in zip(mobile_row, mobile_primary_categories[row_start:row_start + 3]):
+            with col:
+                _render_mobile_category_button(category_name, "main")
+
+    if mobile_more_categories:
+        with st.expander("＋ 카테고리 더보기", expanded=False):
+            for row_start in range(0, len(mobile_more_categories), 3):
+                mobile_row = st.columns(3)
+                for col, category_name in zip(mobile_row, mobile_more_categories[row_start:row_start + 3]):
+                    with col:
+                        _render_mobile_category_button(category_name, "more")
 
 category_filter = st.session_state.home_category_filter
 st.caption(f"현재 선택: {category_filter}")
