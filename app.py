@@ -905,7 +905,28 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     width:100% !important;
     min-width:0 !important;
     max-width:100% !important;
+    min-height:54px !important;
+    height:auto !important;
     box-sizing:border-box !important;
+    padding:8px 5px !important;
+    white-space:normal !important;
+    overflow:visible !important;
+  }
+  /* Streamlit 버튼 내부 텍스트의 기본 말줄임표(...)를 해제하고 두 줄 이상 표시 */
+  .st-key-mobile_category_tabs div[data-testid="stButton"] button p,
+  .st-key-mobile_category_tabs div[data-testid="stButton"] button div,
+  .st-key-mobile_category_tabs div[data-testid="stButton"] button span {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    white-space:normal !important;
+    overflow:visible !important;
+    text-overflow:clip !important;
+    -webkit-line-clamp:unset !important;
+    -webkit-box-orient:initial !important;
+    overflow-wrap:anywhere !important;
+    word-break:keep-all !important;
+    line-height:1.25 !important;
   }
   .section-title { font-size: 21px !important; margin-top: 8px !important; }
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
