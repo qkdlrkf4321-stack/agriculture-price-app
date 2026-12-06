@@ -874,6 +874,31 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   /* 모바일은 자주 쓰는 카테고리를 버튼으로 노출하고 나머지는 더보기로 접습니다. */
   .st-key-category_button_group { display:none !important; }
   .st-key-mobile_category_tabs { display:block !important; }
+
+  /* Streamlit 모바일 기본 열 쌓기 동작을 카테고리 영역에서만 해제합니다.
+     카테고리 버튼은 항상 3열로 유지해 화면 세로 길이를 줄입니다. */
+  .st-key-mobile_category_tabs div[data-testid="stHorizontalBlock"] {
+    display:flex !important;
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    gap:6px !important;
+    align-items:stretch !important;
+  }
+  .st-key-mobile_category_tabs div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+    flex:1 1 0% !important;
+    width:0 !important;
+    min-width:0 !important;
+    max-width:33.333% !important;
+  }
+  .st-key-mobile_category_tabs div[data-testid="stButton"] button {
+    width:100% !important;
+    min-height:42px !important;
+    padding:6px 3px !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    font-size:13px !important;
+    line-height:1.25 !important;
+  }
   /* 모바일에서는 카드·요약·분류 버튼을 2열로 배치해 세로 길이를 줄입니다. */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
