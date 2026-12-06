@@ -780,6 +780,46 @@ st.markdown(
     margin-bottom: 14px;
 }
 
+/* 홈페이지 3개 핵심 영역: 각기 다른 배경과 테두리로 명확히 구분 */
+.st-key-purchase_section,
+.st-key-market_section,
+.st-key-produce_section {
+    border-radius: 20px !important;
+    padding: 22px 24px 20px !important;
+    margin: 22px 0 26px !important;
+    box-sizing: border-box !important;
+}
+.st-key-purchase_section {
+    background: linear-gradient(135deg, #eff6ff 0%, #f7fbff 100%) !important;
+    border: 1px solid #bfdbfe !important;
+    box-shadow: 0 5px 18px rgba(37, 99, 235, .07) !important;
+}
+.st-key-market_section {
+    background: linear-gradient(135deg, #effaf2 0%, #f8fcf8 100%) !important;
+    border: 1px solid #bbebc7 !important;
+    box-shadow: 0 5px 18px rgba(22, 163, 74, .06) !important;
+}
+.st-key-produce_section {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 5px 18px rgba(15, 23, 42, .055) !important;
+}
+.st-key-purchase_section .section-title,
+.st-key-market_section .section-title,
+.st-key-produce_section .section-title {
+    margin-top: 2px !important;
+    margin-bottom: 8px !important;
+}
+.st-key-purchase_section [data-testid="stMetric"] {
+    background: rgba(255,255,255,.78) !important;
+    border: 1px solid #dbeafe !important;
+    border-radius: 13px !important;
+    padding: 12px 14px !important;
+}
+.st-key-market_section [data-testid="stHorizontalBlock"] > div {
+    min-width: 0;
+}
+
 .price-card {
     color: #17212b;
     border: 1px solid #cbd2d9;
@@ -927,6 +967,16 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     overflow-wrap:anywhere !important;
     word-break:keep-all !important;
     line-height:1.25 !important;
+  }
+  .st-key-purchase_section,
+  .st-key-market_section,
+  .st-key-produce_section {
+    padding: 14px 12px 13px !important;
+    margin: 14px 0 18px !important;
+    border-radius: 15px !important;
+  }
+  .st-key-purchase_section [data-testid="stMetric"] {
+    padding: 9px 10px !important;
   }
   .section-title { font-size: 21px !important; margin-top: 8px !important; }
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
@@ -2188,371 +2238,374 @@ st.markdown(
 # 내 구매 현황
 # ============================================================
 
-purchase_records = load_purchase_records()
-valid_purchase_records = []
-for r in purchase_records:
-    pp = price_to_int(r.get("purchase_price", 0))
-    mp = price_to_int(r.get("market_price", 0))
-    if r.get("purchase_date") and r.get("item") and pp and mp:
-        valid_purchase_records.append((r, pp, mp))
+with st.container(key="purchase_section"):
+    purchase_records = load_purchase_records()
+    valid_purchase_records = []
+    for r in purchase_records:
+        pp = price_to_int(r.get("purchase_price", 0))
+        mp = price_to_int(r.get("market_price", 0))
+        if r.get("purchase_date") and r.get("item") and pp and mp:
+            valid_purchase_records.append((r, pp, mp))
 
-if valid_purchase_records:
-    avg_my_price = sum(pp for _, pp, _ in valid_purchase_records) / len(valid_purchase_records)
-    avg_market_price = sum(mp for _, _, mp in valid_purchase_records) / len(valid_purchase_records)
-    avg_gap_pct = ((avg_my_price - avg_market_price) / avg_market_price * 100) if avg_market_price else 0
-    latest_purchase = max(
-        valid_purchase_records,
-        key=lambda x: str(x[0].get("purchase_date", "")),
-    )[0]
+    if valid_purchase_records:
+        avg_my_price = sum(pp for _, pp, _ in valid_purchase_records) / len(valid_purchase_records)
+        avg_market_price = sum(mp for _, _, mp in valid_purchase_records) / len(valid_purchase_records)
+        avg_gap_pct = ((avg_my_price - avg_market_price) / avg_market_price * 100) if avg_market_price else 0
+        latest_purchase = max(
+            valid_purchase_records,
+            key=lambda x: str(x[0].get("purchase_date", "")),
+        )[0]
 
-    st.markdown("### 📒 내 구매 현황")
-    st.caption("저장한 구매기록을 기준으로 최근 내 구매가격을 요약합니다.")
-    cols = st.columns(4)
-    with cols[0]:
-        st.metric("최근 구매", f"{len(valid_purchase_records)}회")
-    with cols[1]:
-        st.metric("구매 품목", f"{len(set(r.get('item') for r, _, _ in valid_purchase_records))}종")
-    with cols[2]:
-        st.metric("평균 구매가격", format_price(avg_my_price))
-    with cols[3]:
-        st.metric("시장가격 대비", f"{avg_gap_pct:+.1f}%")
+        st.markdown("### 📒 내 구매 현황")
+        st.caption("저장한 구매기록을 기준으로 최근 내 구매가격을 요약합니다.")
+        cols = st.columns(4)
+        with cols[0]:
+            st.metric("최근 구매", f"{len(valid_purchase_records)}회")
+        with cols[1]:
+            st.metric("구매 품목", f"{len(set(r.get('item') for r, _, _ in valid_purchase_records))}종")
+        with cols[2]:
+            st.metric("평균 구매가격", format_price(avg_my_price))
+        with cols[3]:
+            st.metric("시장가격 대비", f"{avg_gap_pct:+.1f}%")
 
-    if st.button("내 구매 현황 자세히 보기 →", key="open_purchase_dashboard"):
-        st.session_state.show_purchase_dashboard = True
-        st.rerun()
+        if st.button("내 구매 현황 자세히 보기 →", key="open_purchase_dashboard"):
+            st.session_state.show_purchase_dashboard = True
+            st.rerun()
 
-    st.caption(f"최근 구매일: {latest_purchase.get('purchase_date', '-')} · 최근 구매 품목: {latest_purchase.get('item', '-')}")
-    st.divider()
+        st.caption(f"최근 구매일: {latest_purchase.get('purchase_date', '-')} · 최근 구매 품목: {latest_purchase.get('item', '-')}")
+        st.divider()
 
 
 # ============================================================
 # 시장 한눈에 보기
 # ============================================================
 
-st.markdown(
-    '<div class="section-title">📊 오늘 시장 한눈에 보기</div>',
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    '<div class="section-sub">'
-    '오늘 가장 많이 오른 품목, 많이 내린 품목, 최근 평균보다 낮은 품목을 보여드립니다.'
-    '</div>',
-    unsafe_allow_html=True,
-)
-
-summary_rows = []
-
-for item in TARGET_ITEMS:
-    representative = choose_representative_spec(item)
-
-    if not representative:
-        continue
-
-    info = get_price_info(
-        item,
-        representative["grade"],
-        representative["unit"],
+with st.container(key="market_section"):
+    st.markdown(
+        '<div class="section-title">📊 오늘 시장 한눈에 보기</div>',
+        unsafe_allow_html=True,
     )
 
-    if not info:
-        continue
-
-    summary_rows.append(
-        {
-            "item": item,
-            "change": info["previous_change"],
-            "average_change": info["average_change"],
-            "price": info["current_price"],
-        }
+    st.markdown(
+        '<div class="section-sub">'
+        '오늘 가장 많이 오른 품목, 많이 내린 품목, 최근 평균보다 낮은 품목을 보여드립니다.'
+        '</div>',
+        unsafe_allow_html=True,
     )
 
-if summary_rows:
-    summary_df = pd.DataFrame(summary_rows)
+    summary_rows = []
 
-    up_row = summary_df.sort_values(
-        "change",
-        ascending=False,
-        na_position="last",
-    ).iloc[0]
+    for item in TARGET_ITEMS:
+        representative = choose_representative_spec(item)
 
-    down_row = summary_df.sort_values(
-        "change",
-        ascending=True,
-        na_position="last",
-    ).iloc[0]
+        if not representative:
+            continue
 
-    cheap_df = summary_df[
-        summary_df["average_change"].notna()
-    ].sort_values("average_change")
-
-    cheap_row = cheap_df.iloc[0] if not cheap_df.empty else None
-
-    cols = st.columns(3)
-
-    with cols[0]:
-        st.markdown("🔴 **오늘 가장 많이 오른 품목**")
-        st.markdown(f"### {up_row['item']}")
-        st.write(format_price(up_row["price"]))
-        st.write(
-            f"▲ {up_row['change']:.1f}% · 전 경매 대비"
-            if pd.notna(up_row["change"])
-            else "변동 데이터 없음"
+        info = get_price_info(
+            item,
+            representative["grade"],
+            representative["unit"],
         )
 
-    with cols[1]:
-        st.markdown("🔵 **오늘 가장 많이 내린 품목**")
-        st.markdown(f"### {down_row['item']}")
-        st.write(format_price(down_row["price"]))
-        st.write(
-            f"▼ {abs(down_row['change']):.1f}% · 전 경매 대비"
-            if pd.notna(down_row["change"])
-            else "변동 데이터 없음"
+        if not info:
+            continue
+
+        summary_rows.append(
+            {
+                "item": item,
+                "change": info["previous_change"],
+                "average_change": info["average_change"],
+                "price": info["current_price"],
+            }
         )
 
-    with cols[2]:
-        st.markdown("🟢 **최근 평균보다 저렴한 품목**")
+    if summary_rows:
+        summary_df = pd.DataFrame(summary_rows)
 
-        if cheap_row is not None:
-            st.markdown(f"### {cheap_row['item']}")
-            st.write(format_price(cheap_row["price"]))
+        up_row = summary_df.sort_values(
+            "change",
+            ascending=False,
+            na_position="last",
+        ).iloc[0]
+
+        down_row = summary_df.sort_values(
+            "change",
+            ascending=True,
+            na_position="last",
+        ).iloc[0]
+
+        cheap_df = summary_df[
+            summary_df["average_change"].notna()
+        ].sort_values("average_change")
+
+        cheap_row = cheap_df.iloc[0] if not cheap_df.empty else None
+
+        cols = st.columns(3)
+
+        with cols[0]:
+            st.markdown("🔴 **오늘 가장 많이 오른 품목**")
+            st.markdown(f"### {up_row['item']}")
+            st.write(format_price(up_row["price"]))
             st.write(
-                f"▼ {abs(cheap_row['average_change']):.1f}% · "
-                f"최근 7회 평균 대비"
+                f"▲ {up_row['change']:.1f}% · 전 경매 대비"
+                if pd.notna(up_row["change"])
+                else "변동 데이터 없음"
             )
-        else:
-            st.write("데이터 없음")
+
+        with cols[1]:
+            st.markdown("🔵 **오늘 가장 많이 내린 품목**")
+            st.markdown(f"### {down_row['item']}")
+            st.write(format_price(down_row["price"]))
+            st.write(
+                f"▼ {abs(down_row['change']):.1f}% · 전 경매 대비"
+                if pd.notna(down_row["change"])
+                else "변동 데이터 없음"
+            )
+
+        with cols[2]:
+            st.markdown("🟢 **최근 평균보다 저렴한 품목**")
+
+            if cheap_row is not None:
+                st.markdown(f"### {cheap_row['item']}")
+                st.write(format_price(cheap_row["price"]))
+                st.write(
+                    f"▼ {abs(cheap_row['average_change']):.1f}% · "
+                    f"최근 7회 평균 대비"
+                )
+            else:
+                st.write("데이터 없음")
 
 
 # ============================================================
 # 주요 농산물
 # ============================================================
 
-st.markdown(
-    '<div class="section-title">🔥 오늘의 주요 농산물</div>',
-    unsafe_allow_html=True,
-)
+with st.container(key="produce_section"):
+    st.markdown(
+        '<div class="section-title">🔥 오늘의 주요 농산물</div>',
+        unsafe_allow_html=True,
+    )
 
-st.markdown(
-    '<div class="section-sub">'
-    '대표 규격 기준 · 전 경매 대비 변동 · 최근 7회 평균과 비교합니다.'
-    '</div>',
-    unsafe_allow_html=True,
-)
+    st.markdown(
+        '<div class="section-sub">'
+        '대표 규격 기준 · 전 경매 대비 변동 · 최근 7회 평균과 비교합니다.'
+        '</div>',
+        unsafe_allow_html=True,
+    )
 
-if "home_search_query" not in st.session_state:
-    st.session_state.home_search_query = ""
+    if "home_search_query" not in st.session_state:
+        st.session_state.home_search_query = ""
 
-with st.form("home_search_form", clear_on_submit=False):
-    _search_col, _submit_col = st.columns([8, 1])
-    with _search_col:
-        search_input = st.text_input(
-            "품목 검색",
-            value=st.session_state.home_search_query,
-            placeholder="양파, 대파, 오이 등을 검색해보세요.",
-            key="home_search_input",
-        )
-    with _submit_col:
-        st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-        search_submitted = st.form_submit_button("검색", use_container_width=True)
-
-if search_submitted:
-    st.session_state.home_search_query = search_input.strip()
-
-search_text = st.session_state.home_search_query
-
-catalog_items = [x for x in load_catalog() if x.get("active", True)]
-manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-# 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
-if "home_category_filter" not in st.session_state:
-    st.session_state.home_category_filter = "전체"
-category_filter = st.session_state.home_category_filter
-
-category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
-category_label = lambda name: "전체 품목" if name == "전체" else name
-
-# PC에서는 기존 5열 버튼 구성을 유지합니다.
-with st.container(key="category_button_group"):
-    for row_start in range(0, len(category_buttons), 5):
-        button_row = st.columns(5)
-        for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
-            with col:
-                if st.button(
-                    category_label(category_name),
-                    key=f"home_category_btn_{category_name}",
-                    type="primary" if category_filter == category_name else "secondary",
-                    use_container_width=True,
-                ):
-                    st.session_state.home_category_filter = category_name
-                    category_filter = category_name
-
-# 모바일에서는 첫 6개를 바로 보여주고 나머지는 '카테고리 더보기' 안에 넣습니다.
-mobile_primary_categories = category_buttons[:6]
-mobile_more_categories = category_buttons[6:]
-
-def _render_mobile_category_button(category_name, key_suffix):
-    if st.button(
-        category_label(category_name),
-        key=f"mobile_category_{key_suffix}_{category_name}",
-        type="primary" if st.session_state.home_category_filter == category_name else "secondary",
-        use_container_width=True,
-    ):
-        st.session_state.home_category_filter = category_name
-
-with st.container(key="mobile_category_tabs"):
-    st.caption("원하는 품목 분류를 선택하세요.")
-    for row_start in range(0, len(mobile_primary_categories), 3):
-        mobile_row = st.columns(3)
-        for col, category_name in zip(mobile_row, mobile_primary_categories[row_start:row_start + 3]):
-            with col:
-                _render_mobile_category_button(category_name, "main")
-
-    if mobile_more_categories:
-        with st.expander("＋ 카테고리 더보기", expanded=False):
-            for row_start in range(0, len(mobile_more_categories), 3):
-                mobile_row = st.columns(3)
-                for col, category_name in zip(mobile_row, mobile_more_categories[row_start:row_start + 3]):
-                    with col:
-                        _render_mobile_category_button(category_name, "more")
-
-category_filter = st.session_state.home_category_filter
-st.caption(f"현재 선택: {category_filter}")
-
-if category_filter != "전체":
-    display_items = [item for item in display_items if (next((x.get("category") for x in catalog_items if x.get("name") == item), CATEGORY_MAP.get(item, "기타")) == category_filter)]
-
-if search_text:
-    keyword = clean_text(search_text)
-    # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
-    filtered_items = []
-    for item in display_items:
-        searchable_names = [item, *ITEM_ALIASES.get(item, [])]
-        if any(keyword in clean_text(name) for name in searchable_names):
-            filtered_items.append(item)
-    display_items = filtered_items
-
-
-# 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
-PRODUCE_PHOTOS = {
-    # 기본 농산물
-    "양파":"onion", "대파":"scallion", "쪽파":"scallion", "실파":"spring_onion",
-    "감자":"potato", "당근":"carrot", "알배기배추":"napa_cabbage", "배추":"napa_cabbage",
-    "봄동":"napa_cabbage", "무":"radish", "양배추":"cabbage", "오이":"cucumber",
-    "애호박":"zucchini", "시금치":"spinach", "상추":"lettuce", "깻잎":"perilla",
-    "부추":"chives", "열무":"young_radish", "얼갈이":"young_radish", "브로콜리":"broccoli",
-    "미나리":"crown_daisy",
-    # 고추·과채류
-    "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
-    "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
-    "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
-    # 마늘·생강
-    "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
-    # 버섯류
-    "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
-    "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
-    "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
-    # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
-    "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
-    "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
-    "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
-    "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
-    # 뿌리·특수채소
-    "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
-    "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
-    "방울양배추":"cabbage",
-}
-
-@st.cache_data(show_spinner=False)
-def produce_photo_data_uri(photo_name):
-    photo_path = Path(__file__).parent / "assets" / "produce" / f"{photo_name}.webp"
-    if not photo_path.exists():
-        return ""
-    encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
-    return f"data:image/webp;base64,{encoded}"
-
-# ============================================================
-# 품목별 이상 가격 / 데이터 지연 사전 점검
-# ============================================================
-
-price_quality_alerts = []
-for _check_item in display_items:
-    _check_custom = next((x for x in catalog_items if x.get("name") == _check_item and x.get("price_mode") in ("manual", "mixed")), None)
-    if _check_custom:
-        continue
-    _check_rep = choose_representative_spec(_check_item)
-    if not _check_rep:
-        continue
-    _check_info = get_price_info(_check_item, _check_rep["grade"], _check_rep["unit"])
-    if not _check_info:
-        continue
-    _lag_days = max(0, (latest_auction_date.date() - _check_info["date"].date()).days)
-    if _check_info.get("anomaly"):
-        price_quality_alerts.append({"item": _check_item, "kind": "anomaly", "message": _check_info.get("anomaly_reason", "가격 변동 확인 필요"), "date": _check_info["date"].strftime("%Y-%m-%d")})
-    if _lag_days >= 3:
-        price_quality_alerts.append({"item": _check_item, "kind": "stale", "message": f"최신 전체 경매일보다 {_lag_days}일 오래된 데이터", "date": _check_info["date"].strftime("%Y-%m-%d")})
-
-if price_quality_alerts:
-    anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
-    stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
-    st.warning(f"가격/데이터 확인 알림: 이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목. 아래 품목별 표시를 확인하세요.")
-    with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
-        for alert in price_quality_alerts:
-            icon = "📈" if alert["kind"] == "anomaly" else "🕒"
-            st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
-else:
-    st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
-
-# ============================================================
-# 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
-for row_start in range(0, len(display_items), 3):
-    cols = st.columns(3)
-    pair = display_items[row_start:row_start + 3]
-
-    for col, item in zip(cols, pair):
-        with col:
-            custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
-            representative = choose_representative_spec(item)
-            info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
-            photo_key = PRODUCE_PHOTOS.get(item)
-            photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
-            photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
-            if custom_item:
-                current_manual = get_manual_current_price(item)
-                price_value = current_manual.get("price") if current_manual else None
-                change_text = "✍️ 직접관리"
-                spec_label = custom_item.get("unit", "규격 미입력")
-            else:
-                price_value = info.get("current_price") if info else None
-                change = info.get("previous_change") if info else None
-                if change is None:
-                    change_text = "변동 정보 없음"
-                elif change > 0:
-                    change_text = f"🔴 +{change:.1f}%"
-                elif change < 0:
-                    change_text = f"🔵 {change:.1f}%"
-                else:
-                    change_text = "⚪ 보합"
-                if info and info.get("anomaly"):
-                    change_text = "⚠ 이상 변동 · " + (info.get("anomaly_reason") or "가격 확인 필요")
-                item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
-                if item_lag_days is not None and item_lag_days >= 3:
-                    change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
-                spec_label = f'{representative["grade"]} · {representative["unit"]}' if representative else "시장 시세"
-
-            # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
-            price_label = format_price(price_value) if price_value else "시세 미제공"
-            st.markdown(
-                f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
-                f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
-                f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                f'<div class="mobile-produce-pricebox"><div class="mobile-produce-price">{price_label}</div>'
-                f'<div class="mobile-produce-change">{change_text}</div></div></div>',
-                unsafe_allow_html=True,
+    with st.form("home_search_form", clear_on_submit=False):
+        _search_col, _submit_col = st.columns([8, 1])
+        with _search_col:
+            search_input = st.text_input(
+                "품목 검색",
+                value=st.session_state.home_search_query,
+                placeholder="양파, 대파, 오이 등을 검색해보세요.",
+                key="home_search_input",
             )
-            if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
-                st.session_state.selected_item = item
-                st.rerun()
+        with _submit_col:
+            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+            search_submitted = st.form_submit_button("검색", use_container_width=True)
+
+    if search_submitted:
+        st.session_state.home_search_query = search_input.strip()
+
+    search_text = st.session_state.home_search_query
+
+    catalog_items = [x for x in load_catalog() if x.get("active", True)]
+    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
+    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
+    # 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
+    if "home_category_filter" not in st.session_state:
+        st.session_state.home_category_filter = "전체"
+    category_filter = st.session_state.home_category_filter
+
+    category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
+    category_label = lambda name: "전체 품목" if name == "전체" else name
+
+    # PC에서는 기존 5열 버튼 구성을 유지합니다.
+    with st.container(key="category_button_group"):
+        for row_start in range(0, len(category_buttons), 5):
+            button_row = st.columns(5)
+            for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
+                with col:
+                    if st.button(
+                        category_label(category_name),
+                        key=f"home_category_btn_{category_name}",
+                        type="primary" if category_filter == category_name else "secondary",
+                        use_container_width=True,
+                    ):
+                        st.session_state.home_category_filter = category_name
+                        category_filter = category_name
+
+    # 모바일에서는 첫 6개를 바로 보여주고 나머지는 '카테고리 더보기' 안에 넣습니다.
+    mobile_primary_categories = category_buttons[:6]
+    mobile_more_categories = category_buttons[6:]
+
+    def _render_mobile_category_button(category_name, key_suffix):
+        if st.button(
+            category_label(category_name),
+            key=f"mobile_category_{key_suffix}_{category_name}",
+            type="primary" if st.session_state.home_category_filter == category_name else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.home_category_filter = category_name
+
+    with st.container(key="mobile_category_tabs"):
+        st.caption("원하는 품목 분류를 선택하세요.")
+        for row_start in range(0, len(mobile_primary_categories), 3):
+            mobile_row = st.columns(3)
+            for col, category_name in zip(mobile_row, mobile_primary_categories[row_start:row_start + 3]):
+                with col:
+                    _render_mobile_category_button(category_name, "main")
+
+        if mobile_more_categories:
+            with st.expander("＋ 카테고리 더보기", expanded=False):
+                for row_start in range(0, len(mobile_more_categories), 3):
+                    mobile_row = st.columns(3)
+                    for col, category_name in zip(mobile_row, mobile_more_categories[row_start:row_start + 3]):
+                        with col:
+                            _render_mobile_category_button(category_name, "more")
+
+    category_filter = st.session_state.home_category_filter
+    st.caption(f"현재 선택: {category_filter}")
+
+    if category_filter != "전체":
+        display_items = [item for item in display_items if (next((x.get("category") for x in catalog_items if x.get("name") == item), CATEGORY_MAP.get(item, "기타")) == category_filter)]
+
+    if search_text:
+        keyword = clean_text(search_text)
+        # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
+        filtered_items = []
+        for item in display_items:
+            searchable_names = [item, *ITEM_ALIASES.get(item, [])]
+            if any(keyword in clean_text(name) for name in searchable_names):
+                filtered_items.append(item)
+        display_items = filtered_items
+
+
+    # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
+    PRODUCE_PHOTOS = {
+        # 기본 농산물
+        "양파":"onion", "대파":"scallion", "쪽파":"scallion", "실파":"spring_onion",
+        "감자":"potato", "당근":"carrot", "알배기배추":"napa_cabbage", "배추":"napa_cabbage",
+        "봄동":"napa_cabbage", "무":"radish", "양배추":"cabbage", "오이":"cucumber",
+        "애호박":"zucchini", "시금치":"spinach", "상추":"lettuce", "깻잎":"perilla",
+        "부추":"chives", "열무":"young_radish", "얼갈이":"young_radish", "브로콜리":"broccoli",
+        "미나리":"crown_daisy",
+        # 고추·과채류
+        "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
+        "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
+        "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
+        # 마늘·생강
+        "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
+        # 버섯류
+        "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
+        "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
+        "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
+        # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
+        "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
+        "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
+        "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
+        "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
+        # 뿌리·특수채소
+        "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
+        "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
+        "방울양배추":"cabbage",
+    }
+
+    @st.cache_data(show_spinner=False)
+    def produce_photo_data_uri(photo_name):
+        photo_path = Path(__file__).parent / "assets" / "produce" / f"{photo_name}.webp"
+        if not photo_path.exists():
+            return ""
+        encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
+        return f"data:image/webp;base64,{encoded}"
+
+    # ============================================================
+    # 품목별 이상 가격 / 데이터 지연 사전 점검
+    # ============================================================
+
+    price_quality_alerts = []
+    for _check_item in display_items:
+        _check_custom = next((x for x in catalog_items if x.get("name") == _check_item and x.get("price_mode") in ("manual", "mixed")), None)
+        if _check_custom:
+            continue
+        _check_rep = choose_representative_spec(_check_item)
+        if not _check_rep:
+            continue
+        _check_info = get_price_info(_check_item, _check_rep["grade"], _check_rep["unit"])
+        if not _check_info:
+            continue
+        _lag_days = max(0, (latest_auction_date.date() - _check_info["date"].date()).days)
+        if _check_info.get("anomaly"):
+            price_quality_alerts.append({"item": _check_item, "kind": "anomaly", "message": _check_info.get("anomaly_reason", "가격 변동 확인 필요"), "date": _check_info["date"].strftime("%Y-%m-%d")})
+        if _lag_days >= 3:
+            price_quality_alerts.append({"item": _check_item, "kind": "stale", "message": f"최신 전체 경매일보다 {_lag_days}일 오래된 데이터", "date": _check_info["date"].strftime("%Y-%m-%d")})
+
+    if price_quality_alerts:
+        anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
+        stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
+        st.warning(f"가격/데이터 확인 알림: 이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목. 아래 품목별 표시를 확인하세요.")
+        with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
+            for alert in price_quality_alerts:
+                icon = "📈" if alert["kind"] == "anomaly" else "🕒"
+                st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
+    else:
+        st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
+
+    # ============================================================
+    # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
+    for row_start in range(0, len(display_items), 3):
+        cols = st.columns(3)
+        pair = display_items[row_start:row_start + 3]
+
+        for col, item in zip(cols, pair):
+            with col:
+                custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
+                representative = choose_representative_spec(item)
+                info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
+                photo_key = PRODUCE_PHOTOS.get(item)
+                photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
+                photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
+                if custom_item:
+                    current_manual = get_manual_current_price(item)
+                    price_value = current_manual.get("price") if current_manual else None
+                    change_text = "✍️ 직접관리"
+                    spec_label = custom_item.get("unit", "규격 미입력")
+                else:
+                    price_value = info.get("current_price") if info else None
+                    change = info.get("previous_change") if info else None
+                    if change is None:
+                        change_text = "변동 정보 없음"
+                    elif change > 0:
+                        change_text = f"🔴 +{change:.1f}%"
+                    elif change < 0:
+                        change_text = f"🔵 {change:.1f}%"
+                    else:
+                        change_text = "⚪ 보합"
+                    if info and info.get("anomaly"):
+                        change_text = "⚠ 이상 변동 · " + (info.get("anomaly_reason") or "가격 확인 필요")
+                    item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
+                    if item_lag_days is not None and item_lag_days >= 3:
+                        change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
+                    spec_label = f'{representative["grade"]} · {representative["unit"]}' if representative else "시장 시세"
+
+                # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
+                price_label = format_price(price_value) if price_value else "시세 미제공"
+                st.markdown(
+                    f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
+                    f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                    f'<div class="mobile-produce-spec">{spec_label}</div></div>'
+                    f'<div class="mobile-produce-pricebox"><div class="mobile-produce-price">{price_label}</div>'
+                    f'<div class="mobile-produce-change">{change_text}</div></div></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
+                    st.session_state.selected_item = item
+                    st.rerun()
 
 
 # ============================================================
