@@ -159,10 +159,14 @@ def main():
     validation_errors = []
     response_date_counts = {}
     response_date_samples = {}
+    invalid_reason_counts = {}
+    invalid_row_samples = {}
 
     for day, day_rows in results_by_date.items():
         valid = []
         returned_dates = {}
+        day_invalid_reasons = {}
+        day_invalid_samples = []
 
         for source_row in day_rows:
             source_date = str(source_row.get("GET_DATE", "")).strip()[:10]
@@ -184,19 +188,47 @@ def main():
 
             try:
                 parsed_date = dt.date.fromisoformat(raw_date[:10])
+            except (TypeError, ValueError):
+                invalid_rows += 1
+                reason = "invalid_GET_DATE"
+                day_invalid_reasons[reason] = day_invalid_reasons.get(reason, 0) + 1
+                if len(day_invalid_samples) < 5:
+                    day_invalid_samples.append(dict(row))
+                continue
+
+            try:
+                raw_price = row.get("AV_P_A")
                 price = float(
-                    str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0
+                    str(raw_price if raw_price is not None else "").replace(",", "").strip()
                 )
             except (TypeError, ValueError):
                 invalid_rows += 1
+                reason = "non_numeric_AV_P_A"
+                day_invalid_reasons[reason] = day_invalid_reasons.get(reason, 0) + 1
+                if len(day_invalid_samples) < 5:
+                    day_invalid_samples.append(dict(row))
                 continue
 
-            if parsed_date.isoformat() != day or not item_name or price <= 0:
+            reason = None
+            if parsed_date.isoformat() != day:
+                reason = "date_mismatch"
+            elif not item_name:
+                reason = "empty_PUM_MN_A"
+            elif price <= 0:
+                reason = "AV_P_A_zero_or_negative"
+
+            if reason:
                 invalid_rows += 1
+                day_invalid_reasons[reason] = day_invalid_reasons.get(reason, 0) + 1
+                if len(day_invalid_samples) < 5:
+                    day_invalid_samples.append(dict(row))
                 continue
 
             row["GET_DATE"] = parsed_date.isoformat()
             valid.append(row)
+
+        invalid_reason_counts[day] = day_invalid_reasons
+        invalid_row_samples[day] = day_invalid_samples
 
         # 원천 응답이 있었는데 유효 행이 하나도 없으면 해당 날짜의 기존 데이터 보존
         if day_rows and not valid:
@@ -240,6 +272,33 @@ def main():
 
     for day in successful_dates:
         merged_rows.extend(new_by_date.get(day, []))
+
+    # 현재 중복 키가 서로 다른 원천 행을 합치는지 확인하기 위한 진단
+    dedupe_groups = {}
+    for source_row in merged_rows:
+        dedupe_key = (
+            source_row.get("GET_DATE", ""),
+            source_row.get("P_PS_GUBUN", ""),
+            source_row.get("PUM_CD", ""),
+            source_row.get("PUM_MN_A", ""),
+            source_row.get("G_NAME_A", ""),
+            source_row.get("UNIT_QTY", ""),
+            source_row.get("U_NAME", ""),
+            source_row.get("AV_P_A", ""),
+        )
+        dedupe_groups.setdefault(dedupe_key, []).append(source_row)
+
+    duplicate_group_count = sum(1 for group in dedupe_groups.values() if len(group) > 1)
+    duplicate_rows_removed = sum(
+        len(group) - 1 for group in dedupe_groups.values() if len(group) > 1
+    )
+    duplicate_group_samples = []
+    for group in dedupe_groups.values():
+        if len(group) > 1 and len(duplicate_group_samples) < 5:
+            duplicate_group_samples.append({
+                "count": len(group),
+                "rows": [dict(item) for item in group[:3]],
+            })
 
     merged_rows = dedupe(merged_rows)
     merged_rows.sort(
@@ -308,6 +367,11 @@ def main():
         "daily_fetched_counts": fetched_counts,
         "api_response_date_counts": response_date_counts,
         "api_response_samples": response_date_samples,
+        "invalid_reason_counts": invalid_reason_counts,
+        "invalid_row_samples": invalid_row_samples,
+        "duplicate_group_count": duplicate_group_count,
+        "duplicate_rows_removed": duplicate_rows_removed,
+        "duplicate_group_samples": duplicate_group_samples,
         "daily_saved_counts": {
             day: saved_counts[day] for day in sorted(saved_counts)
         },
@@ -351,6 +415,22 @@ def main():
     print(
         "날짜별 API 응답 샘플:",
         json.dumps(response_date_samples, ensure_ascii=False),
+    )
+    print(
+        "날짜별 무효 행 사유:",
+        json.dumps(invalid_reason_counts, ensure_ascii=False),
+    )
+    print(
+        "날짜별 무효 행 실제 샘플:",
+        json.dumps(invalid_row_samples, ensure_ascii=False),
+    )
+    print(
+        "중복 제거 진단:",
+        json.dumps({
+            "duplicate_group_count": duplicate_group_count,
+            "duplicate_rows_removed": duplicate_rows_removed,
+            "samples": duplicate_group_samples,
+        }, ensure_ascii=False),
     )
     print(
         "날짜별 최종 저장 건수:",
