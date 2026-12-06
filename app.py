@@ -101,24 +101,47 @@ def refresh_prices(force=False):
                 except Exception as exc:
                     errors.append(f"{date_text}: {exc}")
 
-        # 날짜 필터 API 결과를 한 번 더 확인하고 최근 15일만 보관
+        # 날짜 및 시장 필터: 가락시장 데이터만 최근 15일 보관
         cutoff = (now_kst.date() - dt.timedelta(days=14)).isoformat()
-        rows = [r for r in rows if str(r.get("GET_DATE", "")) >= cutoff]
+        rows = [
+            r for r in rows
+            if str(r.get("GET_DATE", "")) >= cutoff
+            and str(r.get("P_PS_GUBUN", "")).strip() == "가락시장"
+        ]
         if not rows:
-            detail = " | ".join(errors[:3]) if errors else "조회 날짜에 데이터가 없습니다."
-            raise RuntimeError(f"최근 15일 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
+            detail = " | ".join(errors[:3]) if errors else "조회 날짜에 가락시장 데이터가 없습니다."
+            raise RuntimeError(f"최근 15일 가락시장 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
 
-        # 성공한 결과를 먼저 저장하여 기존 가격 데이터는 실패 시 덮어쓰지 않습니다.
+        # 완전히 동일한 행만 제거
+        unique_rows = {}
+        for row in rows:
+            key = tuple(str(row.get(k, "")) for k in (
+                "P_PS_GUBUN", "GET_DATE", "PUM_CD", "PUM_MN_A",
+                "G_NAME_A", "UNIT_QTY", "U_NAME", "AV_P_A", "GRADE_CD", "UNIT_CD"
+            ))
+            unique_rows[key] = row
+        rows = list(unique_rows.values())
+
         DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
-        message = f"정상 수집 완료: {len(rows):,}건 / {len(dates)}일 날짜 조회"
+        latest_date = max(str(r.get("GET_DATE", ""))[:10] for r in rows)
+        unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in rows if r.get("PUM_MN_A")})
+        message = f"정상 수집 완료: 가락시장 {len(rows):,}건 / {len(dates)}일 날짜 조회"
         if errors:
             message += f" (일부 날짜 요청 실패 {len(errors)}건)"
         success_status = {
+            **status,
             "last_success": now_kst.isoformat(),
-            "row_count": len(rows),
-            "message": message,
             "last_attempt": now_kst.isoformat(),
-            "diagnostic": f"날짜별 조회 {len(dates)}일, 수집 {len(rows)}건, 오류 {len(errors)}건",
+            "row_count": len(rows),
+            "latest_auction_date": latest_date,
+            "unique_item_count": unique_items,
+            "auction_date_count": len({str(r.get("GET_DATE", ""))[:10] for r in rows}),
+            "successful_query_days": len(dates) - len(errors),
+            "failed_query_days": len(errors),
+            "lookback_days": len(dates),
+            "market_filter": "P_PS_GUBUN == 가락시장",
+            "message": message,
+            "diagnostic": f"가락시장 날짜별 조회 {len(dates)}일, 성공 {len(dates)-len(errors)}일, 저장 {len(rows):,}건, 오류 {len(errors)}건",
             "errors": errors[:10],
         }
         UPDATE_STATUS_FILE.write_text(json.dumps(success_status, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -979,6 +1002,8 @@ def load_data():
         df["previous_price"], errors="coerce"
     ).fillna(0)
 
+    # 가락시장 전용 앱: 데이터 파일에 타 시장 자료가 섞여 있어도 화면에는 표시하지 않습니다.
+    df = df[df["market"].astype(str).str.strip() == "가락시장"].copy()
     df = df[df["avg_price"] > 0].copy()
     df = df[df["date"].notna()].copy()
 
@@ -1078,6 +1103,20 @@ else:
 
 last_update_display = last_success_dt.astimezone(now_kst.tzinfo).strftime("%Y.%m.%d %H:%M") if last_success_dt else "기록 없음"
 latest_auction_status = update_status.get("latest_auction_date", latest_auction_text.replace('.', '-'))
+query_success_days = int(update_status.get("successful_query_days", 0) or 0)
+query_failed_days = int(update_status.get("failed_query_days", 0) or 0)
+query_lookback_days = int(update_status.get("lookback_days", 15) or 15)
+query_status_text = (
+    f"조회 {query_success_days}/{query_lookback_days}일 성공"
+    if "successful_query_days" in update_status
+    else "조회 날짜 기록 없음"
+)
+if query_failed_days:
+    query_status_color = "#c53030"
+elif "successful_query_days" in update_status and query_success_days == query_lookback_days:
+    query_status_color = "#16803c"
+else:
+    query_status_color = "#b7791f"
 
 st.markdown(
     f'''<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
@@ -1087,10 +1126,15 @@ st.markdown(
       <span>🕒 마지막 수집: {last_update_display}</span>
       <span>📅 최신 경매일: {latest_auction_status}</span>
       <span>📦 {quality_rows:,}건 · {quality_items:,}개 품목 · {quality_dates:,}일</span>
+      <span style="color:{query_status_color}">↻ {query_status_text}</span>
       <span style="color:{quality_color}">● {quality_label}</span>
     </div>''',
     unsafe_allow_html=True,
 )
+if query_failed_days:
+    st.warning(f"최근 자동 수집에서 {query_failed_days}일의 조회 오류가 기록되어 있습니다.")
+if update_status.get("message"):
+    st.caption("수집 상태: " + str(update_status["message"])[:220])
 if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
     st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
 if update_status.get("errors"):
@@ -1102,6 +1146,8 @@ with st.expander("데이터 품질 점검 결과"):
     st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
     st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
     st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
+    st.write("- 시장 구분: 가락시장 전용 (화면 로딩 시 재검사)")
+    st.write(f"- 조회 성공/실패: {query_success_days}/{query_failed_days}일")
     if update_status.get("validation"):
         st.write("- 자동 수집 검증: " + str(update_status["validation"]))
 
