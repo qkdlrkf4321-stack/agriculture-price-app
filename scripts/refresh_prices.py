@@ -109,6 +109,8 @@ def dedupe(rows):
     for row in rows:
         key = (
             row.get("GET_DATE", ""),
+            row.get("P_PS_GUBUN", ""),
+            row.get("PUM_CD", ""),
             row.get("PUM_MN_A", ""),
             row.get("G_NAME_A", ""),
             row.get("UNIT_QTY", ""),
@@ -155,9 +157,26 @@ def main():
     new_by_date = {}
     invalid_rows = 0
     validation_errors = []
+    response_date_counts = {}
+    response_date_samples = {}
 
     for day, day_rows in results_by_date.items():
         valid = []
+        returned_dates = {}
+
+        for source_row in day_rows:
+            source_date = str(source_row.get("GET_DATE", "")).strip()[:10]
+            returned_dates[source_date] = returned_dates.get(source_date, 0) + 1
+
+        response_date_counts[day] = returned_dates
+        response_date_samples[day] = [
+            {
+                "GET_DATE": str(source_row.get("GET_DATE", "")),
+                "P_PS_GUBUN": str(source_row.get("P_PS_GUBUN", "")),
+                "PUM_MN_A": str(source_row.get("PUM_MN_A", "")),
+            }
+            for source_row in day_rows[:3]
+        ]
 
         for row in day_rows:
             raw_date = str(row.get("GET_DATE", "")).strip()
@@ -182,7 +201,9 @@ def main():
         # 원천 응답이 있었는데 유효 행이 하나도 없으면 해당 날짜의 기존 데이터 보존
         if day_rows and not valid:
             validation_errors.append(
-                f"{day}: 응답 {len(day_rows)}건 모두 유효성 검사 실패"
+                f"{day}: 응답 {len(day_rows)}건 모두 유효성 검사 실패; "
+                f"API 반환 날짜 분포={returned_dates}; "
+                f"샘플={response_date_samples[day]}"
             )
             continue
 
@@ -285,6 +306,8 @@ def main():
         "failed_query_days": len(all_errors),
         "lookback_days": LOOKBACK_DAYS,
         "daily_fetched_counts": fetched_counts,
+        "api_response_date_counts": response_date_counts,
+        "api_response_samples": response_date_samples,
         "daily_saved_counts": {
             day: saved_counts[day] for day in sorted(saved_counts)
         },
@@ -320,6 +343,14 @@ def main():
     print(
         "날짜별 신규 수집 건수:",
         json.dumps(fetched_counts, ensure_ascii=False),
+    )
+    print(
+        "날짜별 API 실제 반환 날짜:",
+        json.dumps(response_date_counts, ensure_ascii=False),
+    )
+    print(
+        "날짜별 API 응답 샘플:",
+        json.dumps(response_date_samples, ensure_ascii=False),
     )
     print(
         "날짜별 최종 저장 건수:",
