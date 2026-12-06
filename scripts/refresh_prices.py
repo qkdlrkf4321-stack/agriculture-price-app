@@ -1,96 +1,256 @@
-#!/usr/bin/env python3
-"""매일 서울시 농수산물 경매가격 최근 15일 데이터를 수집·검증합니다."""
-from __future__ import annotations
-
+"""GitHub Actions에서 하루 한 번 실행하는 가락시장 가격 수집기."""
 import concurrent.futures
 import datetime as dt
 import json
 import os
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 
 import requests
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "prices_15days.json"
 STATUS_FILE = ROOT / "price_update_status.json"
-KST = dt.timezone(dt.timedelta(hours=9))
+SEOUL_TZ = dt.timezone(dt.timedelta(hours=9))
 SERVICE = "foodAuctionItemPrice"
 API_BASE = "http://openapi.seoul.go.kr:8088"
 PAGE_SIZE = 1000
-LOOKBACK_DAYS = 15
-MAX_WORKERS = 3
+LOOKBACK_DAYS = 30
 
 
-def atomic_json_write(path: Path, value: object) -> None:
+def atomic_json_write(path: Path, payload):
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=path.name, suffix=".tmp", dir=path.parent)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name, suffix=".tmp", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(value, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        os.replace(temp_name, path)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_name, path)
     finally:
-        if os.path.exists(temp_name):
-            os.unlink(temp_name)
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
 
 
-def read_json(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
-    except Exception:
-        return default
-
-
-def fetch_date(api_key: str, date_text: str) -> list[dict]:
-    rows: list[dict] = []
-    start = 1
+def fetch_one_date(api_key: str, date_text: str):
+    rows = []
+    start_index = 1
     while True:
         url = (
             f"{API_BASE}/{api_key}/json/{SERVICE}/"
-            f"{start}/{start + PAGE_SIZE - 1}/%20/{date_text}/"
+            f"{start_index}/{start_index + PAGE_SIZE - 1}/%20/{date_text}/"
         )
-        response = requests.get(url, timeout=(8, 30))
-        response.raise_for_status()
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise RuntimeError(f"{date_text}: JSON 응답 변환 실패") from exc
-
-        block = payload.get(SERVICE)
-        if not isinstance(block, dict):
-            result = payload.get("RESULT", {})
-            code = result.get("CODE", "") if isinstance(result, dict) else ""
-            message = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
-            if code == "INFO-200":
-                return rows
-            raise RuntimeError(f"{date_text}: API 오류 [{code}] {message}")
-
-        total = int(block.get("list_total_count", 0) or 0)
-        batch = block.get("row", [])
-        if isinstance(batch, dict):
-            batch = [batch]
-        rows.extend(batch or [])
-        if not batch or start + PAGE_SIZE - 1 >= total:
-            break
-        start += PAGE_SIZE
+        last_error = None
+        for attempt in range(2):
+            try:
+                response = requests.get(url, timeout=(5, 20))
+                response.raise_for_status()
+                payload = response.json()
+                block = payload.get(SERVICE)
+                if not block:
+                    result = payload.get("RESULT", {})
+                    code = result.get("CODE", "") if isinstance(result, dict) else ""
+                    message = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
+                    if code == "INFO-200":
+                        return rows
+                    raise RuntimeError(f"API 오류 [{code}] {date_text}: {message}")
+                total = int(block.get("list_total_count", 0) or 0)
+                batch = block.get("row", [])
+                if isinstance(batch, dict):
+                    batch = [batch]
+                rows.extend(batch or [])
+                if not batch or start_index + PAGE_SIZE - 1 >= total:
+                    return rows
+                start_index += PAGE_SIZE
+            except Exception as exc:
+                last_error = exc
+                if attempt == 1:
+                    raise RuntimeError(f"{date_text}: {last_error}")
     return rows
 
 
-def row_key(row: dict) -> tuple:
-    return (
-        str(row.get("GET_DATE", "")).strip(),
-        str(row.get("PUM_MN_A", "")).strip(),
-        str(row.get("G_NAME_A", "")).strip(),
-        str(row.get("UNIT_QTY", "")).strip(),
-        str(row.get("U_NAME", "")).strip(),
-        str(row.get("AV_P_A", "")).strip(),
-        str(row.get("P_PS_GUBUN", "")).strip(),
-    )
+def load_old_rows():
+    if not DATA_FILE.exists():
+        return []
+    try:
+        payload = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        return payload if isinstance(payload, list) else []
+    except Exception:
+        return []
 
 
-def main() -> int:
-    now = dt.datetime.now(KST)
+def row_date(row):
+    try:
+        return dt.date.fromisoformat(str(row.get("GET_DATE", ""))[:10]).isoformat()
+    except (TypeError, ValueError):
+        return None
+
+
+def dedupe(rows):
+    unique = {}
+    for row in rows:
+        key = (
+            row.get("GET_DATE", ""), row.get("PUM_MN_A", ""),
+            row.get("G_NAME_A", ""), row.get("UNIT_QTY", ""),
+            row.get("U_NAME", ""), row.get("AV_P_A", ""),
+        )
+        unique[key] = row
+    return list(unique.values())
+
+
+def main():
+    now = dt.datetime.now(SEOUL_TZ)
     api_key = os.environ.get("SEOUL_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GitHub Actions Secret SEOUL_API_KEY가 설정되지 않았습니다.")
+
+    dates = [(now.date() - dt.timedelta(days=i)).isoformat() for i in range(LOOKBACK_DAYS)]
+    results_by_date = {}
+    errors = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        future_map = {pool.submit(fetch_one_date, api_key, day): day for day in dates}
+        for future in concurrent.futures.as_completed(future_map):
+            day = future_map[future]
+            try:
+                results_by_date[day] = future.result()
+            except Exception as exc:
+                errors.append(f"{day}: {exc}")
+
+    old_rows = load_old_rows()
+    old_by_date = {}
+    for row in old_rows:
+        day = row_date(row)
+        if day:
+            old_by_date.setdefault(day, []).append(row)
+
+    new_by_date = {}
+    invalid_rows = 0
+    validation_errors = []
+    for day, day_rows in results_by_date.items():
+        valid = []
+        for row in day_rows:
+            raw_date = str(row.get("GET_DATE", "")).strip()
+            item_name = str(row.get("PUM_MN_A", "")).strip()
+            try:
+                parsed_date = dt.date.fromisoformat(raw_date[:10])
+                price = float(str(row.get("AV_P_A", "0")).replace(",", "").strip() or 0)
+            except (TypeError, ValueError):
+                invalid_rows += 1
+                continue
+            if parsed_date.isoformat() != day or not item_name or price <= 0:
+                invalid_rows += 1
+                continue
+            row["GET_DATE"] = parsed_date.isoformat()
+            valid.append(row)
+
+        # 원천 응답이 있었는데 유효 행이 하나도 없으면 해당 날짜의 기존 데이터 보존
+        if day_rows and not valid:
+            validation_errors.append(f"{day}: 응답 {len(day_rows)}건 모두 유효성 검사 실패")
+            continue
+
+        # 기존에 데이터가 있는데 API가 빈 결과를 주면 누락 가능성으로 보고 기존 날짜 보존
+        if not day_rows and old_by_date.get(day):
+            validation_errors.append(f"{day}: 기존 {len(old_by_date[day])}건이 있으나 API가 빈 결과를 반환")
+            continue
+
+        # 해당 날짜의 신규 결과가 기존보다 70% 이상 줄면 부분 누락 가능성으로 보존
+        old_count = len(old_by_date.get(day, []))
+        if old_count >= 100 and len(valid) < old_count * 0.30:
+            validation_errors.append(
+                f"{day}: 수집량 급감(기존 {old_count:,}건 / 신규 {len(valid):,}건), 기존 날짜 데이터 보존"
+            )
+            continue
+        new_by_date[day] = valid
+
+    failed_dates = {e.split(":", 1)[0] for e in errors + validation_errors}
+    successful_dates = set(results_by_date) - failed_dates
+
+    # 성공적으로 조회된 날짜만 신규 결과로 교체하고, 실패/이상 날짜는 기존 데이터를 유지
+    merged_rows = []
+    requested_dates = set(dates)
+    for day, day_rows in old_by_date.items():
+        if day in requested_dates and day not in successful_dates:
+            merged_rows.extend(day_rows)
+    for day in successful_dates:
+        merged_rows.extend(new_by_date.get(day, []))
+
+    merged_rows = dedupe(merged_rows)
+    merged_rows.sort(key=lambda r: (str(r.get("GET_DATE", "")), str(r.get("PUM_NM", ""))))
+
+    if not merged_rows:
+        raise RuntimeError("유효한 신규 데이터와 보존 가능한 기존 데이터가 없습니다. 기존 파일은 변경하지 않았습니다.")
+
+    # 날짜별 신규 수집량 및 최종 저장량 집계
+    fetched_counts = {day: len(new_by_date.get(day, [])) for day in sorted(successful_dates)}
+    saved_counts = {}
+    for row in merged_rows:
+        day = row_date(row)
+        if day:
+            saved_counts[day] = saved_counts.get(day, 0) + 1
+
+    atomic_json_write(DATA_FILE, merged_rows)
+    latest = max(dt.date.fromisoformat(row["GET_DATE"]) for row in merged_rows if row.get("GET_DATE"))
+    unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in merged_rows if r.get("PUM_MN_A")})
+    unique_dates = sorted(saved_counts)
+    all_errors = errors + validation_errors
+    previous_status = {}
+    if STATUS_FILE.exists():
+        try:
+            previous_status = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            previous_status = {}
+
+    status = {
+        **previous_status,
+        "last_attempt": now.isoformat(),
+        "row_count": len(merged_rows),
+        "latest_auction_date": latest.isoformat(),
+        "unique_item_count": unique_items,
+        "auction_date_count": len(unique_dates),
+        "successful_query_days": len(successful_dates),
+        "failed_query_days": len(all_errors),
+        "lookback_days": LOOKBACK_DAYS,
+        "daily_fetched_counts": fetched_counts,
+        "daily_saved_counts": {day: saved_counts[day] for day in sorted(saved_counts)},
+        "invalid_rows_removed": invalid_rows,
+        "validation": (
+            f"최종 {len(merged_rows):,}건, 품목 {unique_items}개, 경매일 {len(unique_dates)}일, "
+            f"조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, 유효성 제외 {invalid_rows}건"
+        ),
+        "message": (
+            f"부분 수집: 신규 조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, "
+            f"오류 {len(all_errors)}건. 실패/이상 날짜의 기존 데이터는 보존했습니다."
+            if all_errors else
+            f"정상 수집 완료: 최종 {len(merged_rows):,}건 / 최근 {LOOKBACK_DAYS}일 조회"
+        ),
+        "diagnostic": (
+            f"날짜별 조회 {LOOKBACK_DAYS}일, 성공 {len(successful_dates)}일, "
+            f"실패/검증 이상 {len(all_errors)}건, 최신 경매일 {latest}, 유효성 제외 {invalid_rows}건"
+        ),
+        "errors": all_errors[:20],
+        "source": "GitHub Actions scheduled workflow",
+    }
+    if not all_errors:
+        status["last_success"] = now.isoformat()
+    atomic_json_write(STATUS_FILE, status)
+
+    print(status["message"])
+    print("날짜별 신규 수집 건수:", json.dumps(fetched_counts, ensure_ascii=False))
+    print("날짜별 최종 저장 건수:", json.dumps(status["daily_saved_counts"], ensure_ascii=False))
+    if all_errors:
+        print("수집/검증 오류:", *all_errors[:20], sep="\n- ")
+        raise RuntimeError(f"일부 날짜 수집 또는 검증 실패 {len(all_errors)}건. 기존 데이터는 보존했습니다.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        now = dt.datetime.now(SEOUL_TZ)
+        try:
+            previous = json.loads(STATUS_FILE.read_text(encoding="utf-8")) if STATUS_FILE.exists() else {}
+        except Exception:
+            previous = {}
+        previous.update({"last_attempt": now.isoformat(), "message": str(exc), "diagnostic": str(exc)})
+        atomic_json_write(STATUS_FILE, previous)
+        print(f"ERROR: {exc}", file=sys.stderr)
+        raise
