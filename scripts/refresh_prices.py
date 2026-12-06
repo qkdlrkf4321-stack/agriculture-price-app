@@ -149,7 +149,11 @@ def main():
 
     old_rows = load_old_rows()
     old_by_date = {}
+    old_non_garak_rows_removed = 0
     for row in old_rows:
+        if str(row.get("P_PS_GUBUN", "")).strip() != "가락시장":
+            old_non_garak_rows_removed += 1
+            continue
         day = row_date(row)
         if day:
             old_by_date.setdefault(day, []).append(row)
@@ -157,6 +161,7 @@ def main():
     new_by_date = {}
     invalid_rows = 0
     zero_price_rows = 0
+    non_garak_rows_excluded = 0
     validation_errors = []
     response_date_counts = {}
     response_date_samples = {}
@@ -184,6 +189,11 @@ def main():
         ]
 
         for row in day_rows:
+            # 가락시장 전용 앱이므로 타 시장 데이터는 검증 전에 제외
+            if str(row.get("P_PS_GUBUN", "")).strip() != "가락시장":
+                non_garak_rows_excluded += 1
+                continue
+
             raw_date = str(row.get("GET_DATE", "")).strip()
             item_name = str(row.get("PUM_MN_A", "")).strip()
 
@@ -311,6 +321,10 @@ def main():
                 "rows": [dict(item) for item in group[:3]],
             })
 
+    merged_rows = [
+        row for row in merged_rows
+        if str(row.get("P_PS_GUBUN", "")).strip() == "가락시장"
+    ]
     merged_rows = dedupe(merged_rows)
     merged_rows.sort(
         key=lambda row: (
@@ -388,6 +402,9 @@ def main():
         },
         "invalid_rows_removed": invalid_rows,
         "zero_price_rows_excluded": zero_price_rows,
+        "market_filter": "P_PS_GUBUN == 가락시장",
+        "non_garak_rows_excluded": non_garak_rows_excluded,
+        "old_non_garak_rows_removed": old_non_garak_rows_removed,
         "validation": (
             f"최종 {len(merged_rows):,}건, 품목 {unique_items}개, "
             f"경매일 {len(unique_dates)}일, "
@@ -428,6 +445,9 @@ def main():
         "날짜별 API 응답 샘플:",
         json.dumps(response_date_samples, ensure_ascii=False),
     )
+    print("시장 필터: 가락시장만 저장")
+    print("신규 API 응답 중 타 시장 제외 행 수:", non_garak_rows_excluded)
+    print("기존 파일에서 타 시장 제거 행 수:", old_non_garak_rows_removed)
     print("현재가 0원 제외 행 수:", zero_price_rows)
     print(
         "날짜별 무효 행 사유:",
