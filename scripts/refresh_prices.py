@@ -156,6 +156,7 @@ def main():
 
     new_by_date = {}
     invalid_rows = 0
+    zero_price_rows = 0
     validation_errors = []
     response_date_counts = {}
     response_date_samples = {}
@@ -214,8 +215,11 @@ def main():
                 reason = "date_mismatch"
             elif not item_name:
                 reason = "empty_PUM_MN_A"
-            elif price <= 0:
-                reason = "AV_P_A_zero_or_negative"
+            elif price == 0:
+                zero_price_rows += 1
+                continue
+            elif price < 0:
+                reason = "AV_P_A_negative"
 
             if reason:
                 invalid_rows += 1
@@ -230,12 +234,19 @@ def main():
         invalid_reason_counts[day] = day_invalid_reasons
         invalid_row_samples[day] = day_invalid_samples
 
-        # 원천 응답이 있었는데 유효 행이 하나도 없으면 해당 날짜의 기존 데이터 보존
+        # 응답은 정상이고 모든 현재 평균가격이 0이면 경매/거래가 없는 날로 처리
+        # 해당 날짜의 과거 저장 행은 제거하고, 0원 가격을 시세로 저장하지 않습니다.
+        if day_rows and not valid and zero_price_rows >= len(day_rows):
+            new_by_date[day] = []
+            continue
+
+        # 원천 응답이 있었는데 유효 행이 하나도 없고 전부 0원도 아니면 데이터 이상
         if day_rows and not valid:
             validation_errors.append(
-                f"{day}: 응답 {len(day_rows)}건 모두 유효성 검사 실패; "
+                f"{day}: 응답 {len(day_rows)}건 중 유효 가격 없음; "
                 f"API 반환 날짜 분포={returned_dates}; "
-                f"샘플={response_date_samples[day]}"
+                f"무효 사유={day_invalid_reasons}; "
+                f"샘플={day_invalid_samples[:3]}"
             )
             continue
 
@@ -376,11 +387,12 @@ def main():
             day: saved_counts[day] for day in sorted(saved_counts)
         },
         "invalid_rows_removed": invalid_rows,
+        "zero_price_rows_excluded": zero_price_rows,
         "validation": (
             f"최종 {len(merged_rows):,}건, 품목 {unique_items}개, "
             f"경매일 {len(unique_dates)}일, "
             f"조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, "
-            f"유효성 제외 {invalid_rows}건"
+            f"유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
         ),
         "message": (
             f"부분 수집: 신규 조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, "
@@ -392,7 +404,7 @@ def main():
         "diagnostic": (
             f"날짜별 조회 {LOOKBACK_DAYS}일, 성공 {len(successful_dates)}일, "
             f"실패/검증 이상 {len(all_errors)}건, 최신 경매일 {latest}, "
-            f"유효성 제외 {invalid_rows}건"
+            f"유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
         ),
         "errors": all_errors[:20],
         "source": "GitHub Actions scheduled workflow",
@@ -416,6 +428,7 @@ def main():
         "날짜별 API 응답 샘플:",
         json.dumps(response_date_samples, ensure_ascii=False),
     )
+    print("현재가 0원 제외 행 수:", zero_price_rows)
     print(
         "날짜별 무효 행 사유:",
         json.dumps(invalid_reason_counts, ensure_ascii=False),
