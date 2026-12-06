@@ -77,9 +77,12 @@ def refresh_prices(force=False):
                 block = payload.get(service)
                 if not block:
                     result = payload.get("RESULT", {})
-                    code = result.get("CODE", "") if isinstance(result, dict) else ""
+                    result_code = result.get("CODE", "") if isinstance(result, dict) else ""
                     msg = result.get("MESSAGE", str(result)) if isinstance(result, dict) else str(result)
-                    raise RuntimeError(f"API 오류 [{code}] ({date_text}): {msg}")
+                    # 서울시 API의 INFO-200은 해당 날짜에 조회할 데이터가 없다는 정상 응답입니다.
+                    if result_code == "INFO-200":
+                        return date_rows
+                    raise RuntimeError(f"API 오류 [{result_code}] ({date_text}): {msg}")
                 total = int(block.get("list_total_count", 0) or 0)
                 batch = block.get("row", [])
                 if isinstance(batch, dict):
@@ -100,6 +103,14 @@ def refresh_prices(force=False):
                     rows.extend(future.result())
                 except Exception as exc:
                     errors.append(f"{date_text}: {exc}")
+
+        # 일부 날짜 조회가 실패하면 부분 데이터로 기존 정상 파일을 덮어쓰지 않습니다.
+        if errors:
+            raise RuntimeError(
+                f"최근 15일 중 {len(errors)}일 API 조회에 실패했습니다. "
+                "기존 가격 데이터는 그대로 보존했습니다. "
+                + " | ".join(errors[:3])
+            )
 
         # 날짜 및 시장 필터: 가락시장 데이터만 최근 15일 보관
         cutoff = (now_kst.date() - dt.timedelta(days=14)).isoformat()
@@ -122,7 +133,17 @@ def refresh_prices(force=False):
             unique_rows[key] = row
         rows = list(unique_rows.values())
 
-        DATA_FILE.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
+        temp_data_file = DATA_FILE.with_suffix(DATA_FILE.suffix + ".tmp")
+        try:
+            temp_data_file.write_text(
+                json.dumps(rows, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            os.replace(temp_data_file, DATA_FILE)
+        finally:
+            if temp_data_file.exists():
+                temp_data_file.unlink()
+
         latest_date = max(str(r.get("GET_DATE", ""))[:10] for r in rows)
         unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in rows if r.get("PUM_MN_A")})
         message = f"정상 수집 완료: 가락시장 {len(rows):,}건 / {len(dates)}일 날짜 조회"
@@ -1151,7 +1172,9 @@ with st.expander("데이터 품질 점검 결과"):
     if update_status.get("validation"):
         st.write("- 자동 수집 검증: " + str(update_status["validation"]))
 
-sales_date = latest_auction_date + pd.Timedelta(days=1)
+# 판매 기준일은 마지막 경매일 다음 날로 고정하지 않고 실제 오늘 날짜로 표시합니다.
+# 휴장일에도 직전 실제 경매가격을 사용하되 판매 기준일은 오늘로 유지합니다.
+sales_date = pd.Timestamp(now_kst.date())
 sales_date_text = sales_date.strftime("%Y.%m.%d")
 
 
@@ -1385,7 +1408,8 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     return {
         "market_price": market_price,
         "auction_date": auction_date,
-        "sales_date": auction_date + pd.Timedelta(days=1),
+        # 구매일의 판매가격은 구매일 직전 실제 경매가격을 적용합니다.
+        "sales_date": purchase_ts,
     }
 
 
