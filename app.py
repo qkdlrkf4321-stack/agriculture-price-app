@@ -2346,46 +2346,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# ============================================================
-# 내 구매 현황
-# ============================================================
-
-with st.container(key="purchase_section"):
-    purchase_records = load_purchase_records()
-    valid_purchase_records = []
-    for r in purchase_records:
-        pp = price_to_int(r.get("purchase_price", 0))
-        mp = price_to_int(r.get("market_price", 0))
-        if r.get("purchase_date") and r.get("item") and pp and mp:
-            valid_purchase_records.append((r, pp, mp))
-
-    if valid_purchase_records:
-        avg_my_price = sum(pp for _, pp, _ in valid_purchase_records) / len(valid_purchase_records)
-        avg_market_price = sum(mp for _, _, mp in valid_purchase_records) / len(valid_purchase_records)
-        avg_gap_pct = ((avg_my_price - avg_market_price) / avg_market_price * 100) if avg_market_price else 0
-        latest_purchase = max(
-            valid_purchase_records,
-            key=lambda x: str(x[0].get("purchase_date", "")),
-        )[0]
-
-        st.markdown("### 📒 내 구매 현황")
-        st.caption("저장한 구매기록을 기준으로 최근 내 구매가격을 요약합니다.")
-        cols = st.columns(4)
-        with cols[0]:
-            st.metric("최근 구매", f"{len(valid_purchase_records)}회")
-        with cols[1]:
-            st.metric("구매 품목", f"{len(set(r.get('item') for r, _, _ in valid_purchase_records))}종")
-        with cols[2]:
-            st.metric("평균 구매가격", format_price(avg_my_price))
-        with cols[3]:
-            st.metric("시장가격 대비", f"{avg_gap_pct:+.1f}%")
-
-        if st.button("내 구매 현황 자세히 보기 →", key="open_purchase_dashboard"):
-            st.session_state.show_purchase_dashboard = True
-            st.rerun()
-
-        st.caption(f"최근 구매일: {latest_purchase.get('purchase_date', '-')} · 최근 구매 품목: {latest_purchase.get('item', '-')}")
-        st.divider()
+# 내 구매 현황 요약 카드는 일반 방문자 화면에서 숨김 처리
 
 
 # ============================================================
