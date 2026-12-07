@@ -2501,33 +2501,40 @@ with st.container(key="produce_section"):
     category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
     category_label = lambda name: "전체 품목" if name == "전체" else name
 
+    def _select_home_category(category_name):
+        # 카테고리를 바꾸면 이전 검색어를 지우고 선택한 분류의 품목을 보여줍니다.
+        st.session_state.home_category_filter = category_name
+        st.session_state.home_search_query = ""
+        st.session_state.home_search_input = ""
+
     # PC에서는 기존 5열 버튼 구성을 유지합니다.
     with st.container(key="category_button_group"):
         for row_start in range(0, len(category_buttons), 5):
             button_row = st.columns(5)
             for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
                 with col:
-                    if st.button(
+                    st.button(
                         category_label(category_name),
                         key=f"home_category_btn_{category_name}",
                         type="primary" if category_filter == category_name else "secondary",
                         use_container_width=True,
-                    ):
-                        st.session_state.home_category_filter = category_name
-                        category_filter = category_name
+                        on_click=_select_home_category,
+                        args=(category_name,),
+                    )
 
     # 모바일에서는 첫 6개를 바로 보여주고 나머지는 '카테고리 더보기' 안에 넣습니다.
     mobile_primary_categories = category_buttons[:6]
     mobile_more_categories = category_buttons[6:]
 
     def _render_mobile_category_button(category_name, key_suffix):
-        if st.button(
+        st.button(
             category_label(category_name),
             key=f"mobile_category_{key_suffix}_{category_name}",
             type="primary" if st.session_state.home_category_filter == category_name else "secondary",
             use_container_width=True,
-        ):
-            st.session_state.home_category_filter = category_name
+            on_click=_select_home_category,
+            args=(category_name,),
+        )
 
     with st.container(key="mobile_category_tabs"):
         st.caption("원하는 품목 분류를 선택하세요.")
