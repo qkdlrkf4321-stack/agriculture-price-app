@@ -902,6 +902,7 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1; min-width:0; }
 .mobile-produce-name { font-size:18px; font-weight:950; line-height:1.2; color:#0b1220; }
+.mobile-produce-category { display:inline-block; width:max-content; max-width:100%; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:10px; line-height:1.35; font-weight:800; }
 .mobile-produce-spec { font-size:12px; color:#374151; font-weight:750; margin-top:4px; }
 .mobile-produce-pricebox { text-align:right; min-width:105px; }
 .mobile-produce-price { font-size:19px; font-weight:950; color:#0b1220; white-space:nowrap; }
@@ -2645,6 +2646,11 @@ with st.container(key="produce_section"):
                 photo_key = PRODUCE_PHOTOS.get(item)
                 photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
                 photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
+                item_category = next(
+                    (x.get("category") for x in catalog_items if x.get("name") == item),
+                    CATEGORY_MAP.get(item, "기타"),
+                ) or CATEGORY_MAP.get(item, "기타")
+                item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 if custom_item:
                     current_manual = get_manual_current_price(item)
                     price_value = current_manual.get("price") if current_manual else None
@@ -2674,6 +2680,7 @@ with st.container(key="produce_section"):
                 st.markdown(
                     f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
                     f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                    f'<div class="mobile-produce-category">{item_category}</div>'
                     f'<div class="mobile-produce-spec">{spec_label}</div></div>'
                     f'<div class="mobile-produce-pricebox">{reference_badge}'
                     f'<div class="mobile-produce-price">{price_label}</div>'
@@ -2745,17 +2752,20 @@ if ADMIN_MODE:
         selected_manage_name = st.selectbox("수정 또는 삭제할 품목", product_names, key="unified_manage_product")
         selected_entry = next((x for x in active_catalog if x.get("name") == selected_manage_name), None)
         if selected_entry:
-            with st.expander("✏️ 선택 품목 정보 수정", expanded=False):
-                with st.form("unified_edit_product_form"):
-                    edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key="edit_product_name")
+            # 품목별 고유 위젯 키를 사용해 드롭다운 선택을 바꾸면 해당 품목의 값이 즉시 로드됩니다.
+            edit_id = str(selected_entry.get("id") or selected_entry.get("name", "item"))
+            edit_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", edit_id)
+            with st.expander("✏️ 선택 품목 정보 수정", expanded=True):
+                with st.form(f"unified_edit_product_form_{edit_key}"):
+                    edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key=f"edit_product_name_{edit_key}")
                     category_index = CATEGORY_LIST.index(selected_entry.get("category")) if selected_entry.get("category") in CATEGORY_LIST else 0
-                    edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key="edit_product_category")
+                    edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key=f"edit_product_category_{edit_key}")
                     mode_values = ["market", "manual", "mixed"]
                     mode_labels = ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"]
                     current_mode_index = mode_values.index(selected_entry.get("price_mode", "market")) if selected_entry.get("price_mode", "market") in mode_values else 0
-                    edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key="edit_product_mode")
-                    edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key="edit_product_unit")
-                    edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key="edit_product_supplier")
+                    edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key=f"edit_product_mode_{edit_key}")
+                    edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key=f"edit_product_unit_{edit_key}")
+                    edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key=f"edit_product_supplier_{edit_key}")
                     save_product_edit = st.form_submit_button("수정 내용 저장", use_container_width=True)
                 if save_product_edit:
                     clean_new_name = edited_name.strip()
