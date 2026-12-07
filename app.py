@@ -2501,6 +2501,10 @@ with st.container(key="produce_section"):
 
     if search_submitted:
         st.session_state.home_search_query = search_input.strip()
+        # 검색어 제출 시 카테고리 필터를 전체로 초기화합니다.
+        # 예: 감자/당근을 선택한 상태에서 오이를 검색해도 오이가 표시됩니다.
+        if st.session_state.home_search_query:
+            st.session_state.home_category_filter = "전체"
 
     search_text = st.session_state.home_search_query
 
