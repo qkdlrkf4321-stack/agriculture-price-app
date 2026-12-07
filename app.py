@@ -600,6 +600,7 @@ def _migrate_missing_rows(table, local_rows):
         )
 
 
+@st.cache_data(ttl=60, show_spinner=False)
 def load_catalog():
     local_rows = _ensure_catalog_ids(_load_local_json_list(CATALOG_FILE))
     if not local_rows and CATALOG_FILE.exists():
@@ -633,14 +634,17 @@ def save_catalog(items):
                     prefer="resolution=merge-duplicates,return=minimal",
                 )
             _save_local_json_list(CATALOG_FILE, items)
+            load_catalog.clear()
             return True
         except Exception as exc:
             st.error(f"Supabase 상품 카탈로그 저장 실패: {exc}")
             return False
     _save_local_json_list(CATALOG_FILE, items)
+    load_catalog.clear()
     return True
 
 
+@st.cache_data(ttl=60, show_spinner=False)
 def load_manual_price_history():
     local_rows = _ensure_manual_price_ids(_load_local_json_list(MANUAL_PRICE_FILE))
     if local_rows:
@@ -673,13 +677,18 @@ def save_manual_price_history(history):
                     prefer="resolution=merge-duplicates,return=minimal",
                 )
             _save_local_json_list(MANUAL_PRICE_FILE, history)
+            load_manual_price_history.clear()
+            get_manual_current_price.clear()
             return True
         except Exception as exc:
             st.error(f"Supabase 직접 입력 가격 저장 실패: {exc}")
             return False
     _save_local_json_list(MANUAL_PRICE_FILE, history)
+    load_manual_price_history.clear()
+    get_manual_current_price.clear()
     return True
 
+@st.cache_data(ttl=60, show_spinner=False)
 def get_manual_current_price(item_name):
     rows = [r for r in load_manual_price_history() if r.get("item") == item_name and price_to_int(r.get("price")) is not None]
     if not rows:
@@ -2491,6 +2500,7 @@ with st.container(key="produce_section"):
     search_text = st.session_state.home_search_query
 
     catalog_items = [x for x in load_catalog() if x.get("active", True)]
+    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
     manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
     display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
     # 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
@@ -2556,7 +2566,10 @@ with st.container(key="produce_section"):
     st.caption(f"현재 선택: {category_filter}")
 
     if category_filter != "전체":
-        display_items = [item for item in display_items if (next((x.get("category") for x in catalog_items if x.get("name") == item), CATEGORY_MAP.get(item, "기타")) == category_filter)]
+        display_items = [
+            item for item in display_items
+            if (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타")) == category_filter
+        ]
 
     if search_text:
         keyword = clean_text(search_text)
@@ -2613,7 +2626,9 @@ with st.container(key="produce_section"):
 
     price_quality_alerts = []
     for _check_item in display_items:
-        _check_custom = next((x for x in catalog_items if x.get("name") == _check_item and x.get("price_mode") in ("manual", "mixed")), None)
+        _check_custom = catalog_by_name.get(_check_item)
+        if _check_custom and _check_custom.get("price_mode") not in ("manual", "mixed"):
+            _check_custom = None
         if _check_custom:
             continue
         _check_rep = choose_representative_spec(_check_item)
@@ -2639,6 +2654,21 @@ with st.container(key="produce_section"):
     else:
         st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
 
+    # 직접관리 가격 이력은 한 번만 읽고 품목별 최신 가격을 재사용합니다.
+    _manual_latest_by_item = {}
+    if any(x.get("price_mode") in ("manual", "mixed") for x in catalog_items):
+        _manual_rows = load_manual_price_history()
+        for _row in _manual_rows:
+            _name = _row.get("item", "")
+            _price = price_to_int(_row.get("price"))
+            if not _name or _price is None:
+                continue
+            _old = _manual_latest_by_item.get(_name)
+            _sort_key = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
+            if _old is None or _sort_key >= _old[0]:
+                _manual_latest_by_item[_name] = (_sort_key, _row)
+    _manual_latest_by_item = {name: pair[1] for name, pair in _manual_latest_by_item.items()}
+
     # ============================================================
     # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
     for row_start in range(0, len(display_items), 3):
@@ -2647,19 +2677,18 @@ with st.container(key="produce_section"):
 
         for col, item in zip(cols, pair):
             with col:
-                custom_item = next((x for x in catalog_items if x.get("name") == item and x.get("price_mode") in ("manual", "mixed")), None)
+                custom_item = catalog_by_name.get(item)
+                if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
+                    custom_item = None
                 representative = choose_representative_spec(item)
                 info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
                 photo_key = PRODUCE_PHOTOS.get(item)
                 photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
                 photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
-                item_category = next(
-                    (x.get("category") for x in catalog_items if x.get("name") == item),
-                    CATEGORY_MAP.get(item, "기타"),
-                ) or CATEGORY_MAP.get(item, "기타")
+                item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
                 item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 if custom_item:
-                    current_manual = get_manual_current_price(item)
+                    current_manual = _manual_latest_by_item.get(item)
                     price_value = current_manual.get("price") if current_manual else None
                     change_text = "✍️ 직접관리"
                     spec_label = custom_item.get("unit", "규격 미입력")
@@ -2742,8 +2771,20 @@ if ADMIN_MODE:
 
     if active_catalog:
         display_rows = []
+        _admin_manual_latest = {}
+        if any(x.get("price_mode") in ("manual", "mixed") for x in active_catalog):
+            for _row in load_manual_price_history():
+                _name = _row.get("item", "")
+                _price = price_to_int(_row.get("price"))
+                if not _name or _price is None:
+                    continue
+                _old = _admin_manual_latest.get(_name)
+                _sort_key = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
+                if _old is None or _sort_key >= _old[0]:
+                    _admin_manual_latest[_name] = (_sort_key, _row)
+            _admin_manual_latest = {name: pair[1] for name, pair in _admin_manual_latest.items()}
         for entry in active_catalog:
-            current = get_manual_current_price(entry.get("name", "")) if entry.get("price_mode") in ("manual", "mixed") else None
+            current = _admin_manual_latest.get(entry.get("name", "")) if entry.get("price_mode") in ("manual", "mixed") else None
             display_rows.append({
                 "품목": entry.get("name", ""),
                 "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
