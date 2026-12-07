@@ -2204,6 +2204,87 @@ st.markdown("""<style>
   .st-key-mobile_category_tabs { display:none !important; }
   .st-key-category_button_group { display:block !important; }
 }
+/* 모바일 글자 대비만 보정: 레이아웃·간격·카드 크기·배경색은 변경하지 않음 */
+@media (max-width: 768px) {
+  .st-key-purchase_section,
+  .st-key-market_section,
+  .st-key-produce_section {
+    color-scheme: light !important;
+    color: #17212b !important;
+  }
+  .st-key-purchase_section [data-testid="stMarkdownContainer"],
+  .st-key-market_section [data-testid="stMarkdownContainer"],
+  .st-key-produce_section [data-testid="stMarkdownContainer"],
+  .st-key-purchase_section [data-testid="stMarkdownContainer"] p,
+  .st-key-market_section [data-testid="stMarkdownContainer"] p,
+  .st-key-produce_section [data-testid="stMarkdownContainer"] p,
+  .st-key-purchase_section [data-testid="stMarkdownContainer"] h1,
+  .st-key-market_section [data-testid="stMarkdownContainer"] h1,
+  .st-key-produce_section [data-testid="stMarkdownContainer"] h1,
+  .st-key-purchase_section [data-testid="stMarkdownContainer"] h2,
+  .st-key-market_section [data-testid="stMarkdownContainer"] h2,
+  .st-key-produce_section [data-testid="stMarkdownContainer"] h2,
+  .st-key-purchase_section [data-testid="stMarkdownContainer"] h3,
+  .st-key-market_section [data-testid="stMarkdownContainer"] h3,
+  .st-key-produce_section [data-testid="stMarkdownContainer"] h3,
+  .st-key-purchase_section .section-title,
+  .st-key-market_section .section-title,
+  .st-key-produce_section .section-title {
+    color: #17212b !important;
+    -webkit-text-fill-color: #17212b !important;
+  }
+  .st-key-purchase_section .section-sub,
+  .st-key-market_section .section-sub,
+  .st-key-produce_section .section-sub,
+  .st-key-purchase_section [data-testid="stCaptionContainer"],
+  .st-key-market_section [data-testid="stCaptionContainer"],
+  .st-key-produce_section [data-testid="stCaptionContainer"],
+  .st-key-purchase_section [data-testid="stMetricLabel"],
+  .st-key-market_section [data-testid="stMetricLabel"],
+  .st-key-produce_section [data-testid="stMetricLabel"],
+  .st-key-purchase_section [data-testid="stMetricValue"],
+  .st-key-market_section [data-testid="stMetricValue"],
+  .st-key-produce_section [data-testid="stMetricValue"] {
+    color: #263445 !important;
+    -webkit-text-fill-color: #263445 !important;
+  }
+  .st-key-purchase_section [data-testid="stMetricDelta"],
+  .st-key-market_section [data-testid="stMetricDelta"],
+  .st-key-produce_section [data-testid="stMetricDelta"] {
+    color: #263445 !important;
+    -webkit-text-fill-color: #263445 !important;
+  }
+  .st-key-purchase_section input,
+  .st-key-market_section input,
+  .st-key-produce_section input,
+  .st-key-purchase_section textarea,
+  .st-key-market_section textarea,
+  .st-key-produce_section textarea {
+    color: #17212b !important;
+    -webkit-text-fill-color: #17212b !important;
+    background-color: #ffffff !important;
+    caret-color: #17212b !important;
+  }
+  .st-key-purchase_section input::placeholder,
+  .st-key-market_section input::placeholder,
+  .st-key-produce_section input::placeholder {
+    color: #64748b !important;
+    -webkit-text-fill-color: #64748b !important;
+    opacity: 1 !important;
+  }
+  .st-key-purchase_section button[kind="secondary"],
+  .st-key-market_section button[kind="secondary"],
+  .st-key-produce_section button[kind="secondary"] {
+    color: #17212b !important;
+    -webkit-text-fill-color: #17212b !important;
+  }
+  .st-key-purchase_section button[kind="secondary"] p,
+  .st-key-market_section button[kind="secondary"] p,
+  .st-key-produce_section button[kind="secondary"] p {
+    color: #17212b !important;
+    -webkit-text-fill-color: #17212b !important;
+  }
+}
 </style>""", unsafe_allow_html=True)
 
 st.markdown(
@@ -2498,21 +2579,21 @@ with st.container(key="produce_section"):
         # 고추·과채류
         "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
         "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
-        "가지":"eggplant", "풋호박":"zucchini", "단호박":"kabocha", "주키니호박":"zucchini",
+        "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
         # 마늘·생강
         "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
         # 버섯류
         "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
-        "표고버섯":"shiitake_mushroom", "양송이버섯":"button_mushroom", "목이버섯":"wood_ear",
-        "만가닥버섯":"button_mushroom", "노루궁뎅이버섯":"button_mushroom",
+        "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
+        "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
         # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
         "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
         "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
         "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
         "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
         # 뿌리·특수채소
-        "고구마":"sweet_potato", "연근":"lotus_root", "콜라비":"cabbage", "비트":"beet",
-        "적채":"cabbage", "케일":"spinach", "셀러리":"celery", "아스파라거스":"asparagus",
+        "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
+        "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
         "방울양배추":"cabbage",
     }
 
