@@ -2484,6 +2484,8 @@ with st.container(key="produce_section"):
 
     if search_submitted:
         st.session_state.home_search_query = search_input.strip()
+        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
+        st.session_state.home_category_filter = "전체"
 
     search_text = st.session_state.home_search_query
 
