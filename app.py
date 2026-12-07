@@ -2204,17 +2204,8 @@ st.markdown("""<style>
   .st-key-mobile_category_tabs { display:none !important; }
   .st-key-category_button_group { display:block !important; }
 }
-/* 모바일 글자 대비만 보정: 레이아웃·간격·카드 크기·배경색은 변경하지 않음 */
+/* 모바일: 글자가 표시되는 텍스트 요소만 명도 보정. 버튼·입력창·배경·레이아웃은 제외 */
 @media (max-width: 768px) {
-  .st-key-purchase_section,
-  .st-key-market_section,
-  .st-key-produce_section {
-    color-scheme: light !important;
-    color: #17212b !important;
-  }
-  .st-key-purchase_section [data-testid="stMarkdownContainer"],
-  .st-key-market_section [data-testid="stMarkdownContainer"],
-  .st-key-produce_section [data-testid="stMarkdownContainer"],
   .st-key-purchase_section [data-testid="stMarkdownContainer"] p,
   .st-key-market_section [data-testid="stMarkdownContainer"] p,
   .st-key-produce_section [data-testid="stMarkdownContainer"] p,
@@ -2233,6 +2224,7 @@ st.markdown("""<style>
     color: #17212b !important;
     -webkit-text-fill-color: #17212b !important;
   }
+
   .st-key-purchase_section .section-sub,
   .st-key-market_section .section-sub,
   .st-key-produce_section .section-sub,
@@ -2244,48 +2236,14 @@ st.markdown("""<style>
   .st-key-produce_section [data-testid="stMetricLabel"],
   .st-key-purchase_section [data-testid="stMetricValue"],
   .st-key-market_section [data-testid="stMetricValue"],
-  .st-key-produce_section [data-testid="stMetricValue"] {
-    color: #263445 !important;
-    -webkit-text-fill-color: #263445 !important;
-  }
+  .st-key-produce_section [data-testid="stMetricValue"],
   .st-key-purchase_section [data-testid="stMetricDelta"],
   .st-key-market_section [data-testid="stMetricDelta"],
   .st-key-produce_section [data-testid="stMetricDelta"] {
     color: #263445 !important;
     -webkit-text-fill-color: #263445 !important;
   }
-  .st-key-purchase_section input,
-  .st-key-market_section input,
-  .st-key-produce_section input,
-  .st-key-purchase_section textarea,
-  .st-key-market_section textarea,
-  .st-key-produce_section textarea {
-    color: #17212b !important;
-    -webkit-text-fill-color: #17212b !important;
-    background-color: #ffffff !important;
-    caret-color: #17212b !important;
-  }
-  .st-key-purchase_section input::placeholder,
-  .st-key-market_section input::placeholder,
-  .st-key-produce_section input::placeholder {
-    color: #64748b !important;
-    -webkit-text-fill-color: #64748b !important;
-    opacity: 1 !important;
-  }
-  .st-key-purchase_section button[kind="secondary"],
-  .st-key-market_section button[kind="secondary"],
-  .st-key-produce_section button[kind="secondary"] {
-    color: #17212b !important;
-    -webkit-text-fill-color: #17212b !important;
-  }
-  .st-key-purchase_section button[kind="secondary"] p,
-  .st-key-market_section button[kind="secondary"] p,
-  .st-key-produce_section button[kind="secondary"] p {
-    color: #17212b !important;
-    -webkit-text-fill-color: #17212b !important;
-  }
-}
-</style>""", unsafe_allow_html=True)
+}</style>""", unsafe_allow_html=True)
 
 st.markdown(
     f'<div class="market-hero">'
