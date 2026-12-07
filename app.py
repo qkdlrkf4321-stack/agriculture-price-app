@@ -989,6 +989,15 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
 }
 
+
+/* 검색 폼 제출 버튼: 기존 배경·크기·모양은 유지하고 글씨만 흰색으로 */
+.st-key-produce_section div[data-testid="stFormSubmitButton"] button,
+.st-key-produce_section div[data-testid="stFormSubmitButton"] button p,
+.st-key-produce_section div[data-testid="stFormSubmitButton"] button span {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
 /* 버튼 배경·크기·위치는 유지하고 버튼 안의 글씨만 흰색으로 보정 */
 .st-key-purchase_section div[data-testid="stButton"] button,
 .st-key-market_section div[data-testid="stButton"] button,
