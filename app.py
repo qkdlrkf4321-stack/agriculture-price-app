@@ -2210,6 +2210,13 @@ st.markdown("""<style>
 .contact-link.kakao { background:linear-gradient(135deg,#ffe34d,#ffd21a); border-color:#efc400; color:#261e00 !important; }
 .contact-link.sms { background:linear-gradient(135deg,#8b35d8,#6421b4); border-color:#6421b4; color:#fff !important; }
 .info-box { background:linear-gradient(90deg,#edf6ff,#f4f9ff); border:1px solid #d7e9fb; border-radius:12px; padding:13px 17px; color:#294a68; font-size:14px; font-weight:700; margin:0 0 23px 0; }
+.price-disclaimer { background:linear-gradient(105deg,#fff7f7,#fffafa); border:2px solid #dc3545; border-radius:17px; padding:17px 20px 15px; margin:4px 0 14px; color:#18212b; box-shadow:0 3px 10px rgba(160,35,45,.07); }
+.price-disclaimer-head { display:flex; align-items:center; gap:11px; font-size:clamp(20px,2.4vw,29px); line-height:1.25; font-weight:950; letter-spacing:-.7px; margin-bottom:8px; }
+.price-disclaimer-head .alert-mark { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#dc3545; color:#fff; font-size:22px; }
+.price-disclaimer-head .highlight { color:#c82333; }
+.price-disclaimer-line { color:#263445; font-size:14px; line-height:1.65; font-weight:700; margin:3px 0; }
+.price-disclaimer-action { display:block; width:fit-content; max-width:100%; margin:11px auto 0; padding:9px 18px; border-radius:999px; background:#ffe36a; color:#2b260e; font-size:15px; font-weight:900; text-align:center; }
+.market-reference-badge { display:inline-block; margin-bottom:4px; padding:3px 8px; border-radius:999px; background:#e8f2ff; border:1px solid #c6ddff; color:#174f91; font-size:10px; font-weight:900; line-height:1.2; white-space:nowrap; }
 @media (max-width:700px) {
  .market-hero { align-items:flex-start; gap:8px; padding:0 0 12px 0; }
  .market-brand { gap:8px; } .market-brand-icon { width:43px; height:43px; flex-basis:43px; border-radius:12px; font-size:27px; }
@@ -2218,6 +2225,12 @@ st.markdown("""<style>
  .contact-bar { gap:6px; margin-bottom:12px; }
  .contact-link { min-height:55px; border-radius:11px; font-size:12px; gap:3px; flex-direction:column; line-height:1.2; text-align:center; padding:5px 2px; }
  .info-box { font-size:12px; padding:10px 12px; margin-bottom:16px; line-height:1.5; }
+ .price-disclaimer { padding:13px 12px 12px; border-radius:13px; margin:2px 0 12px; }
+ .price-disclaimer-head { font-size:19px; gap:8px; margin-bottom:7px; }
+ .price-disclaimer-head .alert-mark { width:31px; height:31px; flex-basis:31px; font-size:18px; }
+ .price-disclaimer-line { font-size:12px; line-height:1.55; }
+ .price-disclaimer-action { font-size:12px; padding:8px 11px; margin-top:9px; }
+ .market-reference-badge { font-size:9px; padding:3px 6px; }
 }
 @media (max-width:390px) {
   .market-title { font-size:20px; }
@@ -2279,6 +2292,17 @@ st.markdown(
     f'<div class="market-tagline">가락시장 경매 기준 농산물 가격 정보</div></div></div>'
     f'<div class="market-date"><div class="market-date-main">📅 {sales_date_text}</div>'
     f'<div class="market-date-sub">가락시장 경매 기준</div></div></div>',
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    '<div class="price-disclaimer">'
+    '<div class="price-disclaimer-head"><span class="alert-mark">!</span>'
+    '가격 안내&nbsp; 표시된 가격은 <span class="highlight">시장 참고 시세</span>입니다.</div>'
+    '<div class="price-disclaimer-line">· 본 앱의 가격은 가락시장 경매가격을 기준으로 제공하는 참고 정보이며, 실제 판매가격이나 납품 확정가격이 아닙니다.</div>'
+    '<div class="price-disclaimer-line">· 실제 공급가격은 품목, 규격, 품질, 주문 수량 및 배송 조건에 따라 달라질 수 있습니다.</div>'
+    '<div class="price-disclaimer-action">정확한 구매가격과 주문은 전화 또는 카카오톡으로 문의해 주세요.</div>'
+    '</div>',
     unsafe_allow_html=True,
 )
 
@@ -2661,11 +2685,13 @@ with st.container(key="produce_section"):
 
                 # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
                 price_label = format_price(price_value) if price_value else "시세 미제공"
+                reference_badge = '<div class="market-reference-badge">시장 참고 시세</div>' if not custom_item else ''
                 st.markdown(
                     f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
                     f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
                     f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                    f'<div class="mobile-produce-pricebox"><div class="mobile-produce-price">{price_label}</div>'
+                    f'<div class="mobile-produce-pricebox">{reference_badge}'
+                    f'<div class="mobile-produce-price">{price_label}</div>'
                     f'<div class="mobile-produce-change">{change_text}</div></div></div>',
                     unsafe_allow_html=True,
                 )
