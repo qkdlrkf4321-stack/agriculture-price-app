@@ -231,18 +231,19 @@ with _admin_right:
 
 ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
 
-_refresh_col, _status_col = st.columns([1, 5])
-with _refresh_col:
-    if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
-        with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
-            manual_result = refresh_prices(force=True)
-        if manual_result.get("ok"):
-            st.success(manual_result.get("message", "업데이트 완료"))
-            st.rerun()
-        else:
-            st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
-with _status_col:
-    st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
+if ADMIN_MODE:
+    _refresh_col, _status_col = st.columns([1, 5])
+    with _refresh_col:
+        if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
+            with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
+                manual_result = refresh_prices(force=True)
+            if manual_result.get("ok"):
+                st.success(manual_result.get("message", "업데이트 완료"))
+                st.rerun()
+            else:
+                st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+    with _status_col:
+        st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
 
 
 
@@ -1203,24 +1204,26 @@ def get_item_rows(display_item):
 
 
 if df.empty:
-    st.error("가격 데이터가 아직 준비되지 않았습니다.")
-    st.caption("위의 ‘시세 새로고침’을 눌러 API 연결을 재시도하세요.")
-    try:
-        diagnostic_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
-    except Exception as status_exc:
-        diagnostic_status = {"message": f"상태 파일 읽기 오류: {status_exc}"}
-    with st.expander("🔎 오류 원인 자세히 보기", expanded=True):
-        st.write("**최근 시도:**", diagnostic_status.get("last_attempt", "기록 없음"))
-        st.write("**최근 성공:**", diagnostic_status.get("last_success", "기록 없음"))
-        st.write("**오류/진단 메시지:**", diagnostic_status.get("diagnostic", diagnostic_status.get("message", "아직 진단 기록이 없습니다.")))
-        st.write("**최근 수집 건수:**", diagnostic_status.get("row_count", 0))
-        if diagnostic_status.get("errors"):
-            st.write("**날짜별 일부 요청 오류:**")
-            for err in diagnostic_status.get("errors", [])[:10]:
-                st.write("-", err)
-        st.write("**데이터 파일:**", str(DATA_FILE))
-        st.write("**데이터 파일 존재:**", DATA_FILE.exists())
-        st.write("**저장된 행 수:**", len(json.loads(DATA_FILE.read_text(encoding="utf-8"))) if DATA_FILE.exists() else 0)
+    if ADMIN_MODE:
+        st.error("가격 데이터가 아직 준비되지 않았습니다.")
+        try:
+            diagnostic_status = json.loads(UPDATE_STATUS_FILE.read_text(encoding="utf-8")) if UPDATE_STATUS_FILE.exists() else {}
+        except Exception as status_exc:
+            diagnostic_status = {"message": f"상태 파일 읽기 오류: {status_exc}"}
+        with st.expander("🔎 관리자용 오류 원인 자세히 보기", expanded=True):
+            st.write("**최근 시도:**", diagnostic_status.get("last_attempt", "기록 없음"))
+            st.write("**최근 성공:**", diagnostic_status.get("last_success", "기록 없음"))
+            st.write("**오류/진단 메시지:**", diagnostic_status.get("diagnostic", diagnostic_status.get("message", "아직 진단 기록이 없습니다.")))
+            st.write("**최근 수집 건수:**", diagnostic_status.get("row_count", 0))
+            if diagnostic_status.get("errors"):
+                st.write("**날짜별 일부 요청 오류:**")
+                for err in diagnostic_status.get("errors", [])[:10]:
+                    st.write("-", err)
+            st.write("**데이터 파일:**", str(DATA_FILE))
+            st.write("**데이터 파일 존재:**", DATA_FILE.exists())
+            st.write("**저장된 행 수:**", len(json.loads(DATA_FILE.read_text(encoding="utf-8"))) if DATA_FILE.exists() else 0)
+    else:
+        st.info("현재 시세 데이터를 준비하고 있습니다. 잠시 후 다시 방문해 주세요.")
     st.stop()
 
 
@@ -1242,100 +1245,101 @@ except Exception:
 now_kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
 
 # Supabase가 없으면 Streamlit 로컬 파일은 재배포/재시작 시 영구 보존을 보장하지 않습니다.
-_supabase_url, _supabase_secret = get_supabase_config()
-if not (_supabase_url and _supabase_secret):
-    st.warning(
-        "구매기록 영구 저장소(Supabase)가 연결되지 않았습니다. "
-        "현재 로컬 JSON 저장은 앱 재배포·재시작 시 보존을 보장하지 않으므로 "
-        "정식 운영 전 Supabase 연결을 확인해 주세요."
-    )
+if ADMIN_MODE:
+    _supabase_url, _supabase_secret = get_supabase_config()
+    if not (_supabase_url and _supabase_secret):
+        st.warning(
+            "구매기록 영구 저장소(Supabase)가 연결되지 않았습니다. "
+            "현재 로컬 JSON 저장은 앱 재배포·재시작 시 보존을 보장하지 않으므로 "
+            "정식 운영 전 Supabase 연결을 확인해 주세요."
+        )
 
-last_success_text = update_status.get("last_success", "")
-last_success_dt = None
-if last_success_text:
-    try:
-        last_success_dt = dt.datetime.fromisoformat(last_success_text)
-        if last_success_dt.tzinfo is None:
-            last_success_dt = last_success_dt.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
-    except (TypeError, ValueError):
-        last_success_dt = None
+    last_success_text = update_status.get("last_success", "")
+    last_success_dt = None
+    if last_success_text:
+        try:
+            last_success_dt = dt.datetime.fromisoformat(last_success_text)
+            if last_success_dt.tzinfo is None:
+                last_success_dt = last_success_dt.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
+        except (TypeError, ValueError):
+            last_success_dt = None
 
-# 현재 화면 데이터 자체를 검사합니다. 가격이 0 이하이거나 날짜가 없는 행은 load_data에서 이미 제외됩니다.
-quality_rows = len(df)
-quality_items = int(df["item_key"].nunique()) if quality_rows else 0
-quality_dates = int(df["date"].dt.date.nunique()) if quality_rows else 0
-quality_duplicate_rows = int(df.duplicated(subset=["item_key", "date", "grade", "unit", "avg_price"]).sum()) if quality_rows else 0
-quality_invalid_prices = int((~pd.to_numeric(df["avg_price"], errors="coerce").gt(0)).sum()) if quality_rows else 0
+    # 현재 화면 데이터 자체를 검사합니다. 가격이 0 이하이거나 날짜가 없는 행은 load_data에서 이미 제외됩니다.
+    quality_rows = len(df)
+    quality_items = int(df["item_key"].nunique()) if quality_rows else 0
+    quality_dates = int(df["date"].dt.date.nunique()) if quality_rows else 0
+    quality_duplicate_rows = int(df.duplicated(subset=["item_key", "date", "grade", "unit", "avg_price"]).sum()) if quality_rows else 0
+    quality_invalid_prices = int((~pd.to_numeric(df["avg_price"], errors="coerce").gt(0)).sum()) if quality_rows else 0
 
-if last_success_dt:
-    age_hours = max(0, (now_kst - last_success_dt.astimezone(now_kst.tzinfo)).total_seconds() / 3600)
-    if age_hours <= 30:
-        update_label, update_color = "정상 업데이트", "#16803c"
-    elif age_hours <= 48:
-        update_label, update_color = "업데이트 확인 필요", "#b7791f"
+    if last_success_dt:
+        age_hours = max(0, (now_kst - last_success_dt.astimezone(now_kst.tzinfo)).total_seconds() / 3600)
+        if age_hours <= 30:
+            update_label, update_color = "정상 업데이트", "#16803c"
+        elif age_hours <= 48:
+            update_label, update_color = "업데이트 확인 필요", "#b7791f"
+        else:
+            update_label, update_color = "업데이트 지연", "#c53030"
     else:
-        update_label, update_color = "업데이트 지연", "#c53030"
-else:
-    age_hours = None
-    update_label, update_color = "자동 업데이트 기록 없음", "#b7791f"
+        age_hours = None
+        update_label, update_color = "자동 업데이트 기록 없음", "#b7791f"
 
-if quality_rows and quality_invalid_prices == 0:
-    quality_label, quality_color = "데이터 검증 통과", "#16803c"
-else:
-    quality_label, quality_color = "데이터 확인 필요", "#c53030"
+    if quality_rows and quality_invalid_prices == 0:
+        quality_label, quality_color = "데이터 검증 통과", "#16803c"
+    else:
+        quality_label, quality_color = "데이터 확인 필요", "#c53030"
 
-last_update_display = last_success_dt.astimezone(now_kst.tzinfo).strftime("%Y.%m.%d %H:%M") if last_success_dt else "기록 없음"
-latest_auction_status = update_status.get("latest_auction_date", latest_auction_text.replace('.', '-'))
-query_success_days = int(update_status.get("successful_query_days", 0) or 0)
-query_failed_days = int(update_status.get("failed_query_days", 0) or 0)
-query_lookback_days = int(update_status.get("lookback_days", 15) or 15)
-query_status_text = (
-    f"조회 {query_success_days}/{query_lookback_days}일 성공"
-    if "successful_query_days" in update_status
-    else "조회 날짜 기록 없음"
-)
-if query_failed_days:
-    query_status_color = "#c53030"
-elif "successful_query_days" in update_status and query_success_days == query_lookback_days:
-    query_status_color = "#16803c"
-else:
-    query_status_color = "#b7791f"
+    last_update_display = last_success_dt.astimezone(now_kst.tzinfo).strftime("%Y.%m.%d %H:%M") if last_success_dt else "기록 없음"
+    latest_auction_status = update_status.get("latest_auction_date", latest_auction_text.replace('.', '-'))
+    query_success_days = int(update_status.get("successful_query_days", 0) or 0)
+    query_failed_days = int(update_status.get("failed_query_days", 0) or 0)
+    query_lookback_days = int(update_status.get("lookback_days", 15) or 15)
+    query_status_text = (
+        f"조회 {query_success_days}/{query_lookback_days}일 성공"
+        if "successful_query_days" in update_status
+        else "조회 날짜 기록 없음"
+    )
+    if query_failed_days:
+        query_status_color = "#c53030"
+    elif "successful_query_days" in update_status and query_success_days == query_lookback_days:
+        query_status_color = "#16803c"
+    else:
+        query_status_color = "#b7791f"
 
-st.markdown(
-    f'''<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
-    background:#f7fafc;border:1px solid #dce5ec;border-radius:11px;padding:10px 14px;
-    margin:0 0 14px 0;font-size:13px;font-weight:700;color:#263746">
-      <span style="color:{update_color}">● {update_label}</span>
-      <span>🕒 마지막 수집: {last_update_display}</span>
-      <span>📅 최신 경매일: {latest_auction_status}</span>
-      <span>📦 {quality_rows:,}건 · {quality_items:,}개 품목 · {quality_dates:,}일</span>
-      <span style="color:{query_status_color}">↻ {query_status_text}</span>
-      <span style="color:{quality_color}">● {quality_label}</span>
-    </div>''',
-    unsafe_allow_html=True,
-)
-if query_failed_days:
-    st.warning(f"최근 자동 수집에서 {query_failed_days}일의 조회 오류가 기록되어 있습니다.")
-if update_status.get("message"):
-    st.caption("수집 상태: " + str(update_status["message"])[:220])
-if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
-    st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
-if update_status.get("errors"):
-    with st.expander("자동 업데이트 일부 오류 기록 보기"):
-        for err in update_status.get("errors", [])[:8]:
-            st.write("- " + str(err))
-with st.expander("데이터 품질 점검 결과"):
-    st.write(f"- 유효 가격 행: {quality_rows:,}건")
-    st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
-    st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
-    st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
-    st.write("- 시장 구분: 가락시장 전용 (화면 로딩 시 재검사)")
-    st.write(f"- 조회 성공/실패: {query_success_days}/{query_failed_days}일")
-    if update_status.get("validation"):
-        st.write("- 자동 수집 검증: " + str(update_status["validation"]))
+    st.markdown(
+        f'''<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
+        background:#f7fafc;border:1px solid #dce5ec;border-radius:11px;padding:10px 14px;
+        margin:0 0 14px 0;font-size:13px;font-weight:700;color:#263746">
+          <span style="color:{update_color}">● {update_label}</span>
+          <span>🕒 마지막 수집: {last_update_display}</span>
+          <span>📅 최신 경매일: {latest_auction_status}</span>
+          <span>📦 {quality_rows:,}건 · {quality_items:,}개 품목 · {quality_dates:,}일</span>
+          <span style="color:{query_status_color}">↻ {query_status_text}</span>
+          <span style="color:{quality_color}">● {quality_label}</span>
+        </div>''',
+        unsafe_allow_html=True,
+    )
+    if query_failed_days:
+        st.warning(f"최근 자동 수집에서 {query_failed_days}일의 조회 오류가 기록되어 있습니다.")
+    if update_status.get("message"):
+        st.caption("수집 상태: " + str(update_status["message"])[:220])
+    if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
+        st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
+    if update_status.get("errors"):
+        with st.expander("자동 업데이트 일부 오류 기록 보기"):
+            for err in update_status.get("errors", [])[:8]:
+                st.write("- " + str(err))
+    with st.expander("데이터 품질 점검 결과"):
+        st.write(f"- 유효 가격 행: {quality_rows:,}건")
+        st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
+        st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
+        st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
+        st.write("- 시장 구분: 가락시장 전용 (화면 로딩 시 재검사)")
+        st.write(f"- 조회 성공/실패: {query_success_days}/{query_failed_days}일")
+        if update_status.get("validation"):
+            st.write("- 자동 수집 검증: " + str(update_status["validation"]))
 
-# 판매 기준일은 마지막 경매일 다음 날로 고정하지 않고 실제 오늘 날짜로 표시합니다.
-# 휴장일에도 직전 실제 경매가격을 사용하되 판매 기준일은 오늘로 유지합니다.
+    # 판매 기준일은 마지막 경매일 다음 날로 고정하지 않고 실제 오늘 날짜로 표시합니다.
+    # 휴장일에도 직전 실제 경매가격을 사용하되 판매 기준일은 오늘로 유지합니다.
 sales_date = pd.Timestamp(now_kst.date())
 sales_date_text = sales_date.strftime("%Y.%m.%d")
 
@@ -2283,7 +2287,25 @@ st.markdown("""<style>
     color: #263445 !important;
     -webkit-text-fill-color: #263445 !important;
   }
-}</style>""", unsafe_allow_html=True)
+}
+/* PC 전용 버튼 가독성 보정: 모바일 스타일에는 영향 없음 */
+@media (min-width: 769px) {
+  /* 카테고리 비선택 버튼은 어두운 글씨, 선택된 강조 버튼은 기존 흰 글씨 유지 */
+  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]),
+  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
+  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span,
+  .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]),
+  .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) p,
+  .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) span,
+  .st-key-produce_section div[data-testid="stFormSubmitButton"] button,
+  .st-key-produce_section div[data-testid="stFormSubmitButton"] button p,
+  .st-key-produce_section div[data-testid="stFormSubmitButton"] button span {
+    color: #263445 !important;
+    -webkit-text-fill-color: #263445 !important;
+  }
+}
+
+</style>""", unsafe_allow_html=True)
 
 st.markdown(
     f'<div class="market-hero">'
@@ -2501,10 +2523,6 @@ with st.container(key="produce_section"):
 
     if search_submitted:
         st.session_state.home_search_query = search_input.strip()
-        # 검색어 제출 시 카테고리 필터를 전체로 초기화합니다.
-        # 예: 감자/당근을 선택한 상태에서 오이를 검색해도 오이가 표시됩니다.
-        if st.session_state.home_search_query:
-            st.session_state.home_category_filter = "전체"
 
     search_text = st.session_state.home_search_query
 
