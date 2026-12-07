@@ -988,6 +988,24 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .mobile-produce-name { font-size:16px; font-weight:950; }
   .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
 }
+
+/* 버튼 배경·크기·위치는 유지하고 버튼 안의 글씨만 흰색으로 보정 */
+.st-key-purchase_section div[data-testid="stButton"] button,
+.st-key-market_section div[data-testid="stButton"] button,
+.st-key-produce_section div[data-testid="stButton"] button {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+.st-key-purchase_section div[data-testid="stButton"] button p,
+.st-key-market_section div[data-testid="stButton"] button p,
+.st-key-produce_section div[data-testid="stButton"] button p,
+.st-key-purchase_section div[data-testid="stButton"] button span,
+.st-key-market_section div[data-testid="stButton"] button span,
+.st-key-produce_section div[data-testid="stButton"] button span {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
 </style>
 """,
     unsafe_allow_html=True,
