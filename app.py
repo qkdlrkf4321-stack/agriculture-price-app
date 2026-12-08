@@ -2573,7 +2573,81 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 내 구매 현황 요약 카드는 일반 방문자 화면에서 숨김 처리
+# 개인 구매 데이터는 관리자 로그인 상태에서만 요약 카드로 표시합니다.
+if ADMIN_MODE:
+    with st.container(key="purchase_section"):
+        st.markdown(
+            '<div class="section-title">📒 내 구매 현황</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="section-sub">내가 기록한 구매가격과 당시 시장가격을 요약합니다.</div>',
+            unsafe_allow_html=True,
+        )
+
+        _summary_records = load_purchase_records()
+        _summary_valid_count = 0
+        _summary_items = set()
+        _summary_dates = []
+        _summary_gaps = []
+
+        for _record in _summary_records:
+            if not isinstance(_record, dict):
+                continue
+            _purchase_price = price_to_int(_record.get("purchase_price", 0))
+            _purchase_date = str(_record.get("purchase_date", "")).strip()
+            _item_name = str(_record.get("item", "")).strip()
+            if not _purchase_price or not _purchase_date or not _item_name:
+                continue
+
+            _summary_valid_count += 1
+            _summary_items.add(_item_name)
+            _parsed_purchase_date = pd.to_datetime(_purchase_date, errors="coerce")
+            if pd.notna(_parsed_purchase_date):
+                _summary_dates.append(_parsed_purchase_date)
+
+            _record_grade = normalize_grade(_record.get("grade", ""))
+            _market_info = get_market_price_for_purchase_date(
+                _item_name,
+                _record_grade,
+                _record.get("unit", ""),
+                _purchase_date,
+            )
+            _market_price = (
+                price_to_int(_market_info.get("market_price"))
+                if _market_info
+                else price_to_int(_record.get("market_price", 0))
+            )
+            if _market_price > 0:
+                _summary_gaps.append(
+                    (_purchase_price - _market_price) / _market_price * 100
+                )
+
+        _purchase_cols = st.columns(4)
+        with _purchase_cols[0]:
+            st.metric("구매 기록", f"{_summary_valid_count:,}건")
+        with _purchase_cols[1]:
+            st.metric("구매 품목", f"{len(_summary_items):,}종")
+        with _purchase_cols[2]:
+            st.metric(
+                "기록별 평균 차이율",
+                f"{sum(_summary_gaps) / len(_summary_gaps):+.1f}%"
+                if _summary_gaps else "비교 대기",
+            )
+        with _purchase_cols[3]:
+            st.metric(
+                "최근 구매일",
+                max(_summary_dates).strftime("%Y.%m.%d")
+                if _summary_dates else "-",
+            )
+
+        if not _summary_valid_count:
+            st.info("아직 저장된 구매기록이 없습니다. 품목 상세 화면에서 구매가격을 기록해 보세요.")
+
+        if st.button("구매 현황 자세히 보기", key="purchase_section_details"):
+            st.session_state.show_purchase_dashboard = True
+            st.session_state.selected_item = None
+            st.rerun()
 
 
 # ============================================================
