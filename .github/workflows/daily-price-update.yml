@@ -64,6 +64,9 @@ jobs:
             echo "No data or status changes to commit."
           else
             git commit -m "chore: update agricultural prices and status"
+            # Rebase on the latest main before pushing, because code and data
+            # updates can be committed while the collector is running.
+            git pull --rebase origin main
             git push
           fi
 
