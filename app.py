@@ -3297,6 +3297,7 @@ if ADMIN_MODE:
                                 dtype={"품목ID": str, "품목명": str},
                             )
                             _sheet_df["_원본시트"] = _sheet_name
+                            _sheet_df["_원본행"] = [int(x) + 2 for x in _sheet_df.index]
                             _upload_frames.append(_sheet_df)
                     _upload_df = (
                         pd.concat(_upload_frames, ignore_index=True, sort=False)
@@ -3324,7 +3325,7 @@ if ADMIN_MODE:
                         return "" if pd.isna(value) else str(value).strip()
 
                     for _idx, _excel_row in _upload_df.iterrows():
-                        _excel_line = int(_idx) + 2
+                        _excel_line = int(_excel_row.get("_원본행", int(_idx) + 2))
                         _sheet_label = _excel_text(_excel_row.get("_원본시트", "전품목가격관리"))
                         _row_label = f"{_sheet_label} {_excel_line}행"
                         _item_id = _excel_text(_excel_row.get("품목ID", ""))
@@ -3339,13 +3340,24 @@ if ADMIN_MODE:
                         if _is_new:
                             _existing_name = _catalog_by_name_all.get(_item_name.casefold())
                             if _existing_name is not None:
-                                _state = "이미 등록된 품목" if _existing_name.get("active", True) else "삭제된 이력이 있는 품목"
-                                _errors.append(
-                                    f"{_row_label}: {_item_name}은(는) {_state}입니다. "
-                                    "기존 품목 행을 수정하거나 삭제 품목 복구 메뉴를 이용하세요."
-                                )
-                                continue
-                            _target_id = str(uuid.uuid4())
+                                if _existing_name.get("active", True):
+                                    # 신규 시트에 적은 품목명이 이미 활성 카탈로그에 있으면
+                                    # 중복 생성하지 않고 해당 기존 품목을 수정 대상으로 자동 전환합니다.
+                                    _target_id = str(_existing_name.get("id", "")).strip()
+                                    if not _target_id:
+                                        _errors.append(
+                                            f"{_row_label}: {_item_name}의 기존 품목ID를 확인할 수 없습니다."
+                                        )
+                                        continue
+                                    _is_new = False
+                                else:
+                                    _errors.append(
+                                        f"{_row_label}: {_item_name}은(는) 삭제된 이력이 있는 품목입니다. "
+                                        "신규 등록 대신 삭제 품목 복구 메뉴를 이용하세요."
+                                    )
+                                    continue
+                            else:
+                                _target_id = str(uuid.uuid4())
                         else:
                             _target = _catalog_by_id.get(_item_id)
                             if _target is None:
