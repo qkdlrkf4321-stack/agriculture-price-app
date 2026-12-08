@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - 'scripts/refresh_prices.py'
-      - 'scripts/diagnose_price_sources.py'
       - 'app.py'
       - '.github/workflows/daily-price-update.yml'
   schedule:
@@ -38,12 +37,7 @@ jobs:
         run: python -m pip install --upgrade requests
 
       - name: Validate Python syntax
-        run: python -m py_compile app.py scripts/refresh_prices.py scripts/diagnose_price_sources.py
-
-      - name: Compare Seoul price API sources
-        env:
-          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
-        run: python scripts/diagnose_price_sources.py
+        run: python -m py_compile app.py scripts/refresh_prices.py
 
       - name: Collect latest prices
         env:
