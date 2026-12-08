@@ -351,7 +351,7 @@ with _admin_right:
 ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
 
 if ADMIN_MODE:
-    _refresh_col, _status_col = st.columns([1, 5])
+    _refresh_col, _purchase_col, _status_col = st.columns([1, 1, 4])
     with _refresh_col:
         if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
             with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
@@ -376,8 +376,13 @@ if ADMIN_MODE:
                 st.rerun()
             else:
                 st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+    with _purchase_col:
+        if st.button("📒 내 구매 현황", key="open_purchase_dashboard", use_container_width=True):
+            st.session_state.show_purchase_dashboard = True
+            st.session_state.selected_item = None
+            st.rerun()
     with _status_col:
-        st.caption("앱은 먼저 화면을 표시합니다. 버튼을 누르면 API 연결을 다시 확인하고 가격을 수집합니다.")
+        st.caption("앱은 먼저 화면을 표시합니다. 시세 새로고침 또는 구매 현황을 선택할 수 있습니다.")
 
 
 
