@@ -2644,7 +2644,7 @@ if ADMIN_MODE:
         if not _summary_valid_count:
             st.info("아직 저장된 구매기록이 없습니다. 품목 상세 화면에서 구매가격을 기록해 보세요.")
 
-        if st.button("구매 현황 자세히 보기", key="purchase_section_details"):
+        if st.button("구매 현황 자세히 보기", key="purchase_section_details", type="primary", use_container_width=True):
             st.session_state.show_purchase_dashboard = True
             st.session_state.selected_item = None
             st.rerun()
