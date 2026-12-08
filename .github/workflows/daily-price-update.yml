@@ -1,8 +1,12 @@
 name: Daily agricultural price update
 
 on:
+  push:
+    paths:
+      - 'scripts/refresh_prices.py'
+      - '.github/workflows/daily-price-update.yml'
   schedule:
-    # 한국시간 05:37 실행: 정각 부근 혼잡을 피하고 기존 자동화(05:15)와 분리
+    # 한국시간 05:37 실행: 기존 자동화(05:15)와 실행 시각 분리
     - cron: '37 20 * * *'
   workflow_dispatch:
 
@@ -59,7 +63,7 @@ jobs:
         run: |
           echo "## Daily agricultural price update" >> "$GITHUB_STEP_SUMMARY"
           echo "- Result: **${JOB_STATUS}**" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Scheduled time: 05:15 KST" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Scheduled time: 05:37 KST" >> "$GITHUB_STEP_SUMMARY"
           if [ "${JOB_STATUS}" != "success" ]; then
             echo "- Check the failed step above for the error details." >> "$GITHUB_STEP_SUMMARY"
           fi
