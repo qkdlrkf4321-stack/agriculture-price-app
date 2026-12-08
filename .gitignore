@@ -1,0 +1,9 @@
+# Local credentials and application secrets
+.streamlit/secrets.toml
+.streamlit/secrets.toml.*
+.env
+.env.*
+
+# Local personal purchase and manually entered price history
+purchase_records.json
+manual_price_history.json
