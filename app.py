@@ -1804,9 +1804,14 @@ if st.session_state.selected_item:
         unsafe_allow_html=True,
     )
 
+    _item_auction_text = (
+        info["date"].strftime("%Y.%m.%d")
+        if info and info.get("date") is not None
+        else latest_auction_text
+    )
     st.caption(
         f"{sales_date_text} 판매 기준 · "
-        f"{latest_auction_text} 저녁 경매 기준"
+        f"{_item_auction_text} 저녁 경매 기준"
     )
 
     catalog_items = load_catalog()
