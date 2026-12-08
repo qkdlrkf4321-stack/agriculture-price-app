@@ -63,6 +63,34 @@ def main():
                 }, ensure_ascii=False))
             except Exception as exc:
                 print(json.dumps({"service": service, "error": str(exc)[:400]}, ensure_ascii=False))
+        # Detailed auction settlement feed: may be available before the daily summary feed.
+        try:
+            result, total, rows = request_rows("foodAuctionPayResult", 1, 1000, [day_iso])
+            matches = []
+            if result.get("CODE") == "OK":
+                for row in rows:
+                    item = str(row.get("ITM_NM", ""))
+                    grade = str(row.get("GRD_NM", ""))
+                    unit = str(row.get("UNIT_NM", ""))
+                    if "청양고추" in item and grade == "특" and "10" in unit:
+                        matches.append({
+                            "item": item,
+                            "grade": grade,
+                            "unit": unit,
+                            "price": row.get("SALE_UNIT_PRICE"),
+                            "origin": row.get("ZIP_NO_NM"),
+                        })
+                print(json.dumps({
+                    "service": "foodAuctionPayResult",
+                    "result": "OK",
+                    "total_count": total,
+                    "first_page_count": len(rows),
+                    "matching_chili_rows_first_page": matches[:10],
+                }, ensure_ascii=False))
+            else:
+                print(json.dumps({"service": "foodAuctionPayResult", "result": result}, ensure_ascii=False))
+        except Exception as exc:
+            print(json.dumps({"service": "foodAuctionPayResult", "error": str(exc)[:400]}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
