@@ -129,6 +129,7 @@ def main():
             "GitHub Actions Secret SEOUL_API_KEY가 설정되지 않았습니다."
         )
 
+    # Manual verification run: re-query today as well as the trailing 14 days.
     dates = [
         (now.date() - dt.timedelta(days=i)).isoformat()
         for i in range(LOOKBACK_DAYS)
