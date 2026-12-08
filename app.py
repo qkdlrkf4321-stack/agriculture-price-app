@@ -145,6 +145,10 @@ def refresh_prices(force=False):
         # 수동 새로고침 시에도 기존의 공식 당일 데이터를 보존합니다.
         official_today_rows_preserved = 0
         today_text = now_kst.date().isoformat()
+        # 공식 보고서를 합치기 전에 서울시 API 자체가 당일 행을 반환했는지 기록합니다.
+        api_today_rows_received = any(
+            str(r.get("GET_DATE", ""))[:10] == today_text for r in rows
+        )
         if DATA_FILE.exists():
             try:
                 existing_rows = json.loads(DATA_FILE.read_text(encoding="utf-8"))
@@ -211,7 +215,7 @@ def refresh_prices(force=False):
             row for row in old_by_date.get(today_text, [])
             if row.get("PRICE_SOURCE") == "Garak official OZ report"
         ]
-        api_pending_dates = [today_text] if not api_by_date.get(today_text) else []
+        api_pending_dates = [today_text] if not api_today_rows_received else []
         preserved_api_dates = []
         merged_rows = []
 
@@ -286,7 +290,12 @@ def refresh_prices(force=False):
             "official_today_rows_preserved": official_today_rows_preserved,
             "market_filter": "P_PS_GUBUN == 가락시장",
             "message": message,
-            "diagnostic": f"가락시장 날짜별 조회 {len(dates)}일, 성공 {len(dates)-len(errors)}일, 저장 {len(rows):,}건, 오류 {len(errors)}건",
+            "diagnostic": (
+                f"가락시장 API 조회 {len(dates)}일, "
+                f"성공 {len(dates)-len(errors)-len(api_pending_dates)}일, "
+                f"공식 당일 보고서 보존 {official_today_rows_preserved:,}건, "
+                f"저장 {len(rows):,}건, 오류 {len(errors)}건"
+            ),
             "errors": errors[:10],
         }
         atomic_write_json(UPDATE_STATUS_FILE, success_status)
