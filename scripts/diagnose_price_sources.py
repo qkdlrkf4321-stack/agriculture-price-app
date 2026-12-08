@@ -92,5 +92,43 @@ def main():
         except Exception as exc:
             print(json.dumps({"service": "foodAuctionPayResult", "error": str(exc)[:400]}, ensure_ascii=False))
 
+    # Some API mirrors may expose the latest date only when the date argument is omitted.
+    print("=== latest default query (no date filter) ===")
+    for service in ("foodAuctionItemPrice", "foodGradeWholeSalePrice", "foodAuctionPayResult"):
+        total_found = None
+        matches = []
+        latest_date = None
+        try:
+            for start in (1, 1001, 2001, 3001, 4001):
+                result, total, rows = request_rows(service, start, start + 999, [])
+                total_found = total
+                if result.get("CODE") != "OK":
+                    print(json.dumps({"service": service, "result": result}, ensure_ascii=False))
+                    break
+                for row in rows:
+                    if service == "foodAuctionPayResult":
+                        item = str(row.get("ITM_NM", ""))
+                        grade = str(row.get("GRD_NM", ""))
+                        unit = str(row.get("UNIT_NM", ""))
+                        day = str(row.get("TODATE", ""))
+                        price = row.get("SALE_UNIT_PRICE")
+                        market = "가락시장"
+                    else:
+                        item = str(row.get("PUM_MN_A", row.get("PUM_NM", "")))
+                        grade = str(row.get("G_NAME_A", row.get("G_NAME", "")))
+                        unit = str(row.get("U_NAME", row.get("UNIT_NM", "")))
+                        day = str(row.get("GET_DATE", row.get("GETDATE", "")))
+                        price = row.get("AV_P_A", row.get("AV_P"))
+                        market = str(row.get("P_PS_GUBUN", row.get("S_POS_GUBUN", "")))
+                    if "청양고추" in item and grade == "특" and "10" in unit:
+                        matches.append({"date": day, "item": item, "grade": grade, "unit": unit, "market": market, "price": price})
+                        if day and (latest_date is None or day > latest_date):
+                            latest_date = day
+                if start + 999 >= total or not rows:
+                    break
+            print(json.dumps({"service": service, "total_count": total_found, "max_date_match": latest_date, "chili_matches": matches[:15]}, ensure_ascii=False))
+        except Exception as exc:
+            print(json.dumps({"service": service, "error": str(exc)[:400]}, ensure_ascii=False))
+
 if __name__ == "__main__":
     main()
