@@ -2,8 +2,8 @@ name: Daily agricultural price update
 
 on:
   schedule:
-    # 05:15 KST = 20:15 UTC (previous day)
-    - cron: '15 20 * * *'
+    # 한국시간 05:37 실행: 정각 부근 혼잡을 피하고 기존 자동화(05:15)와 분리
+    - cron: '37 20 * * *'
   workflow_dispatch:
 
 permissions:
