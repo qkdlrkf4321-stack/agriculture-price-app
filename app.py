@@ -1319,6 +1319,8 @@ def load_data():
 
     df["item"] = df["item"].fillna("").astype(str).str.strip()
     df["grade"] = df["grade"].fillna("").astype(str).str.strip()
+    # 공식 가락시장 OZ 보고서의 "보통"은 서울시 API의 "중" 등급과 통일해 이력 비교를 이어갑니다.
+    df["grade"] = df["grade"].replace({"보통": "중"})
     df["unit"] = df["unit"].fillna("").astype(str).str.strip()
     # 품목명을 매번 전체 행에 apply하지 않도록 정규화 키를 한 번만 생성합니다.
     df["item_key"] = df["item"].map(clean_text)
