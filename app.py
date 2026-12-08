@@ -358,18 +358,18 @@ if ADMIN_MODE:
                 manual_result = refresh_prices(force=True)
             if manual_result.get("ok"):
                 _latest_fetched_date = manual_result.get("latest_auction_date", "")
-                _expected_auction_date = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - dt.timedelta(days=1)).isoformat()
+                _expected_trade_date = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
                 if _latest_fetched_date:
-                    if _latest_fetched_date < _expected_auction_date:
+                    if _latest_fetched_date < _expected_trade_date:
                         st.warning(
-                            f"수집은 완료됐지만 최신 경매일이 {_latest_fetched_date}입니다. "
-                            f"오늘 판매 참고가격에 필요한 {_expected_auction_date} 경매 데이터가 아직 없습니다. "
-                            "기존 가격 데이터는 유지했습니다."
+                            f"수집은 완료됐지만 최신 거래일이 {_latest_fetched_date}입니다. "
+                            f"오늘 판매 참고가격에 필요한 {_expected_trade_date} 거래일 자료가 아직 없습니다. "
+                            "공식 보고서 반영 여부를 확인해 주세요. 기존 가격 데이터는 보존했습니다."
                         )
                     else:
                         st.success(
                             f"{manual_result.get('message', '업데이트 완료')} "
-                            f"(최신 경매일: {_latest_fetched_date})"
+                            f"(최신 거래일: {_latest_fetched_date})"
                         )
                 else:
                     st.warning("수집 응답은 성공했지만 최신 경매일을 확인하지 못했습니다.")
@@ -1790,12 +1790,28 @@ if st.session_state.show_purchase_dashboard and not st.session_state.selected_it
         if not isinstance(r, dict):
             continue
         pp = price_to_int(r.get("purchase_price", 0))
-        mp = price_to_int(r.get("market_price", 0))
-        if not r.get("purchase_date") or not r.get("item") or not pp or not mp:
+        if not r.get("purchase_date") or not r.get("item") or not pp:
             continue
+
+        refreshed_market = get_market_price_for_purchase_date(
+            r.get("item", ""),
+            r.get("grade", ""),
+            r.get("unit", ""),
+            r.get("purchase_date"),
+        )
+        mp = (
+            price_to_int(refreshed_market.get("market_price"))
+            if refreshed_market
+            else price_to_int(r.get("market_price", 0))
+        )
+        if not mp:
+            continue
+
         rr = dict(r)
         rr["purchase_price_num"] = pp
         rr["market_price_num"] = mp
+        if refreshed_market:
+            rr["market_auction_date"] = refreshed_market["auction_date"].strftime("%Y-%m-%d")
         rr["difference"] = pp - mp
         rr["difference_percent"] = (pp - mp) / mp * 100
         clean_records.append(rr)
@@ -2176,7 +2192,7 @@ if st.session_state.selected_item:
 
     if purchase_market is None:
         st.warning(
-            "선택한 구매일보다 이전에 해당 규격의 실제 경매 데이터가 없습니다."
+            "선택한 구매일 당일 또는 이전에 해당 규격의 거래일 가격 데이터가 없습니다."
         )
     else:
         market_price = price_to_int(purchase_market["market_price"])
@@ -2298,7 +2314,17 @@ if st.session_state.selected_item:
     
             for original_index, r in item_records[-20:]:
                 purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
-                market_price_row = price_to_int(r.get("market_price", 0)) or 0
+                refreshed_market = get_market_price_for_purchase_date(
+                    selected_item,
+                    selected_grade,
+                    selected_unit,
+                    r.get("purchase_date"),
+                )
+                market_price_row = (
+                    price_to_int(refreshed_market.get("market_price"))
+                    if refreshed_market
+                    else price_to_int(r.get("market_price", 0))
+                ) or 0
                 difference = purchase_price - market_price_row
                 difference_percent = (
                     difference / market_price_row * 100
