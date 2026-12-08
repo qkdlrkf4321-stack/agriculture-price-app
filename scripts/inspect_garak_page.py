@@ -76,6 +76,18 @@ def main():
                     "aForm.submit", "aForm",
                 ])
             })
+    deep = []
+    for index, item in enumerate(inline_scripts):
+        body = item["body"]
+        for token in ("function fnSearch()", "function SetOZParamters_OZViewer()", "function fnSearch"):
+            pos = body.find(token)
+            if pos >= 0:
+                deep.append({
+                    "script_index": index,
+                    "token": token,
+                    "code": re.sub(r"\\s+", " ", body[pos:pos+9000])[:9000],
+                })
+                break
     print(json.dumps({
         "status_code": response.status_code,
         "final_url": response.url,
@@ -87,6 +99,7 @@ def main():
         "frames": parser.frames[:20],
         "external_scripts": [x["src"] for x in parser.scripts if x["src"]][:40],
         "inline_script_details": script_details[:10],
+        "deep_functions": deep[:5],
     }, ensure_ascii=False))
 
 if __name__ == "__main__":
