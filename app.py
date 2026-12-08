@@ -983,6 +983,32 @@ st.markdown(
     min-width: 0;
 }
 
+/* 시장 요약 3개 지표를 분리된 카드로 표시 */
+.market-summary-card {
+    box-sizing: border-box;
+    min-height: 142px;
+    padding: 15px 16px 14px;
+    border: 1px solid #d4e8d8;
+    border-top-width: 4px;
+    border-radius: 15px;
+    background: rgba(255,255,255,.88);
+    box-shadow: 0 2px 9px rgba(22,101,52,.055);
+}
+.market-summary-card.up { border-top-color: #dc5555; }
+.market-summary-card.down { border-top-color: #4385d8; }
+.market-summary-card.cheap { border-top-color: #249653; }
+.market-summary-kicker { color:#52645a; font-size:13px; font-weight:850; line-height:1.35; margin-bottom:9px; }
+.market-summary-item { color:#15251b; font-size:22px; font-weight:950; letter-spacing:-.5px; line-height:1.25; word-break:keep-all; }
+.market-summary-price { color:#17212b; font-size:19px; font-weight:900; margin-top:7px; }
+.market-summary-detail {
+    display:inline-block; max-width:100%; box-sizing:border-box; margin-top:8px;
+    padding:5px 9px; border-radius:999px; background:#f1f5f9; color:#39485a;
+    font-size:11px; font-weight:850; line-height:1.35; white-space:normal; overflow-wrap:anywhere;
+}
+.market-summary-card.up .market-summary-detail { background:#fff0f0; color:#a52d32; }
+.market-summary-card.down .market-summary-detail { background:#edf5ff; color:#245a9a; }
+.market-summary-card.cheap .market-summary-detail { background:#eaf8ee; color:#176b35; }
+
 .price-card {
     color: #17212b;
     border: 1px solid #cbd2d9;
@@ -1139,6 +1165,15 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     margin: 14px 0 18px !important;
     border-radius: 15px !important;
   }
+  .market-summary-card { min-height:125px; padding:12px 12px 11px; }
+  .market-summary-kicker { font-size:11px; margin-bottom:7px; }
+  .market-summary-item { font-size:19px; }
+  .market-summary-price { font-size:17px; }
+  .st-key-market_section div[data-testid="stHorizontalBlock"]:has(.market-summary-card) > div[data-testid="column"]:last-child {
+    flex:1 1 100% !important;
+    width:100% !important;
+    min-width:100% !important;
+  }
   .st-key-purchase_section [data-testid="stMetric"] {
     padding: 9px 10px !important;
   }
@@ -1156,6 +1191,14 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 }
 
 /* 좁은 휴대폰에서는 카드 행만 한 열로 바꿔 품목명·가격 영역이 눌리지 않게 합니다. */
+@media (max-width:450px) {
+  .st-key-market_section div[data-testid="stHorizontalBlock"]:has(.market-summary-card) > div[data-testid="column"] {
+    flex:1 1 100% !important;
+    width:100% !important;
+    min-width:100% !important;
+  }
+}
+
 @media (max-width:600px) {
   .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) {
     flex-wrap:wrap !important;
@@ -1172,6 +1215,18 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   }
 }
 
+
+/* 태블릿 가로폭에서는 주요 품목 카드를 2열로 배치 */
+@media (min-width:769px) and (max-width:1100px) {
+  .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) {
+    flex-wrap:wrap !important;
+  }
+  .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) > div[data-testid="column"] {
+    flex:1 1 calc(50% - 8px) !important;
+    width:calc(50% - 8px) !important;
+    min-width:calc(50% - 8px) !important;
+  }
+}
 
 /* 검색 폼 제출 버튼: 기존 배경·크기·모양은 유지하고 글씨만 흰색으로 */
 .st-key-produce_section div[data-testid="stFormSubmitButton"] button,
@@ -2471,10 +2526,11 @@ st.markdown("""<style>
 @media (max-width:700px) {
  .market-hero { align-items:flex-start; gap:8px; padding:0 0 12px 0; }
  .market-brand { gap:8px; } .market-brand-icon { width:43px; height:43px; flex-basis:43px; border-radius:12px; font-size:27px; }
- .market-title { font-size:23px; letter-spacing:-.8px; } .market-tagline { font-size:11px; margin-top:3px; }
+ .market-title { font-size:24px; letter-spacing:-.8px; } .market-tagline { font-size:12px; margin-top:3px; }
  .market-date { padding:7px 9px; border-radius:11px; } .market-date-main { font-size:14px; } .market-date-sub { font-size:10px; }
- .contact-bar { gap:6px; margin-bottom:12px; }
- .contact-link { min-height:55px; border-radius:11px; font-size:12px; gap:3px; flex-direction:column; line-height:1.2; text-align:center; padding:5px 2px; }
+ .contact-bar { gap:7px; margin-bottom:12px; }
+ .contact-link { min-height:62px; border-radius:11px; font-size:13px; gap:4px; flex-direction:column; line-height:1.25; text-align:center; padding:6px 3px; }
+ .contact-link span { font-size:.9em !important; }
  .info-box { font-size:12px; padding:10px 12px; margin-bottom:16px; line-height:1.5; }
  .price-disclaimer { padding:13px 12px 12px; border-radius:13px; margin:2px 0 12px; }
  .price-disclaimer-head { font-size:19px; gap:8px; margin-bottom:7px; }
@@ -2484,11 +2540,11 @@ st.markdown("""<style>
  .market-reference-badge { font-size:9px; padding:3px 6px; }
 }
 @media (max-width:390px) {
-  .market-title { font-size:20px; }
-  .market-date-main { font-size:12px; }
-  .contact-link { font-size:11px; }
-  .mobile-produce-name { font-size:14px; }
-  .mobile-produce-price { font-size:15px; }
+  .market-title { font-size:22px; }
+  .market-date-main { font-size:13px; }
+  .contact-link { font-size:12px; }
+  .mobile-produce-name { font-size:15px; }
+  .mobile-produce-price { font-size:16px; }
   .mobile-produce-pricebox { min-width:80px; }
 }
 @media (min-width: 769px) {
@@ -2734,40 +2790,33 @@ with st.container(key="market_section"):
 
         cheap_row = cheap_df.iloc[0] if not cheap_df.empty else None
 
+        def _render_market_summary_card(title, item_name, price, detail, card_type):
+            _safe_item = str(item_name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            _safe_detail = str(detail).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            st.markdown(
+                f'<div class="market-summary-card {card_type}">'
+                f'<div class="market-summary-kicker">{title}</div>'
+                f'<div class="market-summary-item">{_safe_item}</div>'
+                f'<div class="market-summary-price">{format_price(price)}</div>'
+                f'<div class="market-summary-detail">{_safe_detail}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+        _up_detail = f"전 경매 대비 {up_row['change']:+.1f}%" if pd.notna(up_row["change"]) else "전 경매 대비 변동 정보 없음"
+        _down_detail = f"전 경매 대비 {down_row['change']:+.1f}%" if pd.notna(down_row["change"]) else "전 경매 대비 변동 정보 없음"
+
         cols = st.columns(3)
-
         with cols[0]:
-            st.markdown("🔴 **오늘 가장 많이 오른 품목**")
-            st.markdown(f"### {up_row['item']}")
-            st.write(format_price(up_row["price"]))
-            st.write(
-                f"▲ {up_row['change']:.1f}% · 전 경매 대비"
-                if pd.notna(up_row["change"])
-                else "변동 데이터 없음"
-            )
-
+            _render_market_summary_card("🔴 오늘 가장 많이 오른 품목", up_row["item"], up_row["price"], _up_detail, "up")
         with cols[1]:
-            st.markdown("🔵 **오늘 가장 많이 내린 품목**")
-            st.markdown(f"### {down_row['item']}")
-            st.write(format_price(down_row["price"]))
-            st.write(
-                f"▼ {abs(down_row['change']):.1f}% · 전 경매 대비"
-                if pd.notna(down_row["change"])
-                else "변동 데이터 없음"
-            )
-
+            _render_market_summary_card("🔵 오늘 가장 많이 내린 품목", down_row["item"], down_row["price"], _down_detail, "down")
         with cols[2]:
-            st.markdown("🟢 **최근 평균보다 저렴한 품목**")
-
             if cheap_row is not None:
-                st.markdown(f"### {cheap_row['item']}")
-                st.write(format_price(cheap_row["price"]))
-                st.write(
-                    f"▼ {abs(cheap_row['average_change']):.1f}% · "
-                    f"최근 7회 평균 대비"
-                )
+                _cheap_detail = f"최근 7회 평균 대비 {cheap_row['average_change']:+.1f}%"
+                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", cheap_row["item"], cheap_row["price"], _cheap_detail, "cheap")
             else:
-                st.write("데이터 없음")
+                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", "비교 가능한 품목 없음", None, "최근 7회 평균 데이터 부족", "cheap")
 
 
 # ============================================================
@@ -2881,6 +2930,10 @@ with st.container(key="produce_section"):
                 filtered_items.append(item)
         display_items = filtered_items
 
+    st.caption(f"표시 품목 {len(display_items):,}개")
+    if not display_items:
+        st.info("조건에 맞는 품목이 없습니다. 검색어를 바꾸거나 다른 카테고리를 선택해 주세요.")
+
 
     # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
     PRODUCE_PHOTOS = {
@@ -2951,7 +3004,7 @@ with st.container(key="produce_section"):
             for alert in price_quality_alerts:
                 icon = "📈" if alert["kind"] == "anomaly" else "🕒"
                 st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
-    else:
+    elif display_items:
         st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
 
     # 직접관리 가격 이력은 한 번만 읽고 품목별 최신 가격을 재사용합니다.
@@ -3032,9 +3085,10 @@ with st.container(key="produce_section"):
 # ============================================================
 # 통합 품목 관리 (기본 품목 + 직접 등록 품목)
 # ============================================================
-st.divider()
-st.markdown("## 🧺 통합 품목 관리")
-st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
+if ADMIN_MODE:
+    st.divider()
+    st.markdown("## 🧺 통합 품목 관리")
+    st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
 
 all_catalog = load_catalog()
 active_catalog = [x for x in all_catalog if x.get("active", True)]
@@ -3043,7 +3097,7 @@ if ADMIN_MODE:
     # ------------------------------------------------------------
     # 전 품목 가격 엑셀 일괄 관리
     # ------------------------------------------------------------
-    with st.expander("📥 전 품목 가격 엑셀 일괄 관리", expanded=True):
+    with st.expander("📥 전 품목 가격 엑셀 일괄 관리", expanded=False):
         _manual_history_for_excel = load_manual_price_history()
         _latest_manual_for_excel = {}
         for _row in _manual_history_for_excel:
@@ -3676,5 +3730,5 @@ if ADMIN_MODE:
                     st.success(f"{restore_name} 품목을 복구했습니다.")
                     st.rerun()
 else:
-    st.info("통합 품목 등록·수정·삭제는 관리자 로그인 후 사용할 수 있습니다.")
+    pass
 
