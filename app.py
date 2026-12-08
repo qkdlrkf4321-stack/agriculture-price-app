@@ -388,12 +388,18 @@ if ADMIN_MODE:
 
 
 
+def normalize_grade(value):
+    """공식 보고서와 서울시 API의 중간등급 명칭을 통일합니다."""
+    grade = str(value or "").strip()
+    return "중" if grade == "보통" else grade
+
+
 def purchase_record_key(record):
     """같은 구매내용인지 판별하는 기준입니다."""
     return (
         record.get("purchase_date", ""),
         record.get("item", ""),
-        record.get("grade", ""),
+        normalize_grade(record.get("grade", "")),
         record.get("unit", ""),
         price_to_int(record.get("purchase_price", 0)),
         float(record.get("quantity", 0)),
@@ -1319,8 +1325,8 @@ def load_data():
 
     df["item"] = df["item"].fillna("").astype(str).str.strip()
     df["grade"] = df["grade"].fillna("").astype(str).str.strip()
-    # 공식 가락시장 OZ 보고서의 "보통"은 서울시 API의 "중" 등급과 통일해 이력 비교를 이어갑니다.
-    df["grade"] = df["grade"].replace({"보통": "중"})
+    # 공식 보고서와 서울시 API의 등급명을 통일해 날짜별 가격 이력을 연결합니다.
+    df["grade"] = df["grade"].map(normalize_grade)
     df["unit"] = df["unit"].fillna("").astype(str).str.strip()
     # 품목명을 매번 전체 행에 apply하지 않도록 정규화 키를 한 번만 생성합니다.
     df["item_key"] = df["item"].map(clean_text)
@@ -1723,6 +1729,7 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     휴장일 또는 미수신일에는 구매일 이전의 최근 거래일을 사용합니다.
     예: 10/1 구매 → 10/1 거래일 자료(9/30 저녁 경매 반영).
     """
+    grade = normalize_grade(grade)
     item_df = get_item_rows(display_item).copy()
 
     if item_df.empty:
@@ -1795,9 +1802,10 @@ if st.session_state.show_purchase_dashboard and not st.session_state.selected_it
         if not r.get("purchase_date") or not r.get("item") or not pp:
             continue
 
+        record_grade = normalize_grade(r.get("grade", ""))
         refreshed_market = get_market_price_for_purchase_date(
             r.get("item", ""),
-            r.get("grade", ""),
+            record_grade,
             r.get("unit", ""),
             r.get("purchase_date"),
         )
@@ -1810,6 +1818,7 @@ if st.session_state.show_purchase_dashboard and not st.session_state.selected_it
             continue
 
         rr = dict(r)
+        rr["grade"] = record_grade
         rr["purchase_price_num"] = pp
         rr["market_price_num"] = mp
         if refreshed_market:
