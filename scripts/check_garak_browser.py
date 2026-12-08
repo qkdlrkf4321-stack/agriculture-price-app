@@ -15,7 +15,7 @@ async def main():
         response = await page.goto(URL, wait_until="domcontentloaded", timeout=60000)
         await page.wait_for_timeout(10000)
 
-        initial = await page.evaluate("""() => {
+        initial_json = await page.evaluate("""() => JSON.stringify((() => {
           const form = document.querySelector('#aForm');
           const els = form ? Array.from(form.querySelectorAll('input,select,textarea')) : [];
           return {
@@ -29,7 +29,8 @@ async def main():
             viewer: (() => {const x=document.querySelector('#OZViewer');return x?{tag:x.tagName,html:x.outerHTML.slice(0,800)}:null})(),
             bodyText:(document.body.innerText||'').slice(0,2500)
           };
-        }""")
+        })())""")
+        initial = json.loads(initial_json) if initial_json else None
 
         # Reproduce the official search form: same date and item as the user's screenshot.
         await page.evaluate("""() => {
@@ -55,7 +56,7 @@ async def main():
             pass
         await page.wait_for_timeout(20000)
 
-        result = await page.evaluate("""() => {
+        result_json = await page.evaluate("""() => JSON.stringify((() => {
           const viewer=document.querySelector('#OZViewer');
           const body=document.body.innerText||'';
           const textNodes=[];
@@ -84,7 +85,8 @@ async def main():
             textNodes:textNodes.slice(0,300),
             canvases, svgs
           };
-        }""")
+        })())""")
+        result = json.loads(result_json) if result_json else None
         print(json.dumps({
             "http_status": response.status if response else None,
             "before_url": before_url,
