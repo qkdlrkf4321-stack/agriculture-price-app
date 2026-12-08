@@ -1556,7 +1556,7 @@ def choose_representative_spec(display_item):
         return None
 
     # 상급 우선
-    grade_order = ["상", "중", "하"]
+    grade_order = ["특", "상", "중", "하"]
 
     for grade in grade_order:
         grade_df = latest_df[
@@ -2055,7 +2055,7 @@ if st.session_state.selected_item:
         if str(x).strip()
     ]
 
-    grade_order = ["상", "중", "하"]
+    grade_order = ["특", "상", "중", "하"]
 
     grades = sorted(
         grades,
@@ -2067,7 +2067,8 @@ if st.session_state.selected_item:
         ),
     )
 
-    default_grade = "상" if "상" in grades else grades[0]
+    # 가장 높은 등급이 있으면 우선 선택하고, 없으면 해당 품목의 최상위 등급을 선택합니다.
+    default_grade = next((grade for grade in grade_order if grade in grades), grades[0])
 
     selected_grade = st.selectbox(
         "등급",
