@@ -25,6 +25,42 @@ def request_rows(service, start, end, params):
     return {"CODE": "OK"}, int(block.get("list_total_count", 0)), rows or []
 
 def main():
+    print("=== OA-2664 GarakGradePrice (official page matching API) ===")
+    for label, params in [
+        ("date_only", ["%20", "2026-12-08"]),
+        ("item_and_date", ["청양고추", "2026-12-08"]),
+        ("item_only", ["청양고추"]),
+        ("previous_day_item_and_date", ["청양고추", "2026-12-07"]),
+    ]:
+        try:
+            result, total, rows = request_rows("GarakGradePrice", 1, 1000, params)
+            matches = []
+            for row in rows:
+                item = str(row.get("PUMNAME", "")).strip()
+                grade = str(row.get("GRADENAME", "")).strip()
+                unit = str(row.get("UNITNAME", "")).strip()
+                if "청양고추" in item and grade == "특" and "10" in unit:
+                    matches.append({
+                        "item": item,
+                        "grade": grade,
+                        "unit": unit,
+                        "date": row.get("INVEST_DT"),
+                        "avg": row.get("AVGPRICE"),
+                        "min": row.get("MINPRICE"),
+                        "max": row.get("MAXPRICE"),
+                    })
+            print(json.dumps({
+                "service": "GarakGradePrice",
+                "test": label,
+                "result": result,
+                "total_count": total,
+                "first_page_count": len(rows),
+                "field_names": list(rows[0].keys()) if rows else [],
+                "matches": matches[:15],
+            }, ensure_ascii=False))
+        except Exception as exc:
+            print(json.dumps({"service": "GarakGradePrice", "test": label, "error": str(exc)[:400]}, ensure_ascii=False))
+
     for day_iso, day_compact in [("2026-12-08", "20261208"), ("2026-12-07", "20261207")]:
         print(f"=== {day_iso} ===")
         for service, date_param, blank_param in [
