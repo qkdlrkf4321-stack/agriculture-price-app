@@ -1075,7 +1075,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 
 /* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
-  /* 모바일은 자주 쓰는 카테고리를 버튼으로 노출하고 나머지는 더보기로 접습니다. */
+  /* 모바일에서는 전체 카테고리 버튼을 처음부터 모두 노출합니다. */
   .st-key-category_button_group { display:none !important; }
   .st-key-mobile_category_tabs { display:block !important; }
 
@@ -2843,14 +2843,11 @@ with st.container(key="produce_section"):
                         args=(category_name,),
                     )
 
-    # 모바일에서는 첫 6개를 바로 보여주고 나머지는 '카테고리 더보기' 안에 넣습니다.
-    mobile_primary_categories = category_buttons[:6]
-    mobile_more_categories = category_buttons[6:]
-
-    def _render_mobile_category_button(category_name, key_suffix):
+    # 모바일에서도 모든 카테고리를 처음부터 표시해 별도의 더보기 동작을 없앱니다.
+    def _render_mobile_category_button(category_name):
         st.button(
             category_label(category_name),
-            key=f"mobile_category_{key_suffix}_{category_name}",
+            key=f"mobile_category_all_{category_name}",
             type="primary" if st.session_state.home_category_filter == category_name else "secondary",
             use_container_width=True,
             on_click=_select_home_category,
@@ -2859,19 +2856,11 @@ with st.container(key="produce_section"):
 
     with st.container(key="mobile_category_tabs"):
         st.caption("원하는 품목 분류를 선택하세요.")
-        for row_start in range(0, len(mobile_primary_categories), 3):
+        for row_start in range(0, len(category_buttons), 3):
             mobile_row = st.columns(3)
-            for col, category_name in zip(mobile_row, mobile_primary_categories[row_start:row_start + 3]):
+            for col, category_name in zip(mobile_row, category_buttons[row_start:row_start + 3]):
                 with col:
-                    _render_mobile_category_button(category_name, "main")
-
-        if mobile_more_categories:
-            with st.expander("＋ 카테고리 더보기", expanded=False):
-                for row_start in range(0, len(mobile_more_categories), 3):
-                    mobile_row = st.columns(3)
-                    for col, category_name in zip(mobile_row, mobile_more_categories[row_start:row_start + 3]):
-                        with col:
-                            _render_mobile_category_button(category_name, "more")
+                    _render_mobile_category_button(category_name)
 
     category_filter = st.session_state.home_category_filter
     st.caption(f"현재 선택: {category_filter}")
@@ -3171,12 +3160,33 @@ if ADMIN_MODE:
             ["카테고리 / 규격 / 공급처", "필요에 따라 수정할 수 있습니다. 카테고리는 앱에 등록된 목록 중 하나여야 합니다."],
             ["일괄 반영", "업로드 후 검증 결과와 미리보기를 확인하고 '검증된 전 품목 정보 일괄 반영'을 눌러야 저장됩니다."],
         ], columns=["항목", "작성 안내"])
+        _new_product_template_rows = [
+            {
+                "품목ID": "",
+                "품목명": "",
+                "카테고리": CATEGORY_LIST[0],
+                "가격관리방식": "직접 단가 관리",
+                "가락시장 시세(참고·수정불가)": "",
+                "직접관리 가격(원)": "",
+                "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
+                "규격/단위": "",
+                "공급처": "",
+                "현재 표시가격(참고·수정불가)": "",
+            }
+            for _ in range(20)
+        ]
+        _new_products_df = pd.DataFrame(
+            _new_product_template_rows,
+            columns=_excel_columns,
+        )
 
         _excel_buffer = io.BytesIO()
         with pd.ExcelWriter(_excel_buffer, engine="openpyxl") as _writer:
             _export_df.to_excel(_writer, index=False, sheet_name="전품목가격관리")
+            _new_products_df.to_excel(_writer, index=False, sheet_name="신규품목등록")
             _instructions_df.to_excel(_writer, index=False, sheet_name="작성안내")
             _ws = _writer.sheets["전품목가격관리"]
+            _new_ws = _writer.sheets["신규품목등록"]
             _ws.freeze_panes = "A2"
             _ws.auto_filter.ref = _ws.dimensions
             from openpyxl.styles import Font, PatternFill, Alignment
@@ -3212,28 +3222,37 @@ if ADMIN_MODE:
             _price_dv.error = "0 이상의 숫자를 입력해 주세요."
             _price_dv.errorTitle = "가격 입력 오류"
             _price_dv.showErrorMessage = True
-            _ws.add_data_validation(_category_dv)
-            _ws.add_data_validation(_mode_dv)
-            _ws.add_data_validation(_price_dv)
-            _category_dv.add(f"C2:C{_last_row}")
-            _mode_dv.add(f"D2:D{_last_row}")
-            _price_dv.add(f"F2:F{_last_row}")
+            for _sheet in (_ws, _new_ws):
+                _sheet.freeze_panes = "A2"
+                _sheet.auto_filter.ref = _sheet.dimensions
+                for _cell in _sheet[1]:
+                    _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
+                    _cell.fill = PatternFill("solid", fgColor="24476B")
+                    _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                _sheet.row_dimensions[1].height = 34
+                _sheet.add_data_validation(_category_dv)
+                _sheet.add_data_validation(_mode_dv)
+                _sheet.add_data_validation(_price_dv)
+                _sheet_last_row = max(200, _sheet.max_row)
+                _category_dv.add(f"C2:C{_sheet_last_row}")
+                _mode_dv.add(f"D2:D{_sheet_last_row}")
+                _price_dv.add(f"F2:F{_sheet_last_row}")
+                for _col_cells in _sheet.columns:
+                    _letter = _col_cells[0].column_letter
+                    _header = str(_col_cells[0].value or "")
+                    _max_len = max((len(str(c.value or "")) for c in _col_cells), default=10)
+                    _sheet.column_dimensions[_letter].width = min(max(_max_len + 3, 14), 34)
+                    if "참고·수정불가" in _header:
+                        for _cell in _col_cells[1:]:
+                            _cell.fill = PatternFill("solid", fgColor="EEF1F4")
+                    elif _header in ("직접관리 가격(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
+                        for _cell in _col_cells[1:]:
+                            _cell.fill = PatternFill("solid", fgColor="FFF5D6")
             for _row_num in range(2, _last_row + 1):
                 _ws.cell(_row_num, 5).number_format = '#,##0"원"'
                 _ws.cell(_row_num, 6).number_format = '#,##0'
                 _ws.cell(_row_num, 10).number_format = '#,##0"원"'
                 _ws.cell(_row_num, 7).number_format = "yyyy-mm-dd"
-            for _col_cells in _ws.columns:
-                _letter = _col_cells[0].column_letter
-                _header = str(_col_cells[0].value or "")
-                _max_len = max((len(str(c.value or "")) for c in _col_cells), default=10)
-                _ws.column_dimensions[_letter].width = min(max(_max_len + 3, 14), 34)
-                if "참고·수정불가" in _header:
-                    for _cell in _col_cells[1:]:
-                        _cell.fill = PatternFill("solid", fgColor="EEF1F4")
-                elif _header in ("직접관리 가격(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
-                    for _cell in _col_cells[1:]:
-                        _cell.fill = PatternFill("solid", fgColor="FFF5D6")
             _ws2 = _writer.sheets["작성안내"]
             _ws2.column_dimensions["A"].width = 24
             _ws2.column_dimensions["B"].width = 105
@@ -3261,11 +3280,25 @@ if ADMIN_MODE:
         )
         if _uploaded_excel is not None:
             try:
-                _upload_df = pd.read_excel(
-                    _uploaded_excel,
-                    sheet_name="전품목가격관리",
-                    dtype={"품목ID": str, "품목명": str},
-                )
+                _excel_file = pd.ExcelFile(_uploaded_excel)
+                if "전품목가격관리" not in _excel_file.sheet_names:
+                    st.error("엑셀에 '전품목가격관리' 시트가 없습니다.")
+                    _upload_df = pd.DataFrame(columns=_excel_columns)
+                else:
+                    _upload_frames = []
+                    for _sheet_name in ("전품목가격관리", "신규품목등록"):
+                        if _sheet_name in _excel_file.sheet_names:
+                            _sheet_df = pd.read_excel(
+                                _excel_file,
+                                sheet_name=_sheet_name,
+                                dtype={"품목ID": str, "품목명": str},
+                            )
+                            _sheet_df["_원본시트"] = _sheet_name
+                            _upload_frames.append(_sheet_df)
+                    _upload_df = (
+                        pd.concat(_upload_frames, ignore_index=True, sort=False)
+                        if _upload_frames else pd.DataFrame(columns=_excel_columns)
+                    )
                 _required_cols = set(_excel_columns)
                 _missing_cols = sorted(_required_cols - set(_upload_df.columns))
                 if _missing_cols:
@@ -3278,40 +3311,66 @@ if ADMIN_MODE:
                     _validated = []
                     _errors = []
                     _seen_ids = set()
+                    _seen_names = set()
+                    _catalog_by_name_all = {
+                        str(x.get("name", "")).strip().casefold(): x
+                        for x in all_catalog if x.get("name")
+                    }
 
                     def _excel_text(value):
                         return "" if pd.isna(value) else str(value).strip()
 
                     for _idx, _excel_row in _upload_df.iterrows():
                         _excel_line = int(_idx) + 2
+                        _sheet_label = _excel_text(_excel_row.get("_원본시트", "전품목가격관리"))
+                        _row_label = f"{_sheet_label} {_excel_line}행"
                         _item_id = _excel_text(_excel_row.get("품목ID", ""))
                         _item_name = _excel_text(_excel_row.get("품목명", ""))
                         if not _item_id and not _item_name:
                             continue
-                        if not _item_id or not _item_name:
-                            _errors.append(f"{_excel_line}행: 품목ID와 품목명을 모두 입력해야 합니다.")
+                        if not _item_name:
+                            _errors.append(f"{_row_label}: 품목명이 비어 있습니다.")
                             continue
-                        _target = _catalog_by_id.get(_item_id)
-                        if _target is None:
-                            _errors.append(f"{_excel_line}행: 등록된 활성 품목ID를 찾을 수 없습니다 ({_item_name}).")
+
+                        _is_new = not _item_id or _item_id.lower() == "nan"
+                        if _is_new:
+                            _existing_name = _catalog_by_name_all.get(_item_name.casefold())
+                            if _existing_name is not None:
+                                _state = "이미 등록된 품목" if _existing_name.get("active", True) else "삭제된 이력이 있는 품목"
+                                _errors.append(
+                                    f"{_row_label}: {_item_name}은(는) {_state}입니다. "
+                                    "기존 품목 행을 수정하거나 삭제 품목 복구 메뉴를 이용하세요."
+                                )
+                                continue
+                            _target_id = str(uuid.uuid4())
+                        else:
+                            _target = _catalog_by_id.get(_item_id)
+                            if _target is None:
+                                _errors.append(f"{_row_label}: 등록된 활성 품목ID를 찾을 수 없습니다 ({_item_name}).")
+                                continue
+                            if str(_target.get("name", "")).strip() != _item_name:
+                                _errors.append(f"{_row_label}: 품목ID와 품목명이 일치하지 않습니다 ({_item_id}: {_item_name}).")
+                                continue
+                            if _item_id in _seen_ids:
+                                _errors.append(f"{_row_label}: 같은 기존 품목이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
+                                continue
+                            _target_id = _item_id
+                            _seen_ids.add(_item_id)
+
+                        if _item_name.casefold() in _seen_names:
+                            _errors.append(f"{_row_label}: 같은 품목명이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
                             continue
-                        if str(_target.get("name", "")).strip() != _item_name:
-                            _errors.append(f"{_excel_line}행: 품목ID와 품목명이 일치하지 않습니다 ({_item_id}: {_item_name}).")
-                            continue
-                        if _item_id in _seen_ids:
-                            _errors.append(f"{_excel_line}행: 같은 품목이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
-                            continue
-                        _seen_ids.add(_item_id)
+                        _seen_names.add(_item_name.casefold())
 
                         _category = _excel_text(_excel_row.get("카테고리", ""))
                         if _category not in CATEGORY_LIST:
-                            _errors.append(f"{_excel_line}행: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
+                            _errors.append(f"{_row_label}: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
                             continue
 
                         _mode_label = _excel_text(_excel_row.get("가격관리방식", ""))
                         _mode = _mode_values.get(_mode_label)
                         if _mode not in ("market", "manual", "mixed"):
-                            _errors.append(f"{_excel_line}행: 가격관리방식이 올바르지 않습니다 ({_item_name}: {_mode_label}).")
+                            _errors.append(f"{_row_label}: 가격관리방식이 올바르지 않습니다 ({_item_name}: {_mode_label}).")
                             continue
 
                         _unit = _excel_text(_excel_row.get("규격/단위", ""))
@@ -3329,7 +3388,7 @@ if ADMIN_MODE:
                             if _price < 0:
                                 raise ValueError
                         except Exception:
-                            _errors.append(f"{_excel_line}행: 직접관리 가격은 0 이상의 정수여야 합니다 ({_item_name}).")
+                            _errors.append(f"{_row_label}: 직접관리 가격은 0 이상의 정수여야 합니다 ({_item_name}).")
                             continue
 
                         _raw_date = _excel_row.get("가격적용일(YYYY-MM-DD)", "")
@@ -3339,19 +3398,20 @@ if ADMIN_MODE:
                             else:
                                 _price_date = pd.to_datetime(_raw_date, errors="raise").date()
                         except Exception:
-                            _errors.append(f"{_excel_line}행: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
+                            _errors.append(f"{_row_label}: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
                             continue
 
                         if _mode == "market" and _price > 0:
                             _errors.append(
-                                f"{_excel_line}행: {_item_name}은 가락시장 자동 연동 품목입니다. "
+                                f"{_row_label}: {_item_name}은 가락시장 자동 연동 품목입니다. "
                                 "가락 시세를 수정할 수 없습니다. 직접 가격을 적용하려면 가격관리방식을 "
                                 "'직접 단가 관리' 또는 '시장시세 + 직접단가 혼합'으로 바꾸세요."
                             )
                             continue
 
                         _validated.append({
-                            "target_id": _item_id,
+                            "target_id": _target_id,
+                            "is_new": _is_new,
                             "name": _item_name,
                             "category": _category,
                             "unit": _unit,
@@ -3371,6 +3431,7 @@ if ADMIN_MODE:
                         _preview_rows = []
                         for _item in _validated:
                             _preview_rows.append({
+                                "작업": "신규 등록" if _item["is_new"] else "기존 수정",
                                 "품목": _item["name"],
                                 "카테고리": _item["category"],
                                 "가격관리방식": _mode_labels[_item["mode"]],
@@ -3380,8 +3441,9 @@ if ADMIN_MODE:
                                 "공급처": _item["supplier"],
                             })
                         st.success(
-                            f"검증 완료: {len(_validated)}개 품목을 반영할 수 있습니다. "
-                            "가락시장 참고 시세 열은 업로드 내용과 관계없이 변경하지 않습니다."
+                            f"검증 완료: 신규 등록 {sum(1 for x in _validated if x['is_new'])}개, "
+                            f"기존 수정 {sum(1 for x in _validated if not x['is_new'])}개. "
+                            "가락시장 자동 시세 원본은 변경하지 않습니다."
                         )
                         st.caption("엑셀에서 삭제한 행이나 포함하지 않은 품목은 기존 정보 그대로 유지됩니다.")
                         st.dataframe(pd.DataFrame(_preview_rows), use_container_width=True, hide_index=True)
@@ -3405,12 +3467,26 @@ if ADMIN_MODE:
                                 for x in _new_history
                             }
                             _price_added = 0
+                            _new_product_count = 0
+                            _updated_product_count = 0
                             _now_text = dt.datetime.now().isoformat(timespec="seconds")
 
                             for _item in _validated:
                                 _target = _updated_by_id.get(_item["target_id"])
-                                if _target is None:
+                                if _item["is_new"]:
+                                    _target = {
+                                        "id": _item["target_id"],
+                                        "name": _item["name"],
+                                        "created_at": _now_text,
+                                        "active": True,
+                                    }
+                                    _updated_catalog.append(_target)
+                                    _updated_by_id[_item["target_id"]] = _target
+                                    _new_product_count += 1
+                                elif _target is None:
                                     continue
+                                else:
+                                    _updated_product_count += 1
                                 _target.update({
                                     "category": _item["category"],
                                     "unit": _item["unit"],
@@ -3448,7 +3524,8 @@ if ADMIN_MODE:
                             )
                             if _saved_history and _saved_catalog:
                                 st.success(
-                                    f"일괄 반영 완료: 품목 정보 {len(_validated)}개 수정, "
+                                    f"일괄 반영 완료: 신규 품목 {_new_product_count}개 등록, "
+                                    f"기존 품목 {_updated_product_count}개 수정, "
                                     f"신규 직접가격 이력 {_price_added}건 추가. "
                                     "가락시장 자동 시세 원본은 변경하지 않았습니다."
                                 )
