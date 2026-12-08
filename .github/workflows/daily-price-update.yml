@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'scripts/refresh_prices.py'
+      - 'scripts/inspect_garak_page.py'
       - 'app.py'
       - '.github/workflows/daily-price-update.yml'
   schedule:
@@ -37,7 +38,10 @@ jobs:
         run: python -m pip install --upgrade requests
 
       - name: Validate Python syntax
-        run: python -m py_compile app.py scripts/refresh_prices.py
+        run: python -m py_compile app.py scripts/refresh_prices.py scripts/inspect_garak_page.py
+
+      - name: Inspect official Garak price page source
+        run: python scripts/inspect_garak_page.py
 
       - name: Collect latest prices
         env:
