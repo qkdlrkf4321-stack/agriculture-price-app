@@ -347,7 +347,9 @@ def load_local_purchase_records():
 
 
 def load_purchase_records():
-    """Supabase에서 구매기록을 읽습니다. 연결 설정 전에는 기존 JSON 파일을 사용합니다."""
+    """관리자 전용 구매기록을 읽습니다. 일반 방문자에게는 빈 목록만 반환합니다."""
+    if not ADMIN_MODE:
+        return []
     url, secret = get_supabase_config()
     if url and secret:
         try:
@@ -401,7 +403,9 @@ def load_purchase_records():
 
 
 def delete_purchase_record(index):
-    """현재 목록에서 선택한 구매기록을 삭제합니다."""
+    """관리자만 구매기록을 삭제할 수 있습니다."""
+    if not ADMIN_MODE:
+        return False
     records = load_purchase_records()
     if not (0 <= index < len(records)):
         return False
@@ -423,7 +427,9 @@ def delete_purchase_record(index):
 
 
 def save_purchase_record(record):
-    """중복 구매기록을 방지한 뒤 Supabase 또는 로컬 JSON에 저장합니다."""
+    """관리자만 구매기록을 저장할 수 있습니다."""
+    if not ADMIN_MODE:
+        return False
     records = load_purchase_records()
     new_key = purchase_record_key(record)
     if any(purchase_record_key(existing) == new_key for existing in records):
@@ -442,7 +448,9 @@ def save_purchase_record(record):
 
 
 def rename_purchase_item(old_name, new_name):
-    """품목명 변경 시 구매기록의 품목명도 함께 변경합니다."""
+    """관리자만 구매기록의 품목명을 변경할 수 있습니다."""
+    if not ADMIN_MODE:
+        return
     url, secret = get_supabase_config()
     if url and secret:
         try:
@@ -2077,95 +2085,101 @@ if st.session_state.selected_item:
             else:
                 st.info("당시 시장가격과 같은 가격으로 구매했습니다.")
 
-            st.markdown("#### 구매기록 저장")
+            if ADMIN_MODE:
+                st.markdown("#### 구매기록 저장")
+    
+                can_save = purchase_price > 0
+    
+                if st.button(
+                    "💾 이 구매내용 저장",
+                    type="primary",
+                    disabled=not can_save,
+                    key=f"save_purchase_{selected_item}_{selected_grade}_{selected_unit}",
+                ):
+                    record = {
+                        "purchase_date": purchase_date.isoformat(),
+                        "item": selected_item,
+                        "grade": selected_grade,
+                        "unit": selected_unit,
+                        "purchase_price": float(purchase_price),
+                        "market_price": market_price,
+                        "market_auction_date": purchase_market["auction_date"].strftime("%Y-%m-%d"),
+                        "difference": difference,
+                        "difference_percent": difference_percent,
+                        "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
+                    }
+    
+                    saved = save_purchase_record(record)
+    
+                    if saved:
+                        st.success(
+                            f"{purchase_date.strftime('%Y.%m.%d')} 구매기록을 저장했습니다."
+                        )
+                    else:
+                        st.info(
+                            "같은 구매내용이 이미 저장되어 있습니다. 중복 저장하지 않았습니다."
+                        )
+            else:
+                st.caption("구매기록 저장은 관리자 로그인 후 이용할 수 있습니다.")
 
-            can_save = purchase_price > 0
-
-            if st.button(
-                "💾 이 구매내용 저장",
-                type="primary",
-                disabled=not can_save,
-                key=f"save_purchase_{selected_item}_{selected_grade}_{selected_unit}",
-            ):
-                record = {
-                    "purchase_date": purchase_date.isoformat(),
-                    "item": selected_item,
-                    "grade": selected_grade,
-                    "unit": selected_unit,
-                    "purchase_price": float(purchase_price),
-                    "market_price": market_price,
-                    "market_auction_date": purchase_market["auction_date"].strftime("%Y-%m-%d"),
-                    "difference": difference,
-                    "difference_percent": difference_percent,
-                    "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
-                }
-
-                saved = save_purchase_record(record)
-
-                if saved:
-                    st.success(
-                        f"{purchase_date.strftime('%Y.%m.%d')} 구매기록을 저장했습니다."
-                    )
-                else:
-                    st.info(
-                        "같은 구매내용이 이미 저장되어 있습니다. 중복 저장하지 않았습니다."
-                    )
-
-    st.divider()
-
-    # ========================================================
-    # 내 구매기록
-    # ========================================================
-    st.subheader("📒 내 구매기록")
-    records = load_purchase_records()
-    item_records = [
-        (idx, r) for idx, r in enumerate(records)
-        if r.get("item") == selected_item
-        and r.get("grade") == selected_grade
-        and unit_matches(r.get("unit", ""), selected_unit)
-    ]
-
-    if item_records:
-        # 최신 구매일이 위로 오도록 정렬
-        item_records = sorted(
-            item_records,
-            key=lambda x: str(x[1].get("purchase_date", "")),
-            reverse=True,
-        )
-
-        header = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
-        for col, title in zip(
-            header,
-            ["구매일", "내 구매가격", "시장가격", "차이", "차이율", "관리"],
-        ):
-            col.caption(title)
-
-        for original_index, r in item_records[-20:]:
-            purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
-            market_price_row = price_to_int(r.get("market_price", 0)) or 0
-            difference = purchase_price - market_price_row
-            difference_percent = (
-                difference / market_price_row * 100
-                if market_price_row
-                else 0
+    if ADMIN_MODE:
+        st.divider()
+    
+        # ========================================================
+        # 내 구매기록
+        # ========================================================
+        st.subheader("📒 내 구매기록")
+        records = load_purchase_records()
+        item_records = [
+            (idx, r) for idx, r in enumerate(records)
+            if r.get("item") == selected_item
+            and r.get("grade") == selected_grade
+            and unit_matches(r.get("unit", ""), selected_unit)
+        ]
+    
+        if item_records:
+            # 최신 구매일이 위로 오도록 정렬
+            item_records = sorted(
+                item_records,
+                key=lambda x: str(x[1].get("purchase_date", "")),
+                reverse=True,
             )
-
-            cols = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
-            cols[0].write(r.get("purchase_date", "-"))
-            cols[1].write(format_price(purchase_price))
-            cols[2].write(format_price(market_price_row))
-            cols[3].write(f"{difference:+,}원")
-            cols[4].write(f"{difference_percent:+.1f}%")
-
-            if cols[5].button(
-                "삭제",
-                key=f"delete_purchase_{selected_item}_{selected_grade}_{selected_unit}_{original_index}",
+    
+            header = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+            for col, title in zip(
+                header,
+                ["구매일", "내 구매가격", "시장가격", "차이", "차이율", "관리"],
             ):
-                if delete_purchase_record(original_index):
-                    st.rerun()
+                col.caption(title)
+    
+            for original_index, r in item_records[-20:]:
+                purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
+                market_price_row = price_to_int(r.get("market_price", 0)) or 0
+                difference = purchase_price - market_price_row
+                difference_percent = (
+                    difference / market_price_row * 100
+                    if market_price_row
+                    else 0
+                )
+    
+                cols = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+                cols[0].write(r.get("purchase_date", "-"))
+                cols[1].write(format_price(purchase_price))
+                cols[2].write(format_price(market_price_row))
+                cols[3].write(f"{difference:+,}원")
+                cols[4].write(f"{difference_percent:+.1f}%")
+    
+                if cols[5].button(
+                    "삭제",
+                    key=f"delete_purchase_{selected_item}_{selected_grade}_{selected_unit}_{original_index}",
+                ):
+                    if delete_purchase_record(original_index):
+                        st.rerun()
+        else:
+            st.info("아직 이 품목의 구매기록이 없습니다. 위에서 구매내용을 저장해 보세요.")
+    
     else:
-        st.info("아직 이 품목의 구매기록이 없습니다. 위에서 구매내용을 저장해 보세요.")
-
+        st.caption("저장된 개인 구매기록의 조회·삭제는 관리자 로그인 후 이용할 수 있습니다.")
 
     chart_df = grade_df[
         grade_df["unit"].apply(
