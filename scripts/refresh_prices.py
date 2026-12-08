@@ -169,7 +169,6 @@ def main():
     response_date_samples = {}
     invalid_reason_counts = {}
     invalid_row_samples = {}
-    expected_empty_api_days = []
 
     for day, day_rows in results_by_date.items():
         # 당일 가격은 공식 가락시장 OZ 보고서를 기준으로 반영합니다.
@@ -284,28 +283,6 @@ def main():
             )
             continue
 
-        # 오늘 날짜는 서울시 API 경매 데이터가 아직 게시되지 않을 수 있습니다.
-        # 공식 가락시장 OZ 보고서가 이미 저장되어 있으면 이를 오늘의 기준 데이터로 유지합니다.
-        if not day_rows and old_by_date.get(day):
-            previous_day_rows = old_by_date[day]
-            has_complete_official_report = (
-                day == now.date().isoformat()
-                and bool(previous_day_rows)
-                and all(
-                    str(row.get("PRICE_SOURCE", "")).strip() == "Garak official OZ report"
-                    for row in previous_day_rows
-                )
-            )
-            if has_complete_official_report:
-                new_by_date[day] = previous_day_rows
-                expected_empty_api_days.append(day)
-                continue
-
-            validation_errors.append(
-                f"{day}: 기존 {len(previous_day_rows)}건이 있으나 API가 빈 결과를 반환"
-            )
-            continue
-
         # 기존 데이터가 100건 이상인 날짜의 수집량이 70% 이상 줄면 기존 데이터 보존
         old_count = len(old_by_date.get(day, []))
         if old_count >= 100 and len(valid) < old_count * 0.30:
@@ -321,6 +298,7 @@ def main():
         error.split(":", 1)[0] for error in errors + validation_errors
     }
     successful_dates = set(results_by_date) - failed_dates - set(deferred_api_dates)
+    api_lookback_days = LOOKBACK_DAYS - len(deferred_api_dates)
 
     # 성공 날짜는 신규 결과로 교체하고, 실패·검증 이상 날짜는 기존 데이터 유지
     merged_rows = []
@@ -380,7 +358,7 @@ def main():
 
     # 날짜별 신규 수집량 및 최종 저장량 집계
     fetched_counts = {
-        day: (0 if day in expected_empty_api_days else len(new_by_date.get(day, [])))
+        day: len(new_by_date.get(day, []))
         for day in sorted(successful_dates)
     }
     saved_counts = {}
@@ -428,8 +406,7 @@ def main():
         "successful_query_days": len(successful_dates),
         "failed_query_days": len(all_errors),
         "api_pending_dates": sorted(deferred_api_dates),
-        "lookback_days": LOOKBACK_DAYS,
-        "api_empty_official_preserved_days": expected_empty_api_days,
+        "lookback_days": api_lookback_days,
         "daily_fetched_counts": fetched_counts,
         "api_response_date_counts": response_date_counts,
         "api_response_samples": response_date_samples,
@@ -449,7 +426,7 @@ def main():
         "validation": (
             f"최종 {len(merged_rows):,}건, 품목 {unique_items}개, "
             f"경매일 {len(unique_dates)}일, "
-            f"조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, "
+            f"조회 성공 {len(successful_dates)}/{api_lookback_days}일, "
             f"유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
         ),
         "message": (
@@ -457,14 +434,15 @@ def main():
             f"오류 {len(all_errors)}건. 실패/이상 날짜의 기존 데이터는 보존했습니다."
             if all_errors
             else (
-                f"API 수집 완료: {len(successful_dates)}/{LOOKBACK_DAYS}일. "
-                ", ".join(deferred_api_dates) + " 날짜는 공식 가락시장 보고서에서 반영합니다."
+                f"API 수집 완료: {len(successful_dates)}/{api_lookback_days}일. "
+                + ", ".join(deferred_api_dates)
+                + " 날짜는 공식 가락시장 보고서에서 반영합니다."
                 if deferred_api_dates
                 else f"정상 수집 완료: 최종 {len(merged_rows):,}건 / 최근 {LOOKBACK_DAYS}일 조회"
             )
         ),
         "diagnostic": (
-            f"날짜별 조회 {LOOKBACK_DAYS}일, API 완료 {len(successful_dates)}일, "
+            f"API 조회 {api_lookback_days}일, API 완료 {len(successful_dates)}일, "
             f"공식 보고서 대기 {len(deferred_api_dates)}일, 실패/검증 이상 {len(all_errors)}건, "
             f"최신 경매일 {latest}, 유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
         ),
