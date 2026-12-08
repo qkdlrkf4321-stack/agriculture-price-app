@@ -1710,10 +1710,11 @@ def get_price_info(display_item, grade, unit):
 def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date):
     """구매일에 실제 적용할 시장가격을 찾습니다.
 
-    가락시장 경매는 전날 저녁에 이루어진다는 앱의 업무 규칙에 따라
-    구매일보다 이전(또는 구매일 직전)의 실제 경매일을 사용합니다.
-    예: 10/1 구매 → 9/30 저녁 경매가격.
-    휴장일이면 그보다 앞선 최근 실제 경매일을 사용합니다.
+    서울시 API의 GET_DATE는 거래일(정산일)입니다.
+    해당 거래일 자료에는 전날 저녁부터 진행된 경매 결과가 반영됩니다.
+    따라서 구매일과 같은 거래일 자료를 우선 사용하고,
+    휴장일 또는 미수신일에는 구매일 이전의 최근 거래일을 사용합니다.
+    예: 10/1 구매 → 10/1 거래일 자료(9/30 저녁 경매 반영).
     """
     item_df = get_item_rows(display_item).copy()
 
@@ -1734,9 +1735,10 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     )
     result = result.dropna(subset=["avg_price"])
 
-    # 구매일 전날까지의 실제 경매일만 후보로 사용
-    purchase_ts = pd.Timestamp(purchase_date)
-    candidates = result[result["date"] < purchase_ts].copy()
+    # GET_DATE는 거래일(정산일)이므로 구매일 당일 자료까지 포함합니다.
+    # 휴장일이면 조건을 만족하는 가장 최근 이전 거래일이 자동 선택됩니다.
+    purchase_ts = pd.Timestamp(purchase_date).normalize()
+    candidates = result[result["date"].dt.normalize() <= purchase_ts].copy()
 
     if candidates.empty:
         return None
@@ -1942,7 +1944,7 @@ if st.session_state.selected_item:
     catalog_items = load_catalog()
     custom_item = next((x for x in catalog_items if x.get("name") == selected_item), None)
     if custom_item and custom_item.get("price_mode") == "manual":
-        st.caption(f"{sales_date_text} 판매 기준 · {latest_auction_text} 저녁 경매 기준")
+        st.caption(f"{sales_date_text} 판매 기준 · {latest_auction_text} 거래일 시세 참고")
         st.caption(f"{custom_item.get('category', '기타')} · 직접 입력 관리 가격 · 규격 {custom_item.get('unit', '-')} · 공급처 {custom_item.get('supplier', '-') or '-'}")
         current_manual = get_manual_current_price(selected_item)
         if current_manual:
@@ -2094,7 +2096,7 @@ if st.session_state.selected_item:
     _item_auction_text = info["date"].strftime("%Y.%m.%d")
     st.caption(
         f"{sales_date_text} 판매 기준 · "
-        f"{_item_auction_text} 저녁 경매 기준"
+        f"{_item_auction_text} 거래일 경락가격 적용"
     )
 
     st.markdown(
@@ -2177,7 +2179,7 @@ if st.session_state.selected_item:
 
         st.caption(
             f"구매일 {purchase_date.strftime('%Y.%m.%d')} 기준 · "
-            f"{purchase_market['auction_date'].strftime('%Y.%m.%d')} 저녁 경매가격 적용"
+            f"{purchase_market['auction_date'].strftime('%Y.%m.%d')} 거래일 가격 적용 (전날 저녁 경매 반영)"
         )
 
         if purchase_price is not None and purchase_price > 0 and market_price:
