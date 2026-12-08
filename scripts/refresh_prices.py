@@ -458,7 +458,7 @@ def main():
             if all_errors
             else (
                 f"API 수집 완료: {len(successful_dates)}/{LOOKBACK_DAYS}일. "
-                f"{\", \".join(deferred_api_dates)} 날짜는 공식 가락시장 보고서에서 반영합니다."
+                ", ".join(deferred_api_dates) + " 날짜는 공식 가락시장 보고서에서 반영합니다."
                 if deferred_api_dates
                 else f"정상 수집 완료: 최종 {len(merged_rows):,}건 / 최근 {LOOKBACK_DAYS}일 조회"
             )
