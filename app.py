@@ -3126,7 +3126,7 @@ if ADMIN_MODE:
             _all_export_rows.append({
                 "품목ID": _item_id,
                 "품목명": _name,
-                "카테고리": _entry.get("category", CATEGORY_MAP.get(_name, CATEGORY_LIST[0])),
+                "카테고리": _entry.get("category") or CATEGORY_MAP.get(_name, CATEGORY_LIST[0]),
                 "가격관리방식": _mode_labels.get(_mode, "시장시세 자동 연동"),
                 "가락시장 시세(참고·수정불가)": _market_price if _market_price is not None else "",
                 "직접관리 가격(원)": _manual_price if _manual_price is not None else "",
@@ -3180,11 +3180,49 @@ if ADMIN_MODE:
             _ws.freeze_panes = "A2"
             _ws.auto_filter.ref = _ws.dimensions
             from openpyxl.styles import Font, PatternFill, Alignment
+            from openpyxl.worksheet.datavalidation import DataValidation
             for _cell in _ws[1]:
                 _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
                 _cell.fill = PatternFill("solid", fgColor="24476B")
                 _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             _ws.row_dimensions[1].height = 34
+            _last_row = max(2, len(_all_export_rows) + 1)
+            _category_dv = DataValidation(
+                type="list",
+                formula1='"' + ",".join(CATEGORY_LIST) + '"',
+                allow_blank=False,
+            )
+            _category_dv.error = "목록에서 카테고리를 선택해 주세요."
+            _category_dv.errorTitle = "카테고리 입력 오류"
+            _category_dv.showErrorMessage = True
+            _mode_dv = DataValidation(
+                type="list",
+                formula1='"시장시세 자동 연동,직접 단가 관리,시장시세 + 직접단가 혼합"',
+                allow_blank=False,
+            )
+            _mode_dv.error = "목록에서 가격관리방식을 선택해 주세요."
+            _mode_dv.errorTitle = "가격관리방식 입력 오류"
+            _mode_dv.showErrorMessage = True
+            _price_dv = DataValidation(
+                type="decimal",
+                operator="greaterThanOrEqual",
+                formula1="0",
+                allow_blank=True,
+            )
+            _price_dv.error = "0 이상의 숫자를 입력해 주세요."
+            _price_dv.errorTitle = "가격 입력 오류"
+            _price_dv.showErrorMessage = True
+            _ws.add_data_validation(_category_dv)
+            _ws.add_data_validation(_mode_dv)
+            _ws.add_data_validation(_price_dv)
+            _category_dv.add(f"C2:C{_last_row}")
+            _mode_dv.add(f"D2:D{_last_row}")
+            _price_dv.add(f"F2:F{_last_row}")
+            for _row_num in range(2, _last_row + 1):
+                _ws.cell(_row_num, 5).number_format = '#,##0"원"'
+                _ws.cell(_row_num, 6).number_format = '#,##0'
+                _ws.cell(_row_num, 10).number_format = '#,##0"원"'
+                _ws.cell(_row_num, 7).number_format = "yyyy-mm-dd"
             for _col_cells in _ws.columns:
                 _letter = _col_cells[0].column_letter
                 _header = str(_col_cells[0].value or "")
