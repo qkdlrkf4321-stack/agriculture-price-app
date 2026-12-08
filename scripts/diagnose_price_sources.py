@@ -1,0 +1,68 @@
+"""Compare the two Seoul Garak price APIs without printing credentials."""
+import json
+import os
+import requests
+
+BASE = "http://openapi.seoul.go.kr:8088"
+KEY = os.environ.get("SEOUL_API_KEY", "").strip()
+if not KEY:
+    raise SystemExit("SEOUL_API_KEY secret missing")
+
+def request_rows(service, start, end, params):
+    encoded = "/".join(params)
+    url = f"{BASE}/{KEY}/json/{service}/{start}/{end}/"
+    if encoded:
+        url += encoded + "/"
+    response = requests.get(url, timeout=(5, 25))
+    response.raise_for_status()
+    payload = response.json()
+    block = payload.get(service)
+    if not block:
+        return payload.get("RESULT", {}), 0, []
+    rows = block.get("row", [])
+    if isinstance(rows, dict):
+        rows = [rows]
+    return {"CODE": "OK"}, int(block.get("list_total_count", 0)), rows or []
+
+def main():
+    for day_iso, day_compact in [("2026-12-08", "20261208"), ("2026-12-07", "20261207")]:
+        print(f"=== {day_iso} ===")
+        for service, date_param, blank_param in [
+            ("foodAuctionItemPrice", day_iso, True),
+            ("foodGradeWholeSalePrice", day_compact, True),
+        ]:
+            params = ["%20", date_param] if service == "foodAuctionItemPrice" else [date_param, "%20"]
+            try:
+                result, total, rows = request_rows(service, 1, 1000, params)
+                if result.get("CODE") != "OK":
+                    print(json.dumps({"service": service, "result": result}, ensure_ascii=False))
+                    continue
+                matches = []
+                for row in rows:
+                    item = str(row.get("PUM_MN_A", row.get("PUM_NM", "")))
+                    unit = str(row.get("U_NAME", row.get("UNIT_NM", "")))
+                    grade = str(row.get("G_NAME_A", row.get("G_NAME", "")))
+                    market = str(row.get("P_PS_GUBUN", row.get("S_POS_GUBUN", "")))
+                    if "청양고추" in item and grade == "특" and "10" in unit:
+                        matches.append({
+                            "item": item,
+                            "grade": grade,
+                            "unit": unit,
+                            "market": market,
+                            "avg": row.get("AV_P_A", row.get("AV_P")),
+                            "previous": row.get("PAV_P_A", row.get("PAV_P")),
+                            "date": row.get("GET_DATE", row.get("GETDATE")),
+                        })
+                print(json.dumps({
+                    "service": service,
+                    "result": "OK",
+                    "total_count": total,
+                    "first_page_count": len(rows),
+                    "field_names": list(rows[0].keys()) if rows else [],
+                    "garak_chili_matches_first_page": matches[:10],
+                }, ensure_ascii=False))
+            except Exception as exc:
+                print(json.dumps({"service": service, "error": str(exc)[:400]}, ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
