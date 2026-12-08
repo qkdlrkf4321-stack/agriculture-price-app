@@ -1058,17 +1058,17 @@ div[data-testid="stTextInput"] label {
 }
 
 /* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
-.mobile-produce-card { display:flex; align-items:center; gap:10px; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
-.mobile-produce-photo { width:70px; min-width:70px; height:70px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; }
+.mobile-produce-card { display:flex; align-items:center; gap:10px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
+.mobile-produce-photo { flex:0 0 70px; width:70px; min-width:0; height:70px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
 .mobile-produce-photo img { width:100%; height:100%; object-fit:contain; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
-.mobile-produce-info { flex:1; min-width:0; }
-.mobile-produce-name { font-size:18px; font-weight:950; line-height:1.2; color:#0b1220; }
-.mobile-produce-category { display:inline-block; width:max-content; max-width:100%; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:10px; line-height:1.35; font-weight:800; }
-.mobile-produce-spec { font-size:12px; color:#374151; font-weight:750; margin-top:4px; }
-.mobile-produce-pricebox { text-align:right; min-width:105px; }
+.mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
+.mobile-produce-name { font-size:18px; font-weight:950; line-height:1.2; color:#0b1220; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-category { display:inline-block; width:fit-content; max-width:100%; box-sizing:border-box; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:10px; line-height:1.35; font-weight:800; }
+.mobile-produce-spec { font-size:12px; color:#374151; font-weight:750; margin-top:4px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-pricebox { flex:0 0 122px; width:122px; min-width:0; max-width:42%; box-sizing:border-box; text-align:right; overflow-wrap:anywhere; }
 .mobile-produce-price { font-size:19px; font-weight:950; color:#0b1220; white-space:nowrap; }
-.mobile-produce-change { display:inline-block; font-size:12px; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 6px; border-radius:8px; white-space:nowrap; }
+.mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:11px; line-height:1.3; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
 /* Streamlit 상세 버튼도 낮고 진하게 */
 div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-bottom:3px; font-size:13px; font-weight:800; }
@@ -1146,11 +1146,30 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
   .mobile-produce-card { gap:8px; padding:7px 8px; min-height:70px; }
-  .mobile-produce-photo { width:56px; min-width:56px; height:56px; }
-  .mobile-produce-pricebox { min-width:88px; }
+  .mobile-produce-photo { flex-basis:56px; width:56px; min-width:0; height:56px; }
+  .mobile-produce-info { min-width:0; }
+  .mobile-produce-pricebox { flex-basis:88px; width:88px; min-width:0; max-width:38%; }
+  .mobile-produce-change { font-size:10px; }
   .mobile-produce-price { font-size:16px; }
   .mobile-produce-name { font-size:16px; font-weight:950; }
   .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
+}
+
+/* 좁은 휴대폰에서는 카드 행만 한 열로 바꿔 품목명·가격 영역이 눌리지 않게 합니다. */
+@media (max-width:600px) {
+  .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) {
+    flex-wrap:wrap !important;
+  }
+  .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) > div[data-testid="column"] {
+    flex:1 1 100% !important;
+    width:100% !important;
+    min-width:100% !important;
+  }
+  .st-key-produce_section .mobile-produce-pricebox {
+    flex-basis:96px;
+    width:96px;
+    max-width:38%;
+  }
 }
 
 
@@ -2996,7 +3015,8 @@ with st.container(key="produce_section"):
                     else:
                         change_text = "⚪ 보합"
                     if info and info.get("anomaly"):
-                        change_text = "⚠ 이상 변동 · " + (info.get("anomaly_reason") or "가격 확인 필요")
+                        # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
+                        change_text = "⚠ 이상 변동 · 상세 확인"
                     item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
                     if item_lag_days is not None and item_lag_days >= 3:
                         change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
