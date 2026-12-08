@@ -244,10 +244,20 @@ def main():
         invalid_reason_counts[day] = day_invalid_reasons
         invalid_row_samples[day] = day_invalid_samples
 
-        # 응답은 정상이고 모든 현재 평균가격이 0이면 경매/거래가 없는 날로 처리
-        # 해당 날짜의 과거 저장 행은 제거하고, 0원 가격을 시세로 저장하지 않습니다.
+        # API가 하루치 전체 레코드를 4,000건 반환했지만 가격이 모두 0인 경우,
+        # 실제 휴장일인지 API의 기본 응답/집계 한계인지 확정할 수 없습니다.
+        # 특히 기존 데이터가 있는 날짜라면 데이터 손실을 막기 위해 기존 행을 보존하고
+        # 해당 날짜를 검증 실패로 기록합니다.
         if day_rows and not valid and zero_price_rows >= len(day_rows):
-            new_by_date[day] = []
+            old_count = len(old_by_date.get(day, []))
+            if old_count:
+                validation_errors.append(
+                    f"{day}: API가 {len(day_rows)}건을 반환했지만 유효 가격이 모두 0원 "
+                    f"(기존 {old_count}건 보존; 휴장/응답 이상 구분 필요)"
+                )
+            else:
+                # 기존 기록이 없는 날짜에 한해서만 무거래일로 인정
+                new_by_date[day] = []
             continue
 
         # 원천 응답이 있었는데 유효 행이 하나도 없고 전부 0원도 아니면 데이터 이상
