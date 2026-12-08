@@ -154,6 +154,76 @@ def refresh_prices(force=False):
             unique_rows[key] = row
         rows = list(unique_rows.values())
 
+        # 기존 데이터와 날짜별로 대조해 빈 응답·급감 날짜는 보존합니다.
+        existing_rows = []
+        if DATA_FILE.exists():
+            try:
+                existing_payload = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+                if isinstance(existing_payload, list):
+                    existing_rows = existing_payload
+            except Exception:
+                existing_rows = []
+
+        requested_dates = set(dates)
+        api_by_date = {}
+        for row in rows:
+            day = str(row.get("GET_DATE", ""))[:10]
+            if day in requested_dates:
+                api_by_date.setdefault(day, []).append(row)
+
+        old_by_date = {}
+        for row in existing_rows:
+            day = str(row.get("GET_DATE", ""))[:10]
+            if (
+                day in requested_dates
+                and str(row.get("P_PS_GUBUN", "")).strip() == "가락시장"
+            ):
+                old_by_date.setdefault(day, []).append(row)
+
+        today_text = now_kst.date().isoformat()
+        official_today_rows = [
+            row for row in old_by_date.get(today_text, [])
+            if row.get("PRICE_SOURCE") == "Garak official OZ report"
+        ]
+        api_pending_dates = [today_text] if not api_by_date.get(today_text) else []
+        preserved_api_dates = []
+        merged_rows = []
+
+        for day in dates:
+            day_api = api_by_date.get(day, [])
+            day_old = old_by_date.get(day, [])
+
+            # 당일 공식 보고서는 서울시 API 응답보다 우선합니다.
+            if day == today_text and official_today_rows:
+                merged_rows.extend(official_today_rows)
+                continue
+
+            # API가 빈 응답을 주거나 기존 대비 70% 이상 급감하면 기존 날짜를 보존합니다.
+            if day_old and (
+                not day_api
+                or (len(day_old) >= 100 and len(day_api) < len(day_old) * 0.30)
+            ):
+                merged_rows.extend(day_old)
+                preserved_api_dates.append(day)
+            else:
+                merged_rows.extend(day_api)
+
+        # 날짜별 병합 후 완전히 동일한 행만 다시 제거합니다.
+        unique_rows = {}
+        for row in merged_rows:
+            key = tuple(str(row.get(k, "")) for k in (
+                "P_PS_GUBUN", "GET_DATE", "PUM_CD", "PUM_MN_A",
+                "G_NAME_A", "UNIT_QTY", "U_NAME", "AV_P_A", "GRADE_CD", "UNIT_CD"
+            ))
+            unique_rows[key] = row
+        rows = list(unique_rows.values())
+
+        if not rows:
+            raise RuntimeError(
+                "유효한 신규 데이터와 보존 가능한 기존 데이터가 없습니다. "
+                "기존 가격 데이터는 변경하지 않았습니다."
+            )
+
         temp_data_file = DATA_FILE.with_suffix(DATA_FILE.suffix + ".tmp")
         try:
             temp_data_file.write_text(
@@ -168,6 +238,10 @@ def refresh_prices(force=False):
         latest_date = max(str(r.get("GET_DATE", ""))[:10] for r in rows)
         unique_items = len({str(r.get("PUM_MN_A", "")).strip() for r in rows if r.get("PUM_MN_A")})
         message = f"정상 수집 완료: 가락시장 {len(rows):,}건 / {len(dates)}일 날짜 조회"
+        if api_pending_dates:
+            message += f" (오늘 API 미공개 · 기존 공식보고서 {len(official_today_rows):,}건 보존)"
+        if preserved_api_dates:
+            message += f" (빈 응답/급감 {len(preserved_api_dates)}일 기존 데이터 보존)"
         if errors:
             message += f" (일부 날짜 요청 실패 {len(errors)}건)"
         success_status = {
@@ -178,8 +252,10 @@ def refresh_prices(force=False):
             "latest_auction_date": latest_date,
             "unique_item_count": unique_items,
             "auction_date_count": len({str(r.get("GET_DATE", ""))[:10] for r in rows}),
-            "successful_query_days": len(dates) - len(errors),
+            "successful_query_days": len(dates) - len(errors) - len(api_pending_dates),
             "failed_query_days": len(errors),
+            "api_pending_dates": api_pending_dates,
+            "api_preserved_dates": sorted(set(preserved_api_dates)),
             "lookback_days": len(dates),
             "market_filter": "P_PS_GUBUN == 가락시장",
             "message": message,
@@ -1333,16 +1409,39 @@ if ADMIN_MODE:
     query_success_days = int(update_status.get("successful_query_days", 0) or 0)
     query_failed_days = int(update_status.get("failed_query_days", 0) or 0)
     query_lookback_days = int(update_status.get("lookback_days", 15) or 15)
-    query_status_text = (
-        f"조회 {query_success_days}/{query_lookback_days}일 성공"
-        if "successful_query_days" in update_status
-        else "조회 날짜 기록 없음"
+    api_pending_dates = [
+        str(day) for day in update_status.get("api_pending_dates", [])
+    ]
+    official_report_date = str(update_status.get("official_report_date", ""))[:10]
+    official_report_rows = int(update_status.get("official_report_rows", 0) or 0)
+    official_report_complete = (
+        bool(api_pending_dates)
+        and all(day == official_report_date for day in api_pending_dates)
+        and official_report_rows > 0
+        and bool(update_status.get("official_report_last_success"))
     )
+
     if query_failed_days:
+        query_status_text = f"조회 오류 {query_failed_days}일"
         query_status_color = "#c53030"
-    elif "successful_query_days" in update_status and query_success_days == query_lookback_days:
+    elif official_report_complete:
+        query_status_text = (
+            f"API {query_success_days}/{query_lookback_days}일 + "
+            f"오늘 공식보고서 {official_report_rows:,}건"
+        )
         query_status_color = "#16803c"
+    elif api_pending_dates:
+        query_status_text = (
+            f"API {query_success_days}/{query_lookback_days}일 · 공식보고서 대기"
+        )
+        query_status_color = "#b7791f"
+    elif "successful_query_days" in update_status:
+        query_status_text = f"조회 {query_success_days}/{query_lookback_days}일 성공"
+        query_status_color = (
+            "#16803c" if query_success_days == query_lookback_days else "#b7791f"
+        )
     else:
+        query_status_text = "조회 날짜 기록 없음"
         query_status_color = "#b7791f"
 
     st.markdown(

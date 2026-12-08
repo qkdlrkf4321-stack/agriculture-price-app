@@ -136,6 +136,7 @@ def main():
     ]
     results_by_date = {}
     errors = []
+    deferred_api_dates = []
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         future_map = {
@@ -170,6 +171,13 @@ def main():
     invalid_row_samples = {}
 
     for day, day_rows in results_by_date.items():
+        # 당일 가격은 공식 가락시장 OZ 보고서를 기준으로 반영합니다.
+        # 서울시 API의 당일 응답은 게시 시차가 있어 수집 검증 대상에서 제외하고,
+        # 기존 당일 데이터는 아래 병합 단계에서 보존합니다.
+        if day == now.date().isoformat():
+            deferred_api_dates.append(day)
+            continue
+
         valid = []
         returned_dates = {}
         day_invalid_reasons = {}
@@ -296,7 +304,7 @@ def main():
     failed_dates = {
         error.split(":", 1)[0] for error in errors + validation_errors
     }
-    successful_dates = set(results_by_date) - failed_dates
+    successful_dates = set(results_by_date) - failed_dates - set(deferred_api_dates)
 
     # 성공 날짜는 신규 결과로 교체하고, 실패·검증 이상 날짜는 기존 데이터 유지
     merged_rows = []
@@ -403,6 +411,7 @@ def main():
         "auction_date_count": len(unique_dates),
         "successful_query_days": len(successful_dates),
         "failed_query_days": len(all_errors),
+        "api_pending_dates": sorted(deferred_api_dates),
         "lookback_days": LOOKBACK_DAYS,
         "daily_fetched_counts": fetched_counts,
         "api_response_date_counts": response_date_counts,
@@ -430,13 +439,17 @@ def main():
             f"부분 수집: 신규 조회 성공 {len(successful_dates)}/{LOOKBACK_DAYS}일, "
             f"오류 {len(all_errors)}건. 실패/이상 날짜의 기존 데이터는 보존했습니다."
             if all_errors
-            else f"정상 수집 완료: 최종 {len(merged_rows):,}건 / "
-            f"최근 {LOOKBACK_DAYS}일 조회"
+            else (
+                f"API 수집 완료: {len(successful_dates)}/{LOOKBACK_DAYS}일. "
+                f"{\", \".join(deferred_api_dates)} 날짜는 공식 가락시장 보고서에서 반영합니다."
+                if deferred_api_dates
+                else f"정상 수집 완료: 최종 {len(merged_rows):,}건 / 최근 {LOOKBACK_DAYS}일 조회"
+            )
         ),
         "diagnostic": (
-            f"날짜별 조회 {LOOKBACK_DAYS}일, 성공 {len(successful_dates)}일, "
-            f"실패/검증 이상 {len(all_errors)}건, 최신 경매일 {latest}, "
-            f"유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
+            f"날짜별 조회 {LOOKBACK_DAYS}일, API 완료 {len(successful_dates)}일, "
+            f"공식 보고서 대기 {len(deferred_api_dates)}일, 실패/검증 이상 {len(all_errors)}건, "
+            f"최신 경매일 {latest}, 유효성 제외 {invalid_rows}건, 현재가 0원 제외 {zero_price_rows}건"
         ),
         "errors": all_errors[:20],
         "source": "GitHub Actions scheduled workflow",
@@ -461,6 +474,7 @@ def main():
         json.dumps(response_date_samples, ensure_ascii=False),
     )
     print("시장 필터: 가락시장만 저장")
+    print("공식 보고서에서 반영할 당일 날짜:", json.dumps(sorted(deferred_api_dates), ensure_ascii=False))
     print("신규 API 응답 중 타 시장 제외 행 수:", non_garak_rows_excluded)
     print("기존 파일에서 타 시장 제거 행 수:", old_non_garak_rows_removed)
     print("현재가 0원 제외 행 수:", zero_price_rows)

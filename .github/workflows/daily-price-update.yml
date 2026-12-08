@@ -40,6 +40,7 @@ jobs:
         run: python -m py_compile app.py scripts/refresh_prices.py scripts/refresh_garak_report.py
 
       - name: Install browser for official Garak report
+        id: install-report-browser
         run: |
           python -m pip install --upgrade playwright
           python -m playwright install --with-deps chromium
@@ -50,6 +51,7 @@ jobs:
         run: python scripts/refresh_prices.py
 
       - name: Collect current-day official Garak prices
+        if: ${{ always() && steps.install-report-browser.outcome == 'success' }}
         run: python scripts/refresh_garak_report.py
 
       # Always save the status file, including when collection fails.
