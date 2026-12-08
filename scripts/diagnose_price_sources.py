@@ -8,9 +8,8 @@ KEY = os.environ.get("SEOUL_API_KEY", "").strip()
 if not KEY:
     raise SystemExit("SEOUL_API_KEY secret missing")
 
-def fetch(params):
-    suffix = "/".join(params)
-    url = f"{BASE}/{KEY}/json/GarakGradePrice/1/1000/{suffix}/"
+def fetch(start, end, date):
+    url = f"{BASE}/{KEY}/json/GarakGradePrice/{start}/{end}/%20/{date}/"
     response = requests.get(url, timeout=(5, 20))
     response.raise_for_status()
     payload = response.json()
@@ -24,9 +23,9 @@ def fetch(params):
 
 def main():
     for day in ("2026-12-08", "2026-12-07", "2026-12-06", "2026-12-05"):
-        for label, params in (("date_only", ["%20", day]), ("item_and_date", ["청양고추", day])):
+        for start in (1, 1001, 2001):
             try:
-                result, total, rows = fetch(params)
+                result, total, rows = fetch(start, start + 999, day)
                 matches = [
                     {
                         "item": row.get("PUMNAME"),
@@ -45,14 +44,17 @@ def main():
                 print(json.dumps({
                     "service": "GarakGradePrice",
                     "date": day,
-                    "test": label,
+                    "range": f"{start}-{start+999}",
                     "result": result,
                     "total_count": total,
                     "row_count": len(rows),
-                    "matches": matches[:10],
+                    "chili_matches": matches,
                 }, ensure_ascii=False))
+                if start + 999 >= total or not rows:
+                    break
             except Exception as exc:
-                print(json.dumps({"service": "GarakGradePrice", "date": day, "test": label, "error": str(exc)[:300]}, ensure_ascii=False))
+                print(json.dumps({"service": "GarakGradePrice", "date": day, "range": f"{start}-{start+999}", "error": str(exc)[:300]}, ensure_ascii=False))
+                break
 
 if __name__ == "__main__":
     main()
