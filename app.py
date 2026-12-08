@@ -2,6 +2,7 @@ import json
 import base64
 import re
 import os
+import io
 import uuid
 import datetime as dt
 from pathlib import Path
@@ -187,7 +188,13 @@ def refresh_prices(force=False):
         }
         atomic_write_json(UPDATE_STATUS_FILE, success_status)
         st.cache_data.clear()
-        return {"ok": True, "row_count": len(rows), "message": message, "errors": errors}
+        return {
+            "ok": True,
+            "row_count": len(rows),
+            "latest_auction_date": latest_date,
+            "message": message,
+            "errors": errors,
+        }
     except Exception as exc:
         error_text = str(exc)
         failure_status = {**status, "last_attempt": now_kst.isoformat(), "message": error_text, "diagnostic": error_text}
@@ -238,7 +245,22 @@ if ADMIN_MODE:
             with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
                 manual_result = refresh_prices(force=True)
             if manual_result.get("ok"):
-                st.success(manual_result.get("message", "업데이트 완료"))
+                _latest_fetched_date = manual_result.get("latest_auction_date", "")
+                _expected_auction_date = (dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date() - dt.timedelta(days=1)).isoformat()
+                if _latest_fetched_date:
+                    if _latest_fetched_date < _expected_auction_date:
+                        st.warning(
+                            f"수집은 완료됐지만 최신 경매일이 {_latest_fetched_date}입니다. "
+                            f"오늘 판매 참고가격에 필요한 {_expected_auction_date} 경매 데이터가 아직 없습니다. "
+                            "기존 가격 데이터는 유지했습니다."
+                        )
+                    else:
+                        st.success(
+                            f"{manual_result.get('message', '업데이트 완료')} "
+                            f"(최신 경매일: {_latest_fetched_date})"
+                        )
+                else:
+                    st.warning("수집 응답은 성공했지만 최신 경매일을 확인하지 못했습니다.")
                 st.rerun()
             else:
                 st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
@@ -2737,6 +2759,208 @@ st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리
 
 all_catalog = load_catalog()
 active_catalog = [x for x in all_catalog if x.get("active", True)]
+
+if ADMIN_MODE:
+    # ------------------------------------------------------------
+    # 시세 미제공 품목 엑셀 일괄 관리
+    # ------------------------------------------------------------
+    with st.expander("📥 시세 미제공 품목 엑셀 일괄 관리", expanded=True):
+        _manual_history_for_excel = load_manual_price_history()
+        _latest_manual_for_excel = {}
+        for _row in _manual_history_for_excel:
+            _n = str(_row.get("item", "")).strip()
+            _p = price_to_int(_row.get("price"))
+            if not _n or _p is None:
+                continue
+            _k = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
+            if _n not in _latest_manual_for_excel or _k >= _latest_manual_for_excel[_n][0]:
+                _latest_manual_for_excel[_n] = (_k, _row)
+        _latest_manual_for_excel = {k: v[1] for k, v in _latest_manual_for_excel.items()}
+
+        _missing_rows = []
+        for _entry in active_catalog:
+            _name = str(_entry.get("name", "")).strip()
+            if not _name:
+                continue
+            _mode = _entry.get("price_mode", "market")
+            _manual_now = _latest_manual_for_excel.get(_name)
+            _has_price = bool(_manual_now and price_to_int(_manual_now.get("price")))
+            if _mode in ("manual", "mixed") and not _has_price:
+                _is_missing = True
+            elif _mode == "market":
+                _rep = choose_representative_spec(_name)
+                _market_now = get_price_info(_name, _rep["grade"], _rep["unit"]) if _rep else None
+                _is_missing = not bool(_market_now and _market_now.get("current_price"))
+            else:
+                _is_missing = False
+            if _is_missing:
+                _missing_rows.append({
+                    "품목ID": str(_entry.get("id", "")),
+                    "품목명": _name,
+                    "카테고리": _entry.get("category", CATEGORY_MAP.get(_name, CATEGORY_LIST[0])),
+                    "규격/단위": _entry.get("unit", ""),
+                    "가격관리방식": _mode,
+                    "기준가격(원)": "",
+                    "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
+                    "공급처": _entry.get("supplier", ""),
+                })
+
+        st.caption("시장 시세가 없거나 직접관리 가격이 아직 등록되지 않은 활성 품목을 엑셀로 내려받아 한 번에 입력할 수 있습니다.")
+        st.metric("현재 시세 미제공 품목", f"{len(_missing_rows)}개")
+
+        _excel_columns = [
+            "품목ID", "품목명", "카테고리", "규격/단위", "가격관리방식",
+            "기준가격(원)", "가격적용일(YYYY-MM-DD)", "공급처",
+        ]
+        _export_df = pd.DataFrame(_missing_rows, columns=_excel_columns)
+        _instructions_df = pd.DataFrame([
+            ["작성 방법", "품목ID와 품목명은 수정하지 마세요. 기존 품목을 식별하는 데 사용합니다."],
+            ["카테고리", "앱에 등록된 카테고리 중 하나를 입력하세요."],
+            ["가격관리방식", "manual / mixed / market 중 하나를 입력하세요. 직접 가격 입력은 manual 또는 mixed를 사용하세요."],
+            ["기준가격(원)", "숫자만 입력하세요. 빈칸 또는 0이면 가격 이력을 추가하지 않습니다."],
+            ["가격적용일", "YYYY-MM-DD 형식으로 입력하세요."],
+            ["공급처", "선택 입력 항목입니다."],
+            ["업로드", "업로드 전 전체 행을 검증하며 오류가 있으면 아무것도 반영하지 않습니다."],
+        ], columns=["항목", "안내"])
+        _excel_buffer = io.BytesIO()
+        with pd.ExcelWriter(_excel_buffer, engine="openpyxl") as _writer:
+            _export_df.to_excel(_writer, index=False, sheet_name="시세미제공품목")
+            _instructions_df.to_excel(_writer, index=False, sheet_name="작성안내")
+            _ws = _writer.sheets["시세미제공품목"]
+            _ws.freeze_panes = "A2"
+            _ws.auto_filter.ref = _ws.dimensions
+            for _col_cells in _ws.columns:
+                _letter = _col_cells[0].column_letter
+                _max_len = max((len(str(c.value or "")) for c in _col_cells), default=10)
+                _ws.column_dimensions[_letter].width = min(max(_max_len + 3, 14), 32)
+            _ws2 = _writer.sheets["작성안내"]
+            _ws2.column_dimensions["A"].width = 18
+            _ws2.column_dimensions["B"].width = 90
+
+        st.download_button(
+            "📥 시세 미제공 품목 엑셀 다운로드",
+            data=_excel_buffer.getvalue(),
+            file_name=f"시세미제공품목_{dt.date.today().strftime('%Y%m%d')}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            disabled=not _missing_rows,
+            key="missing_price_excel_download",
+        )
+
+        _uploaded_excel = st.file_uploader(
+            "작성한 엑셀 파일 업로드",
+            type=["xlsx"],
+            key="missing_price_excel_upload",
+            help="앱에서 내려받은 엑셀 양식을 사용해 주세요.",
+        )
+        if _uploaded_excel is not None:
+            try:
+                _upload_df = pd.read_excel(_uploaded_excel, sheet_name="시세미제공품목", dtype={"품목ID": str, "품목명": str})
+                _required_cols = set(_excel_columns)
+                _missing_cols = sorted(_required_cols - set(_upload_df.columns))
+                if _missing_cols:
+                    st.error("엑셀 필수 열이 없습니다: " + ", ".join(_missing_cols))
+                else:
+                    _catalog_by_id = {str(x.get("id", "")): x for x in all_catalog if x.get("id")}
+                    _catalog_by_name = {str(x.get("name", "")).strip().casefold(): x for x in all_catalog if x.get("name")}
+                    _validated = []
+                    _errors = []
+                    for _idx, _excel_row in _upload_df.iterrows():
+                        _excel_line = int(_idx) + 2
+                        _item_id = str(_excel_row.get("품목ID", "") or "").strip()
+                        _item_name = str(_excel_row.get("품목명", "") or "").strip()
+                        if not _item_name or _item_name.lower() == "nan":
+                            _errors.append(f"{_excel_line}행: 품목명이 비어 있습니다.")
+                            continue
+                        _target = _catalog_by_id.get(_item_id) if _item_id and _item_id.lower() != "nan" else None
+                        if _target is None:
+                            _target = _catalog_by_name.get(_item_name.casefold())
+                        if _target is None or not _target.get("active", True):
+                            _errors.append(f"{_excel_line}행: 등록된 활성 품목을 찾을 수 없습니다 ({_item_name}).")
+                            continue
+                        _category = str(_excel_row.get("카테고리", "") or "").strip()
+                        if _category not in CATEGORY_LIST:
+                            _errors.append(f"{_excel_line}행: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
+                            continue
+                        _mode = str(_excel_row.get("가격관리방식", "manual") or "manual").strip().lower()
+                        if _mode not in ("manual", "mixed", "market"):
+                            _errors.append(f"{_excel_line}행: 가격관리방식은 manual, mixed, market 중 하나여야 합니다 ({_item_name}).")
+                            continue
+                        _unit = str(_excel_row.get("규격/단위", "") or "").strip()
+                        _supplier = str(_excel_row.get("공급처", "") or "").strip()
+                        _raw_price = _excel_row.get("기준가격(원)", 0)
+                        try:
+                            _price = 0 if pd.isna(_raw_price) or str(_raw_price).strip() == "" else int(float(_raw_price))
+                            if _price < 0:
+                                raise ValueError
+                        except Exception:
+                            _errors.append(f"{_excel_line}행: 기준가격은 0 이상의 숫자여야 합니다 ({_item_name}).")
+                            continue
+                        _raw_date = _excel_row.get("가격적용일(YYYY-MM-DD)", "")
+                        try:
+                            _price_date = dt.date.today() if pd.isna(_raw_date) or str(_raw_date).strip() == "" else pd.to_datetime(_raw_date, errors="raise").date()
+                        except Exception:
+                            _errors.append(f"{_excel_line}행: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
+                            continue
+                        if _price > 0 and _mode == "market":
+                            _errors.append(f"{_excel_line}행: {_item_name}에 직접 가격을 입력하려면 가격관리방식을 manual 또는 mixed로 설정하세요.")
+                            continue
+                        _validated.append({
+                            "target": _target, "name": _target.get("name", _item_name),
+                            "category": _category, "unit": _unit, "supplier": _supplier,
+                            "mode": _mode, "price": _price, "price_date": _price_date,
+                        })
+
+                    _seen_ids = [x["target"].get("id") for x in _validated]
+                    if len(_seen_ids) != len(set(_seen_ids)):
+                        _errors.append("같은 품목이 엑셀에 두 번 이상 들어 있습니다.")
+                    if _errors:
+                        st.error("업로드 검증에서 오류가 발견됐습니다. 아무 내용도 저장하지 않았습니다.")
+                        for _err in _errors[:30]:
+                            st.write("• " + _err)
+                    else:
+                        st.success(f"검증 완료: {len(_validated)}개 품목을 반영할 수 있습니다.")
+                        if st.button("검증된 품목 정보 일괄 반영", type="primary", key="apply_missing_price_excel"):
+                            _updated_catalog = list(all_catalog)
+                            _updated_ids = {str(x.get("id")) for x in _updated_catalog}
+                            _new_history = list(_manual_history_for_excel)
+                            _history_keys = {
+                                (str(x.get("item", "")), str(x.get("effective_date", "")), price_to_int(x.get("price")))
+                                for x in _new_history
+                            }
+                            _price_added = 0
+                            for _item in _validated:
+                                _target = next((x for x in _updated_catalog if x.get("id") == _item["target"].get("id")), None)
+                                if _target is None:
+                                    continue
+                                _target.update({
+                                    "category": _item["category"],
+                                    "unit": _item["unit"],
+                                    "supplier": _item["supplier"],
+                                    "price_mode": _item["mode"],
+                                    "updated_at": dt.datetime.now().isoformat(timespec="seconds"),
+                                })
+                                if _item["price"] > 0:
+                                    _key = (_item["name"], _item["price_date"].isoformat(), _item["price"])
+                                    if _key not in _history_keys:
+                                        _new_history.append({
+                                            "id": str(uuid.uuid4()), "item": _item["name"],
+                                            "price": _item["price"], "unit": _item["unit"],
+                                            "effective_date": _item["price_date"].isoformat(),
+                                            "supplier": _item["supplier"],
+                                            "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
+                                        })
+                                        _history_keys.add(_key)
+                                        _price_added += 1
+                            _saved_history = save_manual_price_history(_new_history)
+                            _saved_catalog = save_catalog(_updated_catalog) if _saved_history else False
+                            if _saved_history and _saved_catalog:
+                                st.success(f"일괄 반영 완료: 품목 정보 {len(_validated)}개 수정, 신규 가격 이력 {_price_added}건 추가.")
+                                st.rerun()
+                            else:
+                                st.error("저장 중 오류가 발생했습니다. 저장 상태를 관리자 화면에서 확인해 주세요.")
+            except Exception as exc:
+                st.error(f"엑셀 파일을 읽는 중 오류가 발생했습니다: {exc}")
 
 if ADMIN_MODE:
     with st.expander("➕ 새 품목 등록", expanded=False):
