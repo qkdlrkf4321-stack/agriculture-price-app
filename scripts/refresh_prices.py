@@ -169,6 +169,7 @@ def main():
     response_date_samples = {}
     invalid_reason_counts = {}
     invalid_row_samples = {}
+    expected_empty_api_days = []
 
     for day, day_rows in results_by_date.items():
         # 당일 가격은 공식 가락시장 OZ 보고서를 기준으로 반영합니다.
@@ -283,10 +284,25 @@ def main():
             )
             continue
 
-        # 기존 데이터가 있는데 API가 빈 결과를 주면 누락 가능성으로 보고 기존 날짜 보존
+        # 오늘 날짜는 서울시 API 경매 데이터가 아직 게시되지 않을 수 있습니다.
+        # 공식 가락시장 OZ 보고서가 이미 저장되어 있으면 이를 오늘의 기준 데이터로 유지합니다.
         if not day_rows and old_by_date.get(day):
+            previous_day_rows = old_by_date[day]
+            has_complete_official_report = (
+                day == now.date().isoformat()
+                and bool(previous_day_rows)
+                and all(
+                    str(row.get("PRICE_SOURCE", "")).strip() == "Garak official OZ report"
+                    for row in previous_day_rows
+                )
+            )
+            if has_complete_official_report:
+                new_by_date[day] = previous_day_rows
+                expected_empty_api_days.append(day)
+                continue
+
             validation_errors.append(
-                f"{day}: 기존 {len(old_by_date[day])}건이 있으나 API가 빈 결과를 반환"
+                f"{day}: 기존 {len(previous_day_rows)}건이 있으나 API가 빈 결과를 반환"
             )
             continue
 
@@ -364,7 +380,7 @@ def main():
 
     # 날짜별 신규 수집량 및 최종 저장량 집계
     fetched_counts = {
-        day: len(new_by_date.get(day, []))
+        day: (0 if day in expected_empty_api_days else len(new_by_date.get(day, [])))
         for day in sorted(successful_dates)
     }
     saved_counts = {}
@@ -413,6 +429,7 @@ def main():
         "failed_query_days": len(all_errors),
         "api_pending_dates": sorted(deferred_api_dates),
         "lookback_days": LOOKBACK_DAYS,
+        "api_empty_official_preserved_days": expected_empty_api_days,
         "daily_fetched_counts": fetched_counts,
         "api_response_date_counts": response_date_counts,
         "api_response_samples": response_date_samples,

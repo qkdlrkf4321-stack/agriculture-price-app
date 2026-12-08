@@ -140,6 +140,32 @@ def refresh_prices(force=False):
             if str(r.get("GET_DATE", "")) >= cutoff
             and str(r.get("P_PS_GUBUN", "")).strip() == "가락시장"
         ]
+
+        # 오늘 공식 OZ 보고서는 당일 API보다 먼저 게시될 수 있으므로,
+        # 수동 새로고침 시에도 기존의 공식 당일 데이터를 보존합니다.
+        official_today_rows_preserved = 0
+        today_text = now_kst.date().isoformat()
+        if DATA_FILE.exists():
+            try:
+                existing_rows = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+                if isinstance(existing_rows, list):
+                    official_today_rows = [
+                        r for r in existing_rows
+                        if str(r.get("GET_DATE", ""))[:10] == today_text
+                        and str(r.get("P_PS_GUBUN", "")).strip() == "가락시장"
+                        and str(r.get("PRICE_SOURCE", "")).strip() == "Garak official OZ report"
+                    ]
+                    if official_today_rows:
+                        rows = [
+                            r for r in rows
+                            if str(r.get("GET_DATE", ""))[:10] != today_text
+                        ]
+                        rows.extend(official_today_rows)
+                        official_today_rows_preserved = len(official_today_rows)
+            except Exception:
+                # 손상된 기존 파일을 근거로 신규 수집을 중단하지 않습니다.
+                official_today_rows_preserved = 0
+
         if not rows:
             detail = " | ".join(errors[:3]) if errors else "조회 날짜에 가락시장 데이터가 없습니다."
             raise RuntimeError(f"최근 15일 가락시장 가격 데이터가 0건입니다. 날짜별 API 조회 실패/빈 응답 확인: {detail}")
@@ -257,6 +283,7 @@ def refresh_prices(force=False):
             "api_pending_dates": api_pending_dates,
             "api_preserved_dates": sorted(set(preserved_api_dates)),
             "lookback_days": len(dates),
+            "official_today_rows_preserved": official_today_rows_preserved,
             "market_filter": "P_PS_GUBUN == 가락시장",
             "message": message,
             "diagnostic": f"가락시장 날짜별 조회 {len(dates)}일, 성공 {len(dates)-len(errors)}일, 저장 {len(rows):,}건, 오류 {len(errors)}건",
