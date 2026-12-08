@@ -1930,19 +1930,10 @@ if st.session_state.selected_item:
         unsafe_allow_html=True,
     )
 
-    _item_auction_text = (
-        info["date"].strftime("%Y.%m.%d")
-        if info and info.get("date") is not None
-        else latest_auction_text
-    )
-    st.caption(
-        f"{sales_date_text} 판매 기준 · "
-        f"{_item_auction_text} 저녁 경매 기준"
-    )
-
     catalog_items = load_catalog()
     custom_item = next((x for x in catalog_items if x.get("name") == selected_item), None)
     if custom_item and custom_item.get("price_mode") == "manual":
+        st.caption(f"{sales_date_text} 판매 기준 · {latest_auction_text} 저녁 경매 기준")
         st.caption(f"{custom_item.get('category', '기타')} · 직접 입력 관리 가격 · 규격 {custom_item.get('unit', '-')} · 공급처 {custom_item.get('supplier', '-') or '-'}")
         current_manual = get_manual_current_price(selected_item)
         if current_manual:
@@ -2090,6 +2081,12 @@ if st.session_state.selected_item:
     if info is None:
         st.warning("선택한 규격의 가격 데이터가 없습니다.")
         st.stop()
+
+    _item_auction_text = info["date"].strftime("%Y.%m.%d")
+    st.caption(
+        f"{sales_date_text} 판매 기준 · "
+        f"{_item_auction_text} 저녁 경매 기준"
+    )
 
     st.markdown(
         f'<div class="detail-price">{format_price(info["current_price"])}</div>',
