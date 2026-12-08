@@ -3196,32 +3196,6 @@ if ADMIN_MODE:
                 _cell.fill = PatternFill("solid", fgColor="24476B")
                 _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             _ws.row_dimensions[1].height = 34
-            _last_row = max(2, len(_all_export_rows) + 1)
-            _category_dv = DataValidation(
-                type="list",
-                formula1='"' + ",".join(CATEGORY_LIST) + '"',
-                allow_blank=False,
-            )
-            _category_dv.error = "목록에서 카테고리를 선택해 주세요."
-            _category_dv.errorTitle = "카테고리 입력 오류"
-            _category_dv.showErrorMessage = True
-            _mode_dv = DataValidation(
-                type="list",
-                formula1='"시장시세 자동 연동,직접 단가 관리,시장시세 + 직접단가 혼합"',
-                allow_blank=False,
-            )
-            _mode_dv.error = "목록에서 가격관리방식을 선택해 주세요."
-            _mode_dv.errorTitle = "가격관리방식 입력 오류"
-            _mode_dv.showErrorMessage = True
-            _price_dv = DataValidation(
-                type="decimal",
-                operator="greaterThanOrEqual",
-                formula1="0",
-                allow_blank=True,
-            )
-            _price_dv.error = "0 이상의 숫자를 입력해 주세요."
-            _price_dv.errorTitle = "가격 입력 오류"
-            _price_dv.showErrorMessage = True
             for _sheet in (_ws, _new_ws):
                 _sheet.freeze_panes = "A2"
                 _sheet.auto_filter.ref = _sheet.dimensions
@@ -3230,6 +3204,32 @@ if ADMIN_MODE:
                     _cell.fill = PatternFill("solid", fgColor="24476B")
                     _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
                 _sheet.row_dimensions[1].height = 34
+                # 각 워크시트에는 별도의 DataValidation 객체를 생성해야 범위가 서로 섞이지 않습니다.
+                _category_dv = DataValidation(
+                    type="list",
+                    formula1='"' + ",".join(CATEGORY_LIST) + '"',
+                    allow_blank=False,
+                )
+                _category_dv.error = "목록에서 카테고리를 선택해 주세요."
+                _category_dv.errorTitle = "카테고리 입력 오류"
+                _category_dv.showErrorMessage = True
+                _mode_dv = DataValidation(
+                    type="list",
+                    formula1='"시장시세 자동 연동,직접 단가 관리,시장시세 + 직접단가 혼합"',
+                    allow_blank=False,
+                )
+                _mode_dv.error = "목록에서 가격관리방식을 선택해 주세요."
+                _mode_dv.errorTitle = "가격관리방식 입력 오류"
+                _mode_dv.showErrorMessage = True
+                _price_dv = DataValidation(
+                    type="decimal",
+                    operator="greaterThanOrEqual",
+                    formula1="0",
+                    allow_blank=True,
+                )
+                _price_dv.error = "0 이상의 숫자를 입력해 주세요."
+                _price_dv.errorTitle = "가격 입력 오류"
+                _price_dv.showErrorMessage = True
                 _sheet.add_data_validation(_category_dv)
                 _sheet.add_data_validation(_mode_dv)
                 _sheet.add_data_validation(_price_dv)
@@ -3248,11 +3248,11 @@ if ADMIN_MODE:
                     elif _header in ("직접관리 가격(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
                         for _cell in _col_cells[1:]:
                             _cell.fill = PatternFill("solid", fgColor="FFF5D6")
-            for _row_num in range(2, _last_row + 1):
-                _ws.cell(_row_num, 5).number_format = '#,##0"원"'
-                _ws.cell(_row_num, 6).number_format = '#,##0'
-                _ws.cell(_row_num, 10).number_format = '#,##0"원"'
-                _ws.cell(_row_num, 7).number_format = "yyyy-mm-dd"
+                for _row_num in range(2, _sheet_last_row + 1):
+                    _sheet.cell(_row_num, 5).number_format = '#,##0"원"'
+                    _sheet.cell(_row_num, 6).number_format = '#,##0'
+                    _sheet.cell(_row_num, 10).number_format = '#,##0"원"'
+                    _sheet.cell(_row_num, 7).number_format = "yyyy-mm-dd"
             _ws2 = _writer.sheets["작성안내"]
             _ws2.column_dimensions["A"].width = 24
             _ws2.column_dimensions["B"].width = 105
