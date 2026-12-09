@@ -606,18 +606,21 @@ def render_floating_quote_cart():
                         )
                         row["quantity"] = int(quantity)
                     with row_cols[2]:
-                        if st.button(
-                            "✕",
-                            key=f"floating_quote_remove_{line_id}",
-                            help="품목 삭제",
-                            use_container_width=True,
-                        ):
-                            st.session_state.quote_cart = [
-                                entry for entry in st.session_state.quote_cart
-                                if str(entry.get("line_id", "")) != line_id
-                            ]
-                            st.session_state.pop(qty_key, None)
-                            st.rerun(scope="fragment")
+                        # ASCII X를 사용해 모바일 브라우저/폰트에 관계없이 삭제 표시를 확실히 보여줍니다.
+                        _remove_key = re.sub(r"[^0-9A-Za-z_-]", "_", line_id)
+                        with st.container(key=f"quote_cart_remove_action_{_remove_key}"):
+                            if st.button(
+                                "X",
+                                key=f"floating_quote_remove_{line_id}",
+                                help="이 품목을 장바구니에서 삭제",
+                                use_container_width=True,
+                            ):
+                                st.session_state.quote_cart = [
+                                    entry for entry in st.session_state.quote_cart
+                                    if str(entry.get("line_id", "")) != line_id
+                                ]
+                                st.session_state.pop(qty_key, None)
+                                st.rerun(scope="fragment")
 
                     st.markdown('<div class="quote-cart-row-line"></div>', unsafe_allow_html=True)
 
@@ -1919,12 +1922,35 @@ div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
         padding:2px 3px !important;
         font-size:12px !important;
     }
-    div[data-testid="stPopoverBody"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:last-child div[data-testid="stButton"] button {
+    div[data-testid="stPopoverBody"] [class*="st-key-quote_cart_remove_action_"] div[data-testid="stButton"] button {
+        display:flex !important;
+        align-items:center !important;
+        justify-content:center !important;
         width:36px !important;
         min-width:36px !important;
+        max-width:36px !important;
+        height:36px !important;
         min-height:36px !important;
         padding:0 !important;
-        border-radius:9px !important;
+        border:2px solid #e11d48 !important;
+        border-radius:50% !important;
+        background:#fff1f2 !important;
+        color:#be123c !important;
+        -webkit-text-fill-color:#be123c !important;
+        box-shadow:none !important;
+        font-family:Arial, sans-serif !important;
+        font-size:17px !important;
+        font-weight:900 !important;
+        line-height:1 !important;
+    }
+    div[data-testid="stPopoverBody"] [class*="st-key-quote_cart_remove_action_"] div[data-testid="stButton"] button p,
+    div[data-testid="stPopoverBody"] [class*="st-key-quote_cart_remove_action_"] div[data-testid="stButton"] button span {
+        color:#be123c !important;
+        -webkit-text-fill-color:#be123c !important;
+        font-family:Arial, sans-serif !important;
+        font-size:17px !important;
+        font-weight:900 !important;
+        line-height:1 !important;
     }
     div[data-testid="stPopoverBody"] .quote-cart-row-line {
         margin:1px 0 3px !important;
@@ -1944,8 +1970,8 @@ div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
 .st-key-floating_quote_dock [data-testid="stPopover"] {
     width:100% !important;
 }
-.st-key-floating_quote_dock [data-testid="stPopover"] > button,
-.st-key-floating_quote_dock [data-testid="stPopover"] button {
+/* 플로팅 장바구니를 여는 바깥 버튼에만 노란색 디자인을 적용 */
+.st-key-floating_quote_dock [data-testid="stPopover"] > button {
     width:100% !important;
     min-height:54px !important;
     border:1.5px solid #d9a900 !important;
@@ -1964,8 +1990,7 @@ div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
         width:148px !important;
         max-width:calc(100vw - 22px) !important;
     }
-    .st-key-floating_quote_dock [data-testid="stPopover"] > button,
-    .st-key-floating_quote_dock [data-testid="stPopover"] button {
+    .st-key-floating_quote_dock [data-testid="stPopover"] > button {
         min-height:48px !important;
         border-radius:14px !important;
         font-size:12px !important;
