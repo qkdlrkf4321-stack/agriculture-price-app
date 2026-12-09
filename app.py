@@ -3868,21 +3868,129 @@ st.markdown("""<style>
 
 </style>""", unsafe_allow_html=True)
 
-# 라이트 모드 모바일 카테고리 버튼: 기존 공통 스타일의 흰색 글씨를 진한 글씨로 덮어씁니다.
-# 선택된 버튼(kind="primary")의 빨간 배경/흰 글씨와 다크 모드 스타일은 그대로 유지합니다.
+# 라이트 모드 가독성 보정: 카테고리·상품카드·주문 버튼의 경계를 분명하게 표시합니다.
+# 다크 모드는 기존 테마 색상과 디자인을 그대로 유지합니다.
 _current_theme_type = getattr(getattr(st.context, "theme", None), "type", None)
 if _current_theme_type == "light":
     st.markdown(
         """
         <style>
+        /* 라이트 모드에서는 주요 품목 영역의 경계를 한 단계 선명하게 */
+        .st-key-produce_section {
+          border: 2px solid #d2dae3 !important;
+          box-shadow: 0 5px 18px rgba(15, 23, 42, .07) !important;
+        }
+        .st-key-produce_section .mobile-produce-card {
+          border: 2px solid #b4bfcb !important;
+          box-shadow: 0 2px 7px rgba(31, 41, 55, .09) !important;
+        }
+
+        /* 카테고리 전체를 연한 패널로 묶어 각 버튼의 구분을 쉽게 합니다. */
+        .st-key-produce_section .st-key-mobile_category_tabs,
+        .st-key-produce_section .st-key-category_button_group {
+          background: #f7f9fc !important;
+          border: 1.5px solid #d1dae4 !important;
+          border-radius: 14px !important;
+          padding: 10px !important;
+          margin: 8px 0 12px !important;
+        }
+
+        /* 선택되지 않은 카테고리: 어두운 글씨 + 분명한 테두리 + 밝은 배경 */
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]),
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) {
+          background: #ffffff !important;
+          border: 2px solid #8997a7 !important;
+          border-radius: 11px !important;
+          color: #263445 !important;
+          -webkit-text-fill-color: #263445 !important;
+          box-shadow: 0 2px 0 rgba(38, 52, 69, .08) !important;
+          font-weight: 850 !important;
+        }
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) p,
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) div,
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) span,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) div,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span {
+          color: #263445 !important;
+          -webkit-text-fill-color: #263445 !important;
+          font-weight: 850 !important;
+        }
+
+        /* 선택된 카테고리: 기존 붉은 강조를 더 선명하게 */
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"],
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] {
+          background: #c9364e !important;
+          border: 2px solid #a9233b !important;
+          border-radius: 11px !important;
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          box-shadow: 0 2px 0 rgba(91, 20, 34, .18) !important;
+          font-weight: 900 !important;
+        }
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] p,
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] div,
+        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] span,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] p,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] div,
+        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] span {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          font-weight: 900 !important;
+        }
+
+        /* 상품별 장바구니/상세 버튼도 얇은 테두리 대신 확실한 버튼 형태로 */
+        .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
+          background: #f8fafc !important;
+          border: 2px solid #9aa7b5 !important;
+          border-radius: 10px !important;
+          color: #263445 !important;
+          -webkit-text-fill-color: #263445 !important;
+          box-shadow: 0 2px 0 rgba(38, 52, 69, .08) !important;
+          font-weight: 850 !important;
+        }
+        .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button p,
+        .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button span {
+          color: #263445 !important;
+          -webkit-text-fill-color: #263445 !important;
+          font-weight: 850 !important;
+        }
+
+        /* 키보드/터치 포커스도 분명하게 표시 */
+        .st-key-produce_section .st-key-mobile_category_tabs button:focus-visible,
+        .st-key-produce_section .st-key-category_button_group button:focus-visible,
+        .st-key-produce_section [class*="st-key-product_actions_"] button:focus-visible {
+          outline: 3px solid #2563eb !important;
+          outline-offset: 2px !important;
+        }
+
         @media (max-width: 768px) {
-          /* 선택된 카테고리(primary)는 흰 글씨를 유지하고, 나머지 상품/카테고리 버튼은 진한 글씨 */
-          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]),
-          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) p,
-          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) div,
-          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) span {
-            color: #263445 !important;
-            -webkit-text-fill-color: #263445 !important;
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button {
+            min-height: 58px !important;
+            border-width: 2px !important;
+            font-size: 14px !important;
+          }
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button p,
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button span {
+            font-size: 14px !important;
+            line-height: 1.3 !important;
+          }
+          .st-key-produce_section .mobile-produce-card {
+            border-width: 2px !important;
+            border-radius: 14px !important;
+          }
+          .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
+            min-height: 46px !important;
+            border-width: 2px !important;
+            font-size: 13px !important;
+          }
+        }
+
+        @media (min-width: 769px) {
+          .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button {
+            min-height: 46px !important;
+            border-width: 2px !important;
+            font-size: 14px !important;
           }
         }
         </style>
