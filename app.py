@@ -2982,7 +2982,7 @@ with st.container(key="produce_section"):
     if category_filter == "과일":
         st.caption(
             "가락시장 공식 데이터의 품목명·등급·규격이 확인되는 경우에만 가격을 연결합니다. "
-            "품종이 다른 과일 가격은 임의に 합산하지 않습니다."
+            "품종이 다른 과일 가격은 임의로 합산하지 않습니다."
         )
 
     if category_filter != "전체":
