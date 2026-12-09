@@ -18,6 +18,11 @@
 - `admin_password`: 관리자 메뉴 로그인 비밀번호
 - `SUPABASE_URL`: Supabase 프로젝트 URL
 - `SUPABASE_SECRET_KEY`: 서버에서만 사용하는 Supabase Secret key
+- `NHN_USER_ACCESS_KEY_ID`: NHN Cloud API Security Settings에서 만든 User Access Key ID
+- `NHN_SECRET_ACCESS_KEY`: 위 User Access Key의 Secret Access Key
+- `NHN_NOTIFICATION_HUB_APP_KEY`: NHN Cloud Notification Hub 프로젝트 AppKey
+- `NHN_ALIMTALK_SENDER_KEY`: NHN에 등록·활성화한 풍경농산 카카오톡 채널 발신키
+- `NHN_ALIMTALK_TEMPLATE_ID`: 카카오 검수가 승인된 NORMAL 알림톡 견적 회신 템플릿 ID
 
 ### GitHub Actions Repository Secret
 
@@ -53,6 +58,20 @@
 - 화면에 표시되는 시세는 참고 경락가이며 확정 납품 단가가 아닙니다. 실제 견적은 담당자 확인 후 회신합니다.
 - 개인정보 보유기간 안내는 견적 처리 완료 후 1년으로 설정되어 있습니다. 실제 운영 전 사업자/운영자 명칭, 개인정보 보호 담당 연락처, 보유기간 및 파기 절차를 사업 운영 기준에 맞게 최종 확인해야 합니다. 현재 코드에는 만료 데이터 자동 파기 스케줄이 포함되어 있지 않습니다.
 - 광고 수신 동의는 현재 접수 시점의 동의 여부와 문구 버전을 기록합니다. 카카오톡/SMS 광고 발송 자동화 및 수신 철회 관리 기능은 별도 구현이 필요합니다.
+
+
+## NHN Cloud 알림톡 견적 회신
+
+- 견적 회신은 고객이 직접 요청한 건에 한해 정보성 알림톡(NORMAL)으로 1회 발송합니다. 광고·할인·다른 품목 홍보는 해당 템플릿에 넣지 않습니다.
+- NHN Cloud Notification Hub REST API를 사용합니다. User Access Key ID/Secret Access Key로 OAuth Bearer token을 발급하고, Notification Hub AppKey·발신키·승인된 템플릿 ID를 사용합니다.
+- NHN Cloud 콘솔에서 Notification Hub를 활성화하고 풍경농산 카카오톡 채널 발신 프로필을 등록·활성화하세요. 이어서 docs/nhn-alimtalk-quote-template.md의 견적 회신 문구를 템플릿으로 등록해 카카오 검수 승인을 받아야 합니다.
+- NHN Cloud API Security Settings에서 User Access Key ID/Secret Access Key를 발급하세요. Secret Access Key는 발급 직후만 확인할 수 있으므로 안전하게 보관하세요.
+- 위 5개 설정값은 GitHub가 아닌 Streamlit Community Cloud > Manage app > Settings > Secrets에만 등록합니다. 앱은 키 값을 화면에 표시하지 않습니다.
+- 최초 1회 Supabase SQL Editor에서 supabase/quote_alimtalk.sql을 실행하세요. 기존 quote_requests 테이블에 알림톡 상태 컬럼을 추가하고 quote_message_logs 발송 이력 테이블을 생성합니다.
+- 관리자 견적 화면에서 실제 단가 입력·저장 후 '카카오 알림톡 발송'을 누르면 승인 템플릿으로 1건을 요청합니다. 고객이 요청한 견적 회신이므로 마케팅 수신 동의 여부와는 분리하며, 수탁자 NHN Cloud와 위탁 업무를 개인정보 수집·이용 안내에 표시합니다.
+- 상태 'accepted'는 NHN Cloud가 발송 요청을 접수했다는 뜻이며, 고객 단말 최종 도착을 뜻하지 않습니다. 'unknown'은 네트워크 응답이 불확실하므로 NHN 발송 내역을 확인하기 전에는 재발송하지 않습니다.
+- 현재 자동 SMS 대체 발송과 실제 배송결과 웹훅은 포함하지 않습니다. API 접수 결과·메시지 ID·실패/불확실 상태를 Supabase에 기록합니다.
+- 카카오 검수 승인 여부와 NHN Cloud 요금은 콘솔/계약에서 확인한 뒤 운영을 시작하세요. 실제 메시지 단가는 사용량·계약 조건을 확인해야 하며 저장소에는 고정 가격을 기재하지 않습니다.
 
 ## Supabase 데이터 보호
 
