@@ -449,6 +449,70 @@ def supabase_request(method, path="", *, params=None, payload=None, prefer=None)
         return []
 
 
+# 비회원 견적 요청 동의 문구 버전: 고객이 동의한 당시 안내 문구를 DB에 함께 보관합니다.
+QUOTE_PRIVACY_NOTICE_VERSION = "quote-privacy-v1-2026-12"
+QUOTE_MARKETING_NOTICE_VERSION = "quote-marketing-v1-2026-12"
+QUOTE_PRIVACY_NOTICE = (
+    "목적: 견적 요청 응대, 품목·수량·납품 일정 확인, 상담 및 문의 이력 관리. "
+    "항목: 상호명, 담당자명(선택), 전화번호, 희망 납품일(선택), 배송지 및 요청사항(선택), "
+    "견적 요청 품목·등급·규격·수량. 보유기간: 견적 문의 처리 완료 후 1년. "
+    "동의를 거부할 수 있으나, 필수 정보 수집·이용에 동의하지 않으면 견적 접수가 어렵습니다."
+)
+QUOTE_MARKETING_NOTICE = (
+    "선택 동의한 채널로 농산물·상품 안내, 할인 및 행사 등 광고성 정보를 전송합니다. "
+    "카카오톡과 문자 수신 동의는 각각 별도로 선택할 수 있으며, 동의하지 않아도 견적 요청에는 영향이 없습니다. "
+    "수신 동의는 추후 철회할 수 있습니다."
+)
+
+
+def add_to_quote_cart(item, grade="", unit="", reference_price=None,
+                      reference_date="", reference_type="가락시장 참고 경락가"):
+    """비회원 세션 장바구니에 품목을 추가합니다. 판매 확정가격으로 취급하지 않습니다."""
+    if "quote_cart" not in st.session_state:
+        st.session_state.quote_cart = []
+    cart = st.session_state.quote_cart
+    match = next(
+        (row for row in cart
+         if row.get("item") == item
+         and row.get("grade", "") == (grade or "")
+         and row.get("unit", "") == (unit or "")),
+        None,
+    )
+    if match:
+        match["quantity"] = int(match.get("quantity", 1)) + 1
+        if reference_price is not None:
+            match["reference_price"] = price_to_int(reference_price)
+            match["reference_date"] = reference_date or ""
+            match["reference_type"] = reference_type
+    else:
+        cart.append({
+            "line_id": str(uuid.uuid4()),
+            "item": str(item),
+            "grade": str(grade or ""),
+            "unit": str(unit or ""),
+            "quantity": 1,
+            "reference_price": price_to_int(reference_price),
+            "reference_date": str(reference_date or ""),
+            "reference_type": str(reference_type or ""),
+        })
+
+
+def save_quote_request_to_supabase(payload):
+    """비회원 견적 요청을 서버 전용 Supabase Secret Key로만 저장합니다."""
+    url, secret = get_supabase_config()
+    if not url or not secret:
+        raise RuntimeError("Supabase 서버 설정이 없습니다.")
+    rows = supabase_request(
+        "POST",
+        "quote_requests",
+        payload=payload,
+        prefer="return=representation",
+    )
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("견적 접수 결과를 확인할 수 없습니다.")
+    return rows[0]
+
+
 def purchase_record_to_db(record):
     """purchase_records 테이블에 실제 존재하는 컬럼만 전송합니다."""
     fields = (
@@ -1924,6 +1988,201 @@ if "selected_item" not in st.session_state:
 
 if "show_purchase_dashboard" not in st.session_state:
     st.session_state.show_purchase_dashboard = False
+if "quote_cart" not in st.session_state:
+    st.session_state.quote_cart = []
+if "show_quote_cart" not in st.session_state:
+    st.session_state.show_quote_cart = False
+if "quote_submitted_code" not in st.session_state:
+    st.session_state.quote_submitted_code = ""
+
+
+# ============================================================
+# 비회원 장바구니 / 견적 요청
+# ============================================================
+
+if st.session_state.show_quote_cart:
+    st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
+    st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
+
+    if st.session_state.quote_submitted_code:
+        st.success("견적 요청이 접수되었습니다.")
+        st.markdown("### 접수번호")
+        st.code(st.session_state.quote_submitted_code, language=None)
+        st.write("담당자가 품목과 수량을 확인한 뒤 전화 또는 요청하신 연락 방법으로 안내합니다.")
+        st.info("화면에 표시된 가락시장 가격은 참고 경락가이며, 실제 납품 단가와 주문 확정 금액은 담당자 확인 후 안내됩니다.")
+        if st.button("시세 화면으로 돌아가기", type="primary", use_container_width=True):
+            st.session_state.show_quote_cart = False
+            st.session_state.quote_submitted_code = ""
+            st.rerun()
+        st.stop()
+
+    if not st.session_state.quote_cart:
+        st.info("장바구니가 비어 있습니다. 품목 화면에서 원하는 농산물을 담아 주세요.")
+        if st.button("품목 화면으로 돌아가기", type="primary", use_container_width=True):
+            st.session_state.show_quote_cart = False
+            st.rerun()
+        st.stop()
+
+    st.markdown("#### 담은 품목")
+    remove_line_id = None
+    for _cart_row in list(st.session_state.quote_cart):
+        _cart_line_key = str(_cart_row.get("line_id", ""))
+        _qty_key = f"quote_cart_qty_{_cart_line_key}"
+        if _qty_key not in st.session_state:
+            st.session_state[_qty_key] = int(_cart_row.get("quantity", 1) or 1)
+        _cart_cols = st.columns([4.2, 1.2, 0.8])
+        with _cart_cols[0]:
+            st.markdown(f"**{_cart_row.get('item', '')}**")
+            _spec_text = " · ".join(x for x in [
+                _cart_row.get("grade", ""), _cart_row.get("unit", "")
+            ] if x) or "등급·규격 협의"
+            st.caption(_spec_text)
+            _ref_price = _cart_row.get("reference_price")
+            if _ref_price:
+                st.caption(
+                    f"{_cart_row.get('reference_type', '시장 참고 시세')} "
+                    f"{format_price(_ref_price)}"
+                    + (f" · 기준일 {_cart_row.get('reference_date')}" if _cart_row.get("reference_date") else "")
+                )
+            else:
+                st.caption("참고가격 없음 · 담당자 확인 필요")
+        with _cart_cols[1]:
+            _new_qty = st.number_input(
+                "수량",
+                min_value=1,
+                max_value=99999,
+                step=1,
+                key=_qty_key,
+            )
+            _cart_row["quantity"] = int(_new_qty)
+        with _cart_cols[2]:
+            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+            if st.button("삭제", key=f"quote_cart_remove_{_cart_line_key}", use_container_width=True):
+                remove_line_id = _cart_line_key
+        st.divider()
+
+    if remove_line_id:
+        st.session_state.quote_cart = [
+            row for row in st.session_state.quote_cart
+            if str(row.get("line_id", "")) != remove_line_id
+        ]
+        st.rerun()
+
+    st.caption("참고 시세는 견적 확정가격이 아닙니다. 실제 공급가격·재고·배송 조건은 접수 후 확인합니다.")
+
+    st.markdown("#### 고객 정보")
+    with st.form("guest_quote_request_form", clear_on_submit=False):
+        _quote_company = st.text_input("상호명 *", max_chars=100, placeholder="예: 행복식자재")
+        _quote_contact = st.text_input("담당자명 (선택)", max_chars=50, placeholder="담당자 성함")
+        _quote_phone = st.text_input("연락처 *", max_chars=20, placeholder="010-0000-0000")
+        _quote_delivery_date = st.date_input(
+            "희망 납품일 (선택)",
+            value=None,
+            key="quote_delivery_date_input",
+        )
+        _quote_delivery_address = st.text_input(
+            "배송지 / 납품지 (선택)",
+            max_chars=300,
+            placeholder="주소 또는 납품 장소",
+        )
+        _quote_note = st.text_area(
+            "요청사항 (선택)",
+            max_chars=1000,
+            placeholder="원하는 규격, 포장, 납품 시간 등 전달할 내용을 적어주세요.",
+        )
+
+        st.markdown("**개인정보 수집·이용 동의 (필수)**")
+        st.caption(QUOTE_PRIVACY_NOTICE)
+        _quote_privacy_ok = st.checkbox(
+            "견적 요청을 위한 개인정보 수집·이용에 동의합니다. (필수)",
+            key="quote_privacy_consent",
+        )
+
+        st.markdown("**광고성 정보 수신 동의 (선택)**")
+        st.caption(QUOTE_MARKETING_NOTICE)
+        _quote_kakao_ok = st.checkbox(
+            "카카오톡으로 상품·시세·행사 안내 받기 (선택)",
+            key="quote_marketing_kakao",
+        )
+        _quote_sms_ok = st.checkbox(
+            "문자(SMS)로 상품·시세·행사 안내 받기 (선택)",
+            key="quote_marketing_sms",
+        )
+        _quote_submitted = st.form_submit_button(
+            "견적 요청 보내기",
+            type="primary",
+            use_container_width=True,
+        )
+
+    if _quote_submitted:
+        _company_clean = _quote_company.strip()
+        _phone_digits = re.sub(r"\D", "", _quote_phone or "")
+        _now_quote = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+        if not _company_clean:
+            st.error("상호명을 입력해 주세요.")
+        elif not re.fullmatch(r"01[016789]\d{7,8}", _phone_digits):
+            st.error("휴대전화 번호를 확인해 주세요. 예: 010-0000-0000")
+        elif not _quote_privacy_ok:
+            st.error("견적 요청을 접수하려면 필수 개인정보 수집·이용 동의가 필요합니다.")
+        elif not st.session_state.quote_cart:
+            st.error("장바구니에 품목을 한 개 이상 담아 주세요.")
+        elif st.session_state.get("quote_submission_lock", False):
+            st.warning("이미 접수 중입니다. 중복으로 보내지 않도록 잠시 후 확인해 주세요.")
+        else:
+            _phone_formatted = (
+                f"{_phone_digits[:3]}-{_phone_digits[3:7]}-{_phone_digits[7:]}"
+                if len(_phone_digits) == 11
+                else f"{_phone_digits[:3]}-{_phone_digits[3:6]}-{_phone_digits[6:]}"
+            )
+            _quote_code = f"Q{_now_quote.strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+            _quote_items = []
+            for _row in st.session_state.quote_cart:
+                _quote_items.append({
+                    "item": str(_row.get("item", ""))[:100],
+                    "grade": str(_row.get("grade", ""))[:20],
+                    "unit": str(_row.get("unit", ""))[:100],
+                    "quantity": max(1, min(99999, int(_row.get("quantity", 1) or 1))),
+                    "reference_price": price_to_int(_row.get("reference_price")),
+                    "reference_date": str(_row.get("reference_date", ""))[:10],
+                    "reference_type": str(_row.get("reference_type", ""))[:80],
+                })
+            _quote_payload = {
+                "quote_code": _quote_code,
+                "company_name": _company_clean,
+                "contact_name": _quote_contact.strip()[:50],
+                "phone": _phone_formatted,
+                "delivery_date": _quote_delivery_date.isoformat() if _quote_delivery_date else None,
+                "delivery_address": _quote_delivery_address.strip()[:300],
+                "request_note": _quote_note.strip()[:1000],
+                "items": _quote_items,
+                "privacy_consent": True,
+                "privacy_notice_version": QUOTE_PRIVACY_NOTICE_VERSION,
+                "privacy_notice_text": QUOTE_PRIVACY_NOTICE,
+                "privacy_consent_at": _now_quote.isoformat(),
+                "marketing_kakao_consent": bool(_quote_kakao_ok),
+                "marketing_kakao_consent_at": _now_quote.isoformat() if _quote_kakao_ok else None,
+                "marketing_sms_consent": bool(_quote_sms_ok),
+                "marketing_sms_consent_at": _now_quote.isoformat() if _quote_sms_ok else None,
+                "marketing_notice_version": QUOTE_MARKETING_NOTICE_VERSION,
+                "marketing_notice_text": QUOTE_MARKETING_NOTICE,
+                "status": "new",
+            }
+            st.session_state.quote_submission_lock = True
+            try:
+                save_quote_request_to_supabase(_quote_payload)
+                st.session_state.quote_submitted_code = _quote_code
+                st.session_state.quote_cart = []
+                st.rerun()
+            except Exception:
+                st.session_state.quote_submission_lock = False
+                st.error("견적 요청 저장에 실패했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주세요.")
+                if ADMIN_MODE:
+                    st.caption("관리자 확인: Supabase의 quote_requests 테이블과 schema.sql 적용 여부를 확인해 주세요.")
+
+    if st.button("← 품목 화면으로 돌아가기", key="quote_cart_back"):
+        st.session_state.show_quote_cart = False
+        st.rerun()
+    st.stop()
 
 
 # ============================================================
@@ -2149,6 +2408,16 @@ if st.session_state.selected_item:
             hist_df = pd.DataFrame(history).sort_values("effective_date", ascending=False)
             hist_df["가격"] = hist_df["price"].apply(format_price)
             st.dataframe(hist_df[["effective_date", "가격", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
+        if st.button("🛒 견적 장바구니에 담기", key=f"quote_add_manual_{selected_item}", use_container_width=True):
+            add_to_quote_cart(
+                selected_item,
+                "",
+                custom_item.get("unit", ""),
+                current_manual.get("price") if current_manual else None,
+                current_manual.get("effective_date", "") if current_manual else "",
+                "직접관리 기준가격",
+            )
+            st.success(f"{selected_item}을(를) 장바구니에 담았습니다.")
         st.divider()
         st.subheader("💰 실제 구매가격 기록")
         manual_purchase = st.number_input("구매가격 (원)", min_value=0, step=100, key=f"manual_purchase_{selected_item}")
@@ -2281,6 +2550,16 @@ if st.session_state.selected_item:
         f'<div class="detail-price">{format_price(info["current_price"])}</div>',
         unsafe_allow_html=True,
     )
+    if st.button("🛒 선택한 등급·규격 장바구니에 담기", key=f"quote_add_detail_{selected_item}_{selected_grade}_{selected_unit}", type="primary", use_container_width=True):
+        add_to_quote_cart(
+            selected_item,
+            selected_grade,
+            selected_unit,
+            info.get("current_price"),
+            info["date"].strftime("%Y-%m-%d"),
+            "가락시장 참고 경락가",
+        )
+        st.success(f"{selected_item}을(를) 장바구니에 담았습니다.")
 
     if info["previous_change"] is not None:
         change = info["previous_change"]
@@ -2714,6 +2993,18 @@ st.markdown(
     f'</div>',
     unsafe_allow_html=True,
 )
+
+if st.button(
+    f"🛒 장바구니 / 견적 요청하기 ({len(st.session_state.quote_cart)}종)",
+    key="open_guest_quote_cart",
+    type="primary",
+    use_container_width=True,
+):
+    st.session_state.show_quote_cart = True
+    st.session_state.quote_submitted_code = ""
+    st.session_state.selected_item = None
+    st.session_state.show_purchase_dashboard = False
+    st.rerun()
 
 st.markdown(
     '<div class="info-box">💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. 휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
@@ -3160,9 +3451,36 @@ with st.container(key="produce_section"):
                     f'<div class="mobile-produce-change">{change_text}</div></div></div>',
                     unsafe_allow_html=True,
                 )
-                if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
-                    st.session_state.selected_item = item
-                    st.rerun()
+                _cart_grade = (
+                    "" if custom_item else
+                    (representative.get("grade", "") if representative else "")
+                )
+                _cart_unit = (
+                    str(custom_item.get("unit", "") or "") if custom_item else
+                    (representative.get("unit", "") if representative else "")
+                )
+                _cart_reference_date = (
+                    current_manual.get("effective_date", "")
+                    if custom_item and current_manual else
+                    (info["date"].strftime("%Y-%m-%d") if info else "")
+                )
+                _cart_reference_type = "직접관리 기준가격" if custom_item else "가락시장 참고 경락가"
+                _action_cols = st.columns(2)
+                with _action_cols[0]:
+                    if st.button("🛒 장바구니 담기", key=f"quote_add_{re.sub(r'[^0-9A-Za-z가-힣_-]', '_', item)}", use_container_width=True):
+                        add_to_quote_cart(
+                            item,
+                            _cart_grade,
+                            _cart_unit,
+                            price_value,
+                            _cart_reference_date,
+                            _cart_reference_type,
+                        )
+                        st.success(f"{item}을(를) 장바구니에 담았습니다.")
+                with _action_cols[1]:
+                    if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
+                        st.session_state.selected_item = item
+                        st.rerun()
 
 
 # ============================================================
