@@ -59,8 +59,8 @@ def issue_access_token(user_access_key_id: str, secret_access_key: str) -> str:
 
 
 def _phone_digits(value: str) -> str:
-    digits = re.sub(r"\\D", "", str(value or ""))
-    if not re.fullmatch(r"01[016789]\\d{7,8}", digits):
+    digits = re.sub(r"\D", "", str(value or ""))
+    if not re.fullmatch(r"01[016789]\d{7,8}", digits):
         raise NHNNotificationError("The customer mobile number is not a valid Korean mobile number.")
     return digits
 
