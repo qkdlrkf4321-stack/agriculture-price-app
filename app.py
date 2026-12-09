@@ -3847,6 +3847,27 @@ st.markdown("""<style>
 
 </style>""", unsafe_allow_html=True)
 
+# 라이트 모드 모바일 카테고리 버튼: 기존 공통 스타일의 흰색 글씨를 진한 글씨로 덮어씁니다.
+# 선택된 버튼(kind="primary")의 빨간 배경/흰 글씨와 다크 모드 스타일은 그대로 유지합니다.
+_current_theme_type = getattr(getattr(st.context, "theme", None), "type", None)
+if _current_theme_type == "light":
+    st.markdown(
+        """
+        <style>
+        @media (max-width: 768px) {
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]),
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) p,
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) div,
+          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) span {
+            color: #263445 !important;
+            -webkit-text-fill-color: #263445 !important;
+          }
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
 st.markdown(
     f'<div class="market-hero">'
     f'<div class="market-brand"><div class="market-brand-icon">🌱</div>'
