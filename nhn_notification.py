@@ -47,6 +47,8 @@ def issue_access_token(user_access_key_id: str, secret_access_key: str) -> str:
         raise NHNNotificationError(
             f"NHN Cloud access-token response was not JSON (HTTP {response.status_code})."
         ) from exc
+    if not isinstance(payload, dict):
+        raise NHNNotificationError("NHN Cloud access-token response had an unexpected format.")
 
     if response.status_code >= 400:
         message = str(payload.get("error_description") or payload.get("message") or "Token request rejected")
@@ -147,7 +149,8 @@ def send_quote_alimtalk(
 
     if response.status_code >= 400:
         header = result.get("header") if isinstance(result, dict) else {}
-        message = str((header or {}).get("resultMessage") or result.get("message") or "Request rejected")
+        provider_message = result.get("message") if isinstance(result, dict) else ""
+        message = str((header or {}).get("resultMessage") or provider_message or "Request rejected")
         raise NHNNotificationError(
             f"NHN Cloud rejected the send request (HTTP {response.status_code}): {message[:240]}"
         )
