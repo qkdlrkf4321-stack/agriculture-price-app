@@ -4711,7 +4711,8 @@ if ADMIN_MODE:
             )
             _market_reference_by_id[_item_id] = _market_price
 
-            if _mode == "market":
+            # 혼합관리의 고객 표시가격은 시장시세이며, 직접 입력값은 내부 사입 원가입니다.
+            if _mode in ("market", "mixed"):
                 _display_price = _market_price
             else:
                 _display_price = _manual_price
@@ -4722,7 +4723,8 @@ if ADMIN_MODE:
                 "카테고리": _entry.get("category") or CATEGORY_MAP.get(_name, CATEGORY_LIST[0]),
                 "가격관리방식": _mode_labels.get(_mode, "시장시세 자동 연동"),
                 "가락시장 시세(참고·수정불가)": _market_price if _market_price is not None else "",
-                "직접관리 가격(원)": _manual_price if _manual_price is not None else "",
+                "직접관리 가격(원)": _manual_price if _mode == "manual" and _manual_price is not None else "",
+                "사입 원가(내부관리)(원)": _manual_price if _mode == "mixed" and _manual_price is not None else "",
                 "가격적용일(YYYY-MM-DD)": _manual_date,
                 "규격/단위": _entry.get("unit", ""),
                 "공급처": _entry.get("supplier", ""),
@@ -4749,22 +4751,24 @@ if ADMIN_MODE:
         _excel_columns = [
             "품목ID", "품목명", "카테고리", "가격관리방식",
             "가락시장 시세(참고·수정불가)", "직접관리 가격(원)",
-            "가격적용일(YYYY-MM-DD)", "규격/단위", "공급처",
-            "현재 표시가격(참고·수정불가)",
+            "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)",
+            "규격/단위", "공급처", "현재 표시가격(참고·수정불가)",
         ]
         _export_df = pd.DataFrame(_all_export_rows, columns=_excel_columns)
         _instructions_df = pd.DataFrame([
-            ["전품목가격관리 시트", "현재 등록된 활성 품목을 수정하는 시트입니다. 품목ID와 품목명은 그대로 두고, 카테고리·가격관리방식·직접관리 가격·적용일·규격·공급처를 수정하세요."],
+            ["전품목가격관리 시트", "현재 등록된 활성 품목을 수정하는 시트입니다. 품목ID와 품목명은 그대로 두고 카테고리·가격관리방식·가격·적용일·규격·공급처를 수정하세요."],
             ["신규품목등록 시트", "새 품목을 등록하는 시트입니다. 비어 있는 행에 품목명과 카테고리를 입력하세요. 품목ID는 비워 둡니다. 기본 가격관리방식은 직접 단가 관리입니다."],
             ["신규 입력 행", "신규품목등록 시트에는 빈 입력 행 20개가 제공됩니다. 더 많은 품목을 등록하려면 마지막 행을 복사해 추가하세요."],
             ["전체 품목", "엑셀에서 일부 기존 품목 행을 삭제하고 올려도 빠진 품목은 앱에서 삭제되거나 변경되지 않습니다."],
             ["수정 금지", "기존 품목을 수정할 때 품목ID와 품목명은 식별용이므로 바꾸지 마세요. 신규 품목은 품목ID를 비워 둡니다."],
-            ["가락시장 시세", "가락시장 시세(참고·수정불가) 및 현재 표시가격(참고·수정불가)은 읽기 전용 참고값입니다. 값을 바꾸더라도 앱의 공식 가락시장 가격 데이터는 절대 덮어쓰지 않습니다."],
+            ["가락시장 시세", "가락시장 시세(참고·수정불가) 및 현재 표시가격(참고·수정불가)은 읽기 전용입니다. 입력값을 바꿔도 공식 시장가격은 변경되지 않습니다."],
             ["가격관리방식", "시장시세 자동 연동 / 직접 단가 관리 / 시장시세 + 직접단가 혼합 중 하나를 선택하세요."],
-            ["시장시세 품목 가격 수정", "가락 자동 시세 자체는 수정할 수 없습니다. 별도 가격을 적용하려면 가격관리방식을 직접 단가 관리 또는 혼합으로 바꾸고 직접관리 가격을 입력하세요."],
-            ["직접관리 가격", "직접 단가 관리 또는 혼합 품목의 가격을 입력하세요. 숫자만 입력하며, 빈칸 또는 0이면 기존 가격 이력을 변경하지 않습니다."],
-            ["가격적용일", "직접관리 가격을 새로 입력할 때 적용할 날짜입니다. YYYY-MM-DD 형식으로 입력하세요."],
+            ["직접관리 가격(원)", "직접 단가 관리 품목의 고객용 판매 기준가격입니다. 혼합관리 품목에는 입력하지 마세요."],
+            ["사입 원가(내부관리)(원)", "혼합관리 품목의 우리 업체 사입 원가입니다. 관리자 내부용이며 고객 화면·장바구니·견적 요청에는 노출되지 않습니다."],
+            ["혼합관리 표시가격", "혼합관리 품목은 고객에게 가락시장 참고 시세를 표시하고, 직접 입력한 사입 원가는 관리자만 확인합니다."],
+            ["가격적용일", "직접 판매가격 또는 사입 원가를 새로 입력할 때 적용할 날짜입니다. YYYY-MM-DD 형식으로 입력하세요."],
             ["카테고리 / 규격 / 공급처", "필요에 따라 수정할 수 있습니다. 카테고리는 앱에 등록된 목록 중 하나여야 합니다."],
+            ["구형 엑셀 호환", "사입 원가 열이 없는 이전 엑셀도 업로드할 수 있습니다. 혼합관리 행의 기존 직접관리 가격 값은 사입 원가로 읽습니다."],
             ["일괄 반영", "업로드 후 검증 결과와 미리보기를 확인하고 '검증된 전 품목 정보 일괄 반영'을 눌러야 저장됩니다."],
         ], columns=["항목", "작성 안내"])
         _new_product_template_rows = [
@@ -4775,6 +4779,7 @@ if ADMIN_MODE:
                 "가격관리방식": "직접 단가 관리",
                 "가락시장 시세(참고·수정불가)": "",
                 "직접관리 가격(원)": "",
+                "사입 원가(내부관리)(원)": "",
                 "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
                 "규격/단위": "",
                 "공급처": "",
@@ -4843,7 +4848,7 @@ if ADMIN_MODE:
                 _sheet_last_row = max(200, _sheet.max_row)
                 _category_dv.add(f"C2:C{_sheet_last_row}")
                 _mode_dv.add(f"D2:D{_sheet_last_row}")
-                _price_dv.add(f"F2:F{_sheet_last_row}")
+                _price_dv.add(f"F2:G{_sheet_last_row}")
                 for _col_cells in _sheet.columns:
                     _letter = _col_cells[0].column_letter
                     _header = str(_col_cells[0].value or "")
@@ -4852,14 +4857,15 @@ if ADMIN_MODE:
                     if "참고·수정불가" in _header:
                         for _cell in _col_cells[1:]:
                             _cell.fill = PatternFill("solid", fgColor="EEF1F4")
-                    elif _header in ("직접관리 가격(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
+                    elif _header in ("직접관리 가격(원)", "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
                         for _cell in _col_cells[1:]:
                             _cell.fill = PatternFill("solid", fgColor="FFF5D6")
                 for _row_num in range(2, _sheet_last_row + 1):
                     _sheet.cell(_row_num, 5).number_format = '#,##0"원"'
                     _sheet.cell(_row_num, 6).number_format = '#,##0'
-                    _sheet.cell(_row_num, 10).number_format = '#,##0"원"'
-                    _sheet.cell(_row_num, 7).number_format = "yyyy-mm-dd"
+                    _sheet.cell(_row_num, 7).number_format = '#,##0'
+                    _sheet.cell(_row_num, 11).number_format = '#,##0"원"'
+                    _sheet.cell(_row_num, 8).number_format = "yyyy-mm-dd"
             _ws2 = _writer.sheets["작성안내"]
             _ws2.column_dimensions["A"].width = 24
             _ws2.column_dimensions["B"].width = 105
@@ -4907,6 +4913,10 @@ if ADMIN_MODE:
                         pd.concat(_upload_frames, ignore_index=True, sort=False)
                         if _upload_frames else pd.DataFrame(columns=_excel_columns)
                     )
+                # 구형 엑셀에는 내부 사입 원가 열이 없으므로 빈 열을 추가해 호환합니다.
+                _purchase_cost_column = "사입 원가(내부관리)(원)"
+                if _purchase_cost_column not in _upload_df.columns:
+                    _upload_df[_purchase_cost_column] = ""
                 _required_cols = set(_excel_columns)
                 _missing_cols = sorted(_required_cols - set(_upload_df.columns))
                 if _missing_cols:
