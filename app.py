@@ -2749,6 +2749,35 @@ if ADMIN_MODE:
                                     QUOTE_KAKAO_CHANNEL_CHAT_URL,
                                     use_container_width=True,
                                 )
+                                if _alimtalk_tracking_ready:
+                                    _log_button_key = f"load_alimtalk_logs_{_quote.get('id')}"
+                                    if st.button("알림톡 발송 이력 보기", key=_log_button_key, use_container_width=True):
+                                        try:
+                                            st.session_state[f"alimtalk_logs_{_quote.get('id')}"] = supabase_request(
+                                                "GET",
+                                                "quote_message_logs",
+                                                params={
+                                                    "select": "status,provider_message_id,response_code,response_message,error_detail,requested_at,completed_at",
+                                                    "quote_request_id": f"eq.{_quote.get('id')}",
+                                                    "order": "requested_at.desc",
+                                                    "limit": "10",
+                                                },
+                                            )
+                                        except Exception as _log_error:
+                                            st.error("발송 이력을 불러오지 못했습니다: " + str(_log_error)[:250])
+                                    _quote_logs = st.session_state.get(f"alimtalk_logs_{_quote.get('id')}", [])
+                                    if _quote_logs:
+                                        with st.expander("📋 알림톡 발송 이력", expanded=True):
+                                            for _log in _quote_logs:
+                                                st.caption(
+                                                    f"{_log.get('requested_at', '')} · {_log.get('status', '')}"
+                                                    + (f" · 메시지 ID {_log.get('provider_message_id')}" if _log.get('provider_message_id') else "")
+                                                )
+                                                if _log.get("response_message"):
+                                                    st.write(_log.get("response_message"))
+                                                if _log.get("error_detail"):
+                                                    st.warning(_log.get("error_detail"))
+                                                st.divider()
                         _current_status = _quote.get("status", "new")
                         _status_values = list(_status_labels.keys())
                         _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
