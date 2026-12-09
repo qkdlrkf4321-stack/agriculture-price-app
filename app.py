@@ -628,7 +628,7 @@ def render_floating_quote_cart():
                     st.rerun()
 
 
-QUOTE_KAKAO_CHANNEL_CHAT_URL = "https://pf.kakao.com/_Uxlgzn/chat"
+QUOTE_KAKAO_CHANNEL_CHAT_URL = "https://center-pf.kakao.com"
 
 
 def build_quote_kakao_message(quote, items, total_amount):
@@ -2415,8 +2415,12 @@ if ADMIN_MODE:
                                 )
                                 st.caption("아래 문구를 복사해 고객에게 보내세요. 코드 상자 오른쪽 위 복사 아이콘을 누르면 됩니다.")
                                 st.code(_saved_quote_message, language=None)
+                                st.caption(
+                                    "고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서 해당 대화에 답장할 수 있습니다. "
+                                    "전화번호만으로 채널이 먼저 개인 메시지를 보내는 기능은 아닙니다."
+                                )
                                 st.link_button(
-                                    "💬 풍경농산 카카오톡 채널 열기",
+                                    "💬 카카오톡 채널 관리자센터 열기",
                                     QUOTE_KAKAO_CHANNEL_CHAT_URL,
                                     use_container_width=True,
                                 )
