@@ -756,7 +756,7 @@ def send_quote_alimtalk_to_customer(quote_request_id):
         "GET",
         "quote_requests",
         params={
-            "select": "id,quote_code,company_name,phone,delivery_date,items,privacy_consent,quote_total,quote_message,alimtalk_send_status",
+            "select": "id,quote_code,company_name,phone,delivery_date,items,privacy_consent,privacy_notice_version,quote_total,quote_message,alimtalk_send_status",
             "id": f"eq.{quote_request_id}",
             "limit": "1",
         },
@@ -766,6 +766,11 @@ def send_quote_alimtalk_to_customer(quote_request_id):
     quote = rows[0]
     if not quote.get("privacy_consent"):
         raise RuntimeError("견적 회신용 개인정보 처리 동의가 확인되지 않습니다.")
+    if quote.get("privacy_notice_version") != QUOTE_PRIVACY_NOTICE_VERSION:
+        raise RuntimeError(
+            "이 견적은 NHN Cloud 위탁 안내가 추가되기 전 접수되었습니다. "
+            "기존 견적을 자동 발송할 수 없습니다. 고객에게 최신 개인정보 안내를 제공하고 새 견적 요청을 받아 주세요."
+        )
     if not quote.get("quote_message") or not quote.get("quote_total"):
         raise RuntimeError("먼저 실제 판매단가를 입력하고 견적을 저장해 주세요.")
 
@@ -2521,7 +2526,7 @@ if ADMIN_MODE:
                     "GET",
                     "quote_requests",
                     params={
-                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
+                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,privacy_notice_version,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
                         "order": "created_at.desc",
                         "limit": "30",
                     },
@@ -2682,6 +2687,14 @@ if ADMIN_MODE:
                                         "알림톡 상태: "
                                         + _alimtalk_status_labels.get(_alimtalk_status, _alimtalk_status)
                                     )
+                                _quote_notice_is_current = (
+                                    _quote.get("privacy_notice_version") == QUOTE_PRIVACY_NOTICE_VERSION
+                                )
+                                if not _quote_notice_is_current:
+                                    st.warning(
+                                        "이 고객의 견적은 NHN Cloud 위탁 안내가 포함되기 전에 접수되었습니다. "
+                                        "새 개인정보 안내를 고지한 뒤 고객이 새 견적을 요청해야 알림톡 회신을 진행할 수 있습니다."
+                                    )
                                 if _quote.get("alimtalk_message_id"):
                                     st.caption(f"NHN 메시지 ID: {_quote.get('alimtalk_message_id')}")
                                 if _quote.get("alimtalk_send_requested_at"):
@@ -2691,6 +2704,8 @@ if ADMIN_MODE:
 
                                 if not _alimtalk_tracking_ready:
                                     st.info("Supabase 견적 알림톡 SQL을 먼저 실행하면 발송 기능이 활성화됩니다.")
+                                elif not _quote_notice_is_current:
+                                    st.info("최신 개인정보 처리 안내에 대한 고객의 새 견적 요청이 확인되기 전에는 발송할 수 없습니다.")
                                 elif _nhn_missing:
                                     st.info(
                                         "NHN Cloud 연동 설정이 아직 완료되지 않았습니다. "
