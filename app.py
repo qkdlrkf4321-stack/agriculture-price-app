@@ -624,7 +624,7 @@ def render_floating_quote_cart():
 
                     st.markdown('<div class="quote-cart-row-line"></div>', unsafe_allow_html=True)
 
-                st.caption("시장 참고 시세 · 최종 납품 단가는 별도 안내")
+                st.caption("표시 금액은 참고용입니다 · 실제 공급가격은 담당자 확인 후 확정됩니다.")
                 if st.button(
                     "견적 요청서 작성하기",
                     key="floating_quote_checkout",
@@ -2980,7 +2980,7 @@ if st.session_state.show_quote_cart:
         st.markdown("### 접수번호")
         st.code(st.session_state.quote_submitted_code, language=None)
         st.write("담당자가 품목과 수량을 확인한 뒤 전화 또는 요청하신 연락 방법으로 안내합니다.")
-        st.info("화면에 표시된 가락시장 가격은 참고 경락가이며, 실제 납품 단가와 주문 확정 금액은 담당자 확인 후 안내됩니다.")
+        st.info("화면에 표시된 가격은 참고값이며, 실제 납품 단가와 주문 확정 금액은 담당자 확인 후 안내됩니다.")
         if st.button("시세 화면으로 돌아가기", type="primary", use_container_width=True):
             st.session_state.show_quote_cart = False
             st.session_state.quote_submitted_code = ""
@@ -3039,7 +3039,7 @@ if st.session_state.show_quote_cart:
         ]
         st.rerun()
 
-    st.caption("참고 시세는 견적 확정가격이 아닙니다. 실제 공급가격·재고·배송 조건은 접수 후 확인합니다.")
+    st.caption("장바구니의 표시 금액은 참고값입니다. 실제 납품 단가·재고·배송 조건은 접수 후 확인합니다.")
 
     st.markdown("#### 고객 정보")
     with st.form("guest_quote_request_form", clear_on_submit=False):
