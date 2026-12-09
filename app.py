@@ -930,6 +930,36 @@ st.markdown(
     margin-bottom: 26px;
 }
 
+/* 가격·데이터 경고: Streamlit 테마와 무관하게 밝은 배경/짙은 글씨 유지 */
+.price-quality-alert {
+    display:block;
+    width:100%;
+    box-sizing:border-box;
+    margin:14px 0 12px;
+    padding:16px 18px;
+    border:1.5px solid #e2b846;
+    border-left:6px solid #d59b16;
+    border-radius:14px;
+    background:#fff8df !important;
+    color:#553b00 !important;
+    box-shadow:0 3px 10px rgba(110,78,0,.08);
+    font-size:15px;
+    font-weight:850;
+    line-height:1.65;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+}
+.price-quality-alert * {
+    color:#553b00 !important;
+    -webkit-text-fill-color:#553b00 !important;
+}
+.price-quality-alert .alert-title {
+    display:block;
+    margin-bottom:4px;
+    font-size:16px;
+    font-weight:950;
+}
+
 .section-title {
     font-size: 25px;
     font-weight: 800;
@@ -1165,6 +1195,8 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     margin: 14px 0 18px !important;
     border-radius: 15px !important;
   }
+  .price-quality-alert { margin:10px 0; padding:13px 12px; border-radius:12px; font-size:13px; line-height:1.55; }
+  .price-quality-alert .alert-title { font-size:14px; }
   .market-summary-card { min-height:125px; padding:12px 12px 11px; }
   .market-summary-kicker { font-size:11px; margin-bottom:7px; }
   .market-summary-item { font-size:19px; }
@@ -2999,7 +3031,14 @@ with st.container(key="produce_section"):
     if price_quality_alerts:
         anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
         stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
-        st.warning(f"가격/데이터 확인 알림: 이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목. 아래 품목별 표시를 확인하세요.")
+        st.markdown(
+            '<div class="price-quality-alert">'
+            '<span class="alert-title">⚠️ 가격 / 데이터 확인 알림</span>'
+            f'이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목<br>'
+            '아래 품목별 상세 내용을 확인해 주세요.'
+            '</div>',
+            unsafe_allow_html=True,
+        )
         with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
             for alert in price_quality_alerts:
                 icon = "📈" if alert["kind"] == "anomaly" else "🕒"
