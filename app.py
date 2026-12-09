@@ -2622,7 +2622,7 @@ if ADMIN_MODE:
                     params={
                         "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,privacy_notice_version,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
                         "order": "created_at.desc",
-                        "limit": "30",
+                        "limit": "100",
                     },
                 )
             except Exception:
@@ -2634,7 +2634,7 @@ if ADMIN_MODE:
                     params={
                         "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
                         "order": "created_at.desc",
-                        "limit": "30",
+                        "limit": "100",
                     },
                 )
                 st.warning("알림톡 발송 이력 DB 설정이 아직 적용되지 않았습니다. Supabase에서 quote_alimtalk.sql을 먼저 실행해 주세요.")
@@ -2645,10 +2645,30 @@ if ADMIN_MODE:
                     "new": "신규 접수",
                     "reviewing": "확인 중",
                     "quoted": "견적 회신",
-                    "completed": "완료",
-                    "cancelled": "취소",
+                    "completed": "완료 · 보관",
+                    "cancelled": "취소 · 보관",
                 }
+                _closed_quote_statuses = {"completed", "cancelled"}
+                _closed_quote_count = sum(
+                    1 for row in _admin_quote_rows
+                    if str(row.get("status", "new")) in _closed_quote_statuses
+                )
+                _active_quote_count = len(_admin_quote_rows) - _closed_quote_count
+                st.caption(
+                    f"진행 중 {_active_quote_count}건 · 완료/취소 {_closed_quote_count}건 "
+                    "— 완료 처리한 견적은 기본 목록에서 숨겨집니다."
+                )
+                _show_closed_quotes = st.checkbox(
+                    "완료·취소된 견적도 함께 보기",
+                    value=False,
+                    key="admin_show_closed_quotes",
+                )
                 for _quote in _admin_quote_rows:
+                    if (
+                        str(_quote.get("status", "new")) in _closed_quote_statuses
+                        and not _show_closed_quotes
+                    ):
+                        continue
                     _quote_code_admin = str(_quote.get("quote_code", ""))
                     _created_admin = str(_quote.get("created_at", ""))[:16].replace("T", " ")
                     with st.container(border=True):
@@ -2934,7 +2954,7 @@ if ADMIN_MODE:
                         _current_status = _quote.get("status", "new")
                         _status_values = list(_status_labels.keys())
                         _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
-                        _status_cols = st.columns([3, 1])
+                        _status_cols = st.columns([2.5, 1, 1])
                         with _status_cols[0]:
                             _next_status = st.selectbox(
                                 "처리 상태",
@@ -2957,6 +2977,40 @@ if ADMIN_MODE:
                                     prefer="return=minimal",
                                 )
                                 st.success("견적 처리 상태를 저장했습니다.")
+                                st.rerun()
+                        with _status_cols[2]:
+                            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+                            _is_closed_quote = _current_status in _closed_quote_statuses
+                            _archive_button_label = "진행 목록 복원" if _is_closed_quote else "완료 처리 · 숨기기"
+                            _archive_target_status = "reviewing" if _is_closed_quote else "completed"
+                            if st.button(
+                                _archive_button_label,
+                                key=f"admin_quote_archive_{_quote.get('id')}",
+                                use_container_width=True,
+                                help=(
+                                    "견적과 발송 기록은 보존하고 기본 목록에서 숨깁니다."
+                                    if not _is_closed_quote
+                                    else "이 견적을 진행 중 목록으로 다시 표시합니다."
+                                ),
+                            ):
+                                _archive_time = dt.datetime.now(
+                                    dt.timezone(dt.timedelta(hours=9))
+                                ).isoformat()
+                                supabase_request(
+                                    "PATCH",
+                                    "quote_requests",
+                                    params={"id": f"eq.{_quote.get('id')}"},
+                                    payload={
+                                        "status": _archive_target_status,
+                                        "updated_at": _archive_time,
+                                    },
+                                    prefer="return=minimal",
+                                )
+                                st.success(
+                                    "견적을 완료 처리하고 목록에서 숨겼습니다."
+                                    if not _is_closed_quote
+                                    else "견적을 진행 목록으로 복원했습니다."
+                                )
                                 st.rerun()
         except Exception:
             st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
