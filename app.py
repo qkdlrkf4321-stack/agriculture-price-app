@@ -623,6 +623,12 @@ TARGET_ITEMS = [
     "주키니호박", "방울토마토", "아스파라거스", "방울양배추", "목이버섯", "만가닥버섯", "노루궁뎅이버섯",
 ]
 
+# 과일 카테고리 전용 품목: 시장 요약의 기존 채소 기준 품목에는 섞지 않습니다.
+FRUIT_ITEMS = [
+    "감귤", "단감", "블루베리", "체리", "키위", "다래",
+    "바나나", "곶감", "사과", "포도", "배", "만감",
+]
+
 
 # 사용자가 보는 이름 → 서울 데이터의 실제 품목명
 ITEM_ALIASES = {
@@ -633,6 +639,11 @@ ITEM_ALIASES = {
     "피망": ["피망", "청피망"],
     "파프리카": ["파프리카"],
     "토마토": ["토마토", "방울토마토(일반)", "방울토마토"],
+    # 공식 가락시장 데이터에서 최근 실제 확인된 고유 명칭만 연결합니다.
+    "블루베리": ["블루베리 국산"],
+    "키위": ["그린키위 국산"],
+    "바나나": ["바나나 수입"],
+    "만감": ["만감 한라봉"],
 }
 
 
@@ -657,6 +668,13 @@ PREFERRED_UNITS = {
     "피망": ["10키로상자"],
     "파프리카": ["5키로상자", "10키로상자"],
     "토마토": ["10키로상자", "5키로상자"],
+    # 최근 공식 보고서에 존재하는 실제 규격을 우선 선택합니다.
+    "감귤": ["5키로상자", "3키로상자", "10키로상자"],
+    "블루베리": ["1키로"],
+    "키위": ["10키로상자"],
+    "바나나": ["13키로상자", "7키로상자"],
+    "사과": ["10키로상자"],
+    "만감": ["3키로상자", "9키로상자"],
 }
 
 
@@ -668,6 +686,7 @@ CATEGORY_LIST = [
     "감자/당근", "계란", "고추", "대파/쪽파", "마늘/생강", "버섯",
     "상추/깻잎/부추", "수입+국산 반찬", "알배기/배추/봄동", "야채나물",
     "양상추/특수채소", "양파/무/양배추", "오이/호박/가지", "콩나물/숙주/두부/묵",
+    "과일",
 ]
 CATEGORY_OPTIONS = ["전체"] + CATEGORY_LIST
 CATEGORY_MAP = {
@@ -684,6 +703,9 @@ CATEGORY_MAP = {
     "양파":"양파/무/양배추", "무":"양파/무/양배추", "양배추":"양파/무/양배추", "열무":"양파/무/양배추", "알타리무":"양파/무/양배추",
     "오이":"오이/호박/가지", "애호박":"오이/호박/가지", "호박":"오이/호박/가지", "가지":"오이/호박/가지",
     "콩나물":"콩나물/숙주/두부/묵", "숙주":"콩나물/숙주/두부/묵", "두부":"콩나물/숙주/두부/묵", "순두부":"콩나물/숙주/두부/묵", "도토리묵":"콩나물/숙주/두부/묵", "청포묵":"콩나물/숙주/두부/묵",
+    "감귤":"과일", "단감":"과일", "블루베리":"과일", "체리":"과일",
+    "키위":"과일", "다래":"과일", "바나나":"과일", "곶감":"과일",
+    "사과":"과일", "포도":"과일", "배":"과일", "만감":"과일",
 }
 CATALOG_FILE = Path(__file__).parent / "product_catalog.json"
 MANUAL_PRICE_FILE = Path(__file__).parent / "manual_prices.json"
@@ -888,6 +910,18 @@ def ensure_starter_catalog():
             category = CATEGORY_MAP.get(item, "수입+국산 반찬")
             catalog.append({"id": str(uuid.uuid4()), "name": item, "category": category, "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
             known.add(item); changed = True
+    # 과일은 별도 카테고리로 등록하되, 기존 시장 요약의 채소 대상에는 포함하지 않습니다.
+    for item in FRUIT_ITEMS:
+        matching_entries = [x for x in catalog if x.get("name") == item]
+        if not matching_entries:
+            catalog.append({"id": str(uuid.uuid4()), "name": item, "category": "과일", "price_mode": "market", "unit": "", "supplier": "", "created_at": "기본등록", "active": True})
+            known.add(item)
+            changed = True
+        else:
+            for entry in matching_entries:
+                if entry.get("category") != "과일":
+                    entry["category"] = "과일"
+                    changed = True
     # 기존 카탈로그를 ID 기반으로 점진 이전
     for item in catalog:
         if not item.get("id"):
@@ -2945,6 +2979,11 @@ with st.container(key="produce_section"):
 
     category_filter = st.session_state.home_category_filter
     st.caption(f"현재 선택: {category_filter}")
+    if category_filter == "과일":
+        st.caption(
+            "가락시장 공식 데이터의 품목명·등급·규격이 확인되는 경우에만 가격을 연결합니다. "
+            "품종이 다른 과일 가격은 임의に 합산하지 않습니다."
+        )
 
     if category_filter != "전체":
         display_items = [
