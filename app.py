@@ -480,6 +480,7 @@ def add_to_quote_cart(item, grade="", unit="", reference_price=None,
     )
     if match:
         match["quantity"] = int(match.get("quantity", 1)) + 1
+        st.session_state.pop(f"quote_cart_qty_{match.get('line_id', '')}", None)
         if reference_price is not None:
             match["reference_price"] = price_to_int(reference_price)
             match["reference_date"] = reference_date or ""
