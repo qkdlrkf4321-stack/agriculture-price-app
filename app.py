@@ -1652,9 +1652,13 @@ def load_data():
         "GRADE_CD": "grade_code",
     }
 
-    for old, new in rename_map.items():
-        if old in df.columns and new not in df.columns:
-            df.rename(columns={old: new}, inplace=True)
+    applicable_renames = {
+        old: new
+        for old, new in rename_map.items()
+        if old in df.columns and new not in df.columns
+    }
+    if applicable_renames:
+        df = df.rename(columns=applicable_renames)
 
     for col, default in {
         "item": "",
