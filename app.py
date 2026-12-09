@@ -5242,8 +5242,19 @@ if ADMIN_MODE:
             new_mode = {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[new_mode_label]
             new_unit = st.text_input("규격 / 단위", placeholder="예: 5판=1묶음, 10kg, 1박스")
             new_supplier = st.text_input("공급처 (선택)")
-            new_price = st.number_input("초기 기준가격 (선택, 원)", min_value=0, step=100, key="unified_new_price")
-            new_price_date = st.date_input("가격 적용일", value=dt.date.today(), key="unified_new_price_date")
+            _new_price_label = (
+                "초기 사입 원가 (내부관리, 선택)" if new_mode == "mixed"
+                else "초기 판매 기준가격 (선택)" if new_mode == "manual"
+                else "시장시세 자동 연동 품목은 가격을 입력하지 않습니다."
+            )
+            new_price = st.number_input(
+                _new_price_label,
+                min_value=0,
+                step=100,
+                key="unified_new_price",
+                disabled=(new_mode == "market"),
+            )
+            new_price_date = st.date_input("가격 / 원가 적용일", value=dt.date.today(), key="unified_new_price_date")
             create_product = st.form_submit_button("품목 등록", use_container_width=True)
         if create_product:
             clean_name = new_name.strip()
@@ -5259,7 +5270,8 @@ if ADMIN_MODE:
                 else:
                     all_catalog.append({"id": str(uuid.uuid4()), "name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds"), "active": True})
                 save_catalog(all_catalog)
-                if new_price > 0:
+                if new_price > 0 and new_mode in ("manual", "mixed"):
+                    # manual은 고객용 판매 기준가격, mixed는 관리자 전용 사입 원가로 같은 이력 저장소에 분리 관리합니다.
                     add_manual_price(clean_name, int(new_price), new_unit.strip(), new_price_date, new_supplier.strip())
                 st.success(f"{clean_name} 품목을 등록했습니다.")
                 st.rerun()
@@ -5279,15 +5291,37 @@ if ADMIN_MODE:
                     _admin_manual_latest[_name] = (_sort_key, _row)
             _admin_manual_latest = {name: pair[1] for name, pair in _admin_manual_latest.items()}
         for entry in active_catalog:
-            current = _admin_manual_latest.get(entry.get("name", "")) if entry.get("price_mode") in ("manual", "mixed") else None
+            _entry_mode = entry.get("price_mode", "market")
+            current = (
+                _admin_manual_latest.get(entry.get("name", ""))
+                if _entry_mode in ("manual", "mixed") else None
+            )
+            _customer_price = None
+            if _entry_mode in ("market", "mixed"):
+                _entry_rep = choose_representative_spec(entry.get("name", ""))
+                _entry_market_info = (
+                    get_price_info(entry.get("name", ""), _entry_rep["grade"], _entry_rep["unit"])
+                    if _entry_rep else None
+                )
+                _customer_price = (
+                    price_to_int(_entry_market_info.get("current_price"))
+                    if _entry_market_info else None
+                )
+            elif _entry_mode == "manual" and current:
+                _customer_price = price_to_int(current.get("price"))
+
             display_rows.append({
                 "품목": entry.get("name", ""),
                 "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
                 "카테고리": entry.get("category", ""),
-                "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(entry.get("price_mode"), entry.get("price_mode", "")),
+                "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(_entry_mode, _entry_mode),
                 "규격": entry.get("unit", ""),
                 "공급처": entry.get("supplier", ""),
-                "현재가격": format_price(current.get("price") if current else None) if current else "시세 자동조회 / 미등록",
+                "고객 표시가격": format_price(_customer_price) if _customer_price else "시세 미확인 / 미등록",
+                "사입 원가(내부관리)": (
+                    format_price(current.get("price"))
+                    if _entry_mode == "mixed" and current else "—"
+                ),
             })
         st.dataframe(pd.DataFrame(display_rows), use_container_width=True, hide_index=True)
 
