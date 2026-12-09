@@ -4723,7 +4723,7 @@ if ADMIN_MODE:
                 "카테고리": _entry.get("category") or CATEGORY_MAP.get(_name, CATEGORY_LIST[0]),
                 "가격관리방식": _mode_labels.get(_mode, "시장시세 자동 연동"),
                 "가락시장 시세(참고·수정불가)": _market_price if _market_price is not None else "",
-                "직접관리 가격(원)": _manual_price if _mode == "manual" and _manual_price is not None else "",
+                "직접 판매가격(원)": _manual_price if _mode == "manual" and _manual_price is not None else "",
                 "사입 원가(내부관리)(원)": _manual_price if _mode == "mixed" and _manual_price is not None else "",
                 "가격적용일(YYYY-MM-DD)": _manual_date,
                 "규격/단위": _entry.get("unit", ""),
@@ -4750,7 +4750,7 @@ if ADMIN_MODE:
 
         _excel_columns = [
             "품목ID", "품목명", "카테고리", "가격관리방식",
-            "가락시장 시세(참고·수정불가)", "직접관리 가격(원)",
+            "가락시장 시세(참고·수정불가)", "직접 판매가격(원)",
             "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)",
             "규격/단위", "공급처", "현재 표시가격(참고·수정불가)",
         ]
@@ -4778,7 +4778,7 @@ if ADMIN_MODE:
                 "카테고리": CATEGORY_LIST[0],
                 "가격관리방식": "직접 단가 관리",
                 "가락시장 시세(참고·수정불가)": "",
-                "직접관리 가격(원)": "",
+                "직접 판매가격(원)": "",
                 "사입 원가(내부관리)(원)": "",
                 "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
                 "규격/단위": "",
@@ -4857,7 +4857,7 @@ if ADMIN_MODE:
                     if "참고·수정불가" in _header:
                         for _cell in _col_cells[1:]:
                             _cell.fill = PatternFill("solid", fgColor="EEF1F4")
-                    elif _header in ("직접관리 가격(원)", "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
+                    elif _header in ("직접 판매가격(원)", "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
                         for _cell in _col_cells[1:]:
                             _cell.fill = PatternFill("solid", fgColor="FFF5D6")
                 for _row_num in range(2, _sheet_last_row + 1):
@@ -4913,6 +4913,23 @@ if ADMIN_MODE:
                         pd.concat(_upload_frames, ignore_index=True, sort=False)
                         if _upload_frames else pd.DataFrame(columns=_excel_columns)
                     )
+                # 구형 엑셀의 '직접관리 가격' 열을 새 '직접 판매가격' 열로 호환합니다.
+                _direct_sale_column = "직접 판매가격(원)"
+                _legacy_direct_column = "직접관리 가격(원)"
+                if _direct_sale_column not in _upload_df.columns:
+                    _upload_df[_direct_sale_column] = (
+                        _upload_df[_legacy_direct_column]
+                        if _legacy_direct_column in _upload_df.columns else ""
+                    )
+                elif _legacy_direct_column in _upload_df.columns:
+                    _new_direct_values = _upload_df[_direct_sale_column]
+                    _legacy_direct_values = _upload_df[_legacy_direct_column]
+                    _upload_df[_direct_sale_column] = _new_direct_values.where(
+                        _new_direct_values.notna()
+                        & _new_direct_values.astype(str).str.strip().ne(""),
+                        _legacy_direct_values,
+                    )
+
                 # 구형 엑셀에는 내부 사입 원가 열이 없으므로 빈 열을 추가해 호환합니다.
                 _purchase_cost_column = "사입 원가(내부관리)(원)"
                 if _purchase_cost_column not in _upload_df.columns:
@@ -5013,7 +5030,7 @@ if ADMIN_MODE:
 
                         try:
                             _direct_price = _parse_excel_price(
-                                _excel_row.get("직접관리 가격(원)", 0),
+                                _excel_row.get("직접 판매가격(원)", 0),
                                 "직접 판매가격",
                             )
                             _purchase_cost = _parse_excel_price(
