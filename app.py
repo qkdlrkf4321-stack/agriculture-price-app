@@ -1996,6 +1996,89 @@ if "quote_submitted_code" not in st.session_state:
     st.session_state.quote_submitted_code = ""
 
 
+# 관리자 전용: 비회원 견적 접수 내역은 서버에서만 조회합니다.
+if ADMIN_MODE:
+    with st.expander("📨 비회원 견적 요청 내역", expanded=False):
+        try:
+            _admin_quote_rows = supabase_request(
+                "GET",
+                "quote_requests",
+                params={
+                    "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent",
+                    "order": "created_at.desc",
+                    "limit": "30",
+                },
+            )
+            if not _admin_quote_rows:
+                st.info("아직 접수된 견적 요청이 없습니다.")
+            else:
+                _status_labels = {
+                    "new": "신규 접수",
+                    "reviewing": "확인 중",
+                    "quoted": "견적 회신",
+                    "completed": "완료",
+                    "cancelled": "취소",
+                }
+                for _quote in _admin_quote_rows:
+                    _quote_code_admin = str(_quote.get("quote_code", ""))
+                    _created_admin = str(_quote.get("created_at", ""))[:16].replace("T", " ")
+                    with st.container(border=True):
+                        st.markdown(f"**{_quote.get('company_name', '')} · {_quote_code_admin}**")
+                        st.caption(
+                            f"{_created_admin} · {_quote.get('phone', '')}"
+                            + (f" · 담당자 {_quote.get('contact_name')}" if _quote.get("contact_name") else "")
+                        )
+                        if _quote.get("delivery_date"):
+                            st.caption(f"희망 납품일: {_quote.get('delivery_date')}")
+                        if _quote.get("delivery_address"):
+                            st.caption(f"배송지: {_quote.get('delivery_address')}")
+                        for _quote_item in (_quote.get("items") or []):
+                            _q_line = (
+                                f"- {_quote_item.get('item', '')} "
+                                f"{_quote_item.get('grade', '')} "
+                                f"{_quote_item.get('unit', '')} × "
+                                f"{_quote_item.get('quantity', 1)}"
+                            )
+                            st.write(_q_line)
+                        if _quote.get("request_note"):
+                            st.caption(f"요청사항: {_quote.get('request_note')}")
+                        st.caption(
+                            "광고 수신 동의 · 카카오톡: "
+                            + ("동의" if _quote.get("marketing_kakao_consent") else "미동의")
+                            + " / 문자: "
+                            + ("동의" if _quote.get("marketing_sms_consent") else "미동의")
+                        )
+                        _current_status = _quote.get("status", "new")
+                        _status_values = list(_status_labels.keys())
+                        _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
+                        _status_cols = st.columns([3, 1])
+                        with _status_cols[0]:
+                            _next_status = st.selectbox(
+                                "처리 상태",
+                                _status_values,
+                                index=_status_index,
+                                format_func=lambda value: _status_labels.get(value, value),
+                                key=f"admin_quote_status_{_quote.get('id')}",
+                            )
+                        with _status_cols[1]:
+                            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+                            if st.button("상태 저장", key=f"admin_quote_save_{_quote.get('id')}", use_container_width=True):
+                                supabase_request(
+                                    "PATCH",
+                                    "quote_requests",
+                                    params={"id": f"eq.{_quote.get('id')}"},
+                                    payload={
+                                        "status": _next_status,
+                                        "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).isoformat(),
+                                    },
+                                    prefer="return=minimal",
+                                )
+                                st.success("견적 처리 상태를 저장했습니다.")
+                                st.rerun()
+        except Exception:
+            st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
+
+
 # ============================================================
 # 비회원 장바구니 / 견적 요청
 # ============================================================
@@ -2170,6 +2253,7 @@ if st.session_state.show_quote_cart:
             st.session_state.quote_submission_lock = True
             try:
                 save_quote_request_to_supabase(_quote_payload)
+                st.session_state.quote_submission_lock = False
                 st.session_state.quote_submitted_code = _quote_code
                 st.session_state.quote_cart = []
                 st.rerun()
