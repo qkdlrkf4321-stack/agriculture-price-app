@@ -4917,6 +4917,10 @@ if ADMIN_MODE:
                 # 구형 엑셀의 '직접관리 가격' 열을 새 '직접 판매가격' 열로 호환합니다.
                 _direct_sale_column = "직접 판매가격(원)"
                 _legacy_direct_column = "직접관리 가격(원)"
+                _legacy_direct_layout = (
+                    _direct_sale_column not in _upload_df.columns
+                    and _legacy_direct_column in _upload_df.columns
+                )
                 if _direct_sale_column not in _upload_df.columns:
                     _upload_df[_direct_sale_column] = (
                         _upload_df[_legacy_direct_column]
@@ -5044,13 +5048,23 @@ if ADMIN_MODE:
                                     raise ValueError("직접 단가 관리 품목에는 사입 원가 열을 입력하지 마세요.")
                                 _price = _direct_price
                             elif _mode == "mixed":
-                                if _direct_price > 0 and _purchase_cost > 0 and _direct_price != _purchase_cost:
-                                    raise ValueError(
-                                        "혼합관리 품목은 사입 원가 열만 입력해 주세요. "
-                                        "직접관리 가격 열과 값이 다릅니다."
-                                    )
-                                # 구형 엑셀에는 사입 원가 열이 없으므로 기존 직접관리 가격 열을 원가로 읽습니다.
-                                _price = _purchase_cost if _purchase_cost > 0 else _direct_price
+                                if _purchase_cost > 0:
+                                    if _direct_price > 0 and _direct_price != _purchase_cost:
+                                        raise ValueError(
+                                            "혼합관리 품목은 사입 원가 열만 입력해 주세요. "
+                                            "직접 판매가격 열과 값이 다릅니다."
+                                        )
+                                    _price = _purchase_cost
+                                elif _legacy_direct_layout:
+                                    # 구형 엑셀의 기존 직접관리 가격 값만 사입 원가로 호환합니다.
+                                    _price = _direct_price
+                                else:
+                                    if _direct_price > 0:
+                                        raise ValueError(
+                                            "혼합관리 품목은 직접 판매가격 열이 아니라 "
+                                            "사입 원가(내부관리) 열에 입력해 주세요."
+                                        )
+                                    _price = 0
                             else:
                                 if _direct_price > 0 or _purchase_cost > 0:
                                     raise ValueError("시장시세 자동 연동 품목에는 직접 판매가격이나 사입 원가를 입력하지 마세요.")
