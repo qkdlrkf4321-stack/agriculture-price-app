@@ -62,16 +62,38 @@
 
 ## NHN Cloud 알림톡 견적 회신
 
-- 견적 회신은 고객이 직접 요청한 건에 한해 정보성 알림톡(NORMAL)으로 1회 발송합니다. 광고·할인·다른 품목 홍보는 해당 템플릿에 넣지 않습니다.
-- NHN Cloud Notification Hub REST API를 사용합니다. User Access Key ID/Secret Access Key로 OAuth Bearer token을 발급하고, Notification Hub AppKey·발신키·승인된 템플릿 ID를 사용합니다.
-- NHN Cloud 콘솔에서 Notification Hub를 활성화하고 풍경농산 카카오톡 채널 발신 프로필을 등록·활성화하세요. 이어서 docs/nhn-alimtalk-quote-template.md의 견적 회신 문구를 템플릿으로 등록해 카카오 검수 승인을 받아야 합니다.
-- NHN Cloud API Security Settings에서 User Access Key ID/Secret Access Key를 발급하세요. Secret Access Key는 발급 직후만 확인할 수 있으므로 안전하게 보관하세요.
-- 위 5개 설정값은 GitHub가 아닌 Streamlit Community Cloud > Manage app > Settings > Secrets에만 등록합니다. 앱은 키 값을 화면에 표시하지 않습니다.
-- 최초 1회 Supabase SQL Editor에서 supabase/quote_alimtalk.sql을 실행하세요. 기존 quote_requests 테이블에 알림톡 상태 컬럼을 추가하고 quote_message_logs 발송 이력 테이블을 생성합니다.
-- 관리자 견적 화면에서 실제 단가 입력·저장 후 '카카오 알림톡 발송'을 누르면 승인 템플릿으로 1건을 요청합니다. 고객이 요청한 견적 회신이므로 마케팅 수신 동의 여부와는 분리하며, 수탁자 NHN Cloud와 위탁 업무를 개인정보 수집·이용 안내에 표시합니다.
-- 상태 'accepted'는 NHN Cloud가 발송 요청을 접수했다는 뜻이며, 고객 단말 최종 도착을 뜻하지 않습니다. 'unknown'은 네트워크 응답이 불확실하므로 NHN 발송 내역을 확인하기 전에는 재발송하지 않습니다.
-- 현재 자동 SMS 대체 발송과 실제 배송결과 웹훅은 포함하지 않습니다. API 접수 결과·메시지 ID·실패/불확실 상태를 Supabase에 기록합니다.
-- 카카오 검수 승인 여부와 NHN Cloud 요금은 콘솔/계약에서 확인한 뒤 운영을 시작하세요. 실제 메시지 단가는 사용량·계약 조건을 확인해야 하며 저장소에는 고정 가격을 기재하지 않습니다.
+### NHN Cloud / 카카오 사전 준비
+
+1. NHN Cloud 콘솔에서 프로젝트를 만들고 Notification Hub를 활성화한 뒤 본인 인증을 완료합니다.
+2. 카카오톡 채널 관리자센터에서 풍경농산 채널의 비즈니스 인증을 완료합니다. 채널 공개와 검색 허용을 켭니다.
+3. NHN Cloud 콘솔 > Notification Hub > 발신 정보 > 발신 프로필 관리에서 채널 ID, 관리자 휴대전화, 카테고리를 입력하고 휴대전화 인증 토큰으로 발신 프로필을 등록합니다.
+4. Notification Hub > 템플릿에서 docs/nhn-alimtalk-quote-template.md의 문구와 변수명을 이용해 ALIMTALK / NORMAL 견적 회신 템플릿을 등록하고 카카오 검수 승인을 받습니다. 승인 전에는 발송할 수 없습니다.
+5. NHN Cloud 계정 메뉴 > API Security Settings에서 User Access Key ID / Secret Access Key를 발급합니다. Secret Access Key는 생성 직후 안전한 곳에 보관합니다.
+6. Notification Hub 프로젝트 AppKey, 등록한 채널 Sender Key, 승인된 견적 템플릿 ID를 확인합니다.
+
+### Streamlit Community Cloud Secrets
+
+아래 키를 Manage app > Settings > Secrets에 등록합니다. 값은 절대로 GitHub에 커밋하지 마세요.
+
+```toml
+NHN_USER_ACCESS_KEY_ID = "NHN User Access Key ID"
+NHN_SECRET_ACCESS_KEY = "NHN Secret Access Key"
+NHN_NOTIFICATION_HUB_APP_KEY = "Notification Hub 프로젝트 AppKey"
+NHN_ALIMTALK_SENDER_KEY = "등록된 카카오톡 채널 Sender Key"
+NHN_ALIMTALK_TEMPLATE_ID = "카카오 승인 견적 템플릿 ID"
+```
+
+### 앱 / 데이터베이스 설정과 운영
+
+- Supabase SQL Editor에서 supabase/quote_alimtalk.sql을 실행합니다. 이 SQL은 quote_requests에 알림톡 상태 컬럼을 추가하고 quote_message_logs 발송 이력 테이블을 생성합니다.
+- 관리자 견적 화면에서 실제 판매단가를 입력하고 저장한 다음, '카카오 알림톡 발송' 버튼을 누릅니다. 고객이 요청한 견적 회신 1건만 NORMAL 템플릿으로 요청합니다.
+- 알림톡 견적 회신은 고객의 별도 광고 수신 동의와 구분합니다. 견적 요청 시 받은 연락처는 견적 응대 목적에 사용하고, 상품 홍보를 섞지 않습니다. 개인정보 안내에는 수탁자 NHN Cloud 및 견적 회신 메시지 발송 위탁 업무가 표시됩니다.
+- 'accepted'는 NHN Cloud가 발송 요청을 접수했다는 뜻이지 고객 단말에 전달되었다는 뜻은 아닙니다. 'unknown'은 요청 결과가 불확실하므로 NHN 콘솔에서 발송 내역을 확인하기 전에는 재발송하지 않습니다.
+- 발송 요청 상태, NHN 메시지 ID, 응답/실패 정보는 Supabase quote_message_logs에 기록되며 관리자 화면에서 발송 이력을 확인할 수 있습니다.
+- 자동 SMS 대체 발송과 최종 배달 결과 웹훅은 아직 포함하지 않습니다. SMS 대체 발송은 별도 동의·단가·정책을 확인한 뒤 구현합니다.
+- NHN Cloud 알림톡 기본 일일 한도는 발신 프로필당 1,000건이며, 증액은 NHN Cloud 고객센터에 별도 문의해야 합니다.
+- NHN Cloud 요금은 사용량 및 계약 조건을 확인해야 합니다. 실제 발송 전에 콘솔 또는 NHN Cloud로 견적을 확인하세요.
+
 
 ## Supabase 데이터 보호
 
