@@ -5028,18 +5028,17 @@ if ADMIN_MODE:
                             if _existing_catalog_row else "market"
                         )
                         if (
-                            _previous_mode in ("manual", "mixed")
-                            and _mode in ("manual", "mixed")
-                            and _previous_mode != _mode
+                            _previous_mode != _mode
+                            and (_previous_mode in ("manual", "mixed") or _mode in ("manual", "mixed"))
                             and any(
                                 str(_history_row.get("item", "")).strip().casefold() == _item_name.casefold()
                                 for _history_row in _manual_history_for_excel
                             )
                         ):
                             _errors.append(
-                                f"{_row_label}: {_item_name}은 기존 "
-                                f"{'직접 판매가격' if _previous_mode == 'manual' else '사입 원가'} 이력이 있습니다. "
-                                "판매가격과 사입 원가의 이력이 서로 바뀌지 않도록 가격관리방식을 바로 전환할 수 없습니다."
+                                f"{_row_label}: {_item_name}은 기존 직접가격 또는 사입 원가 이력이 있어 "
+                                "가격관리방식을 변경하면 이력의 의미가 바뀔 수 있습니다. "
+                                "기존 이력을 보존하기 위해 이력이 있는 품목의 가격관리방식 변경은 차단했습니다."
                             )
                             continue
 
@@ -5418,13 +5417,12 @@ if ADMIN_MODE:
                         )
                         if (
                             _has_existing_price_history
-                            and _old_edit_mode in ("manual", "mixed")
-                            and _new_edit_mode in ("manual", "mixed")
                             and _old_edit_mode != _new_edit_mode
+                            and (_old_edit_mode in ("manual", "mixed") or _new_edit_mode in ("manual", "mixed"))
                         ):
                             st.error(
-                                "기존 직접 판매가격 / 사입 원가 이력이 있어 두 방식 사이를 바로 전환할 수 없습니다. "
-                                "이력의 의미가 바뀌지 않도록 기존 이력을 먼저 정리하거나 별도 품목으로 관리해 주세요."
+                                "기존 직접가격 또는 사입 원가 이력이 있어 가격관리방식을 변경하면 "
+                                "이력의 의미가 바뀔 수 있습니다. 기존 이력을 보존하기 위해 변경을 차단했습니다."
                             )
                         else:
                             selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": _new_edit_mode, "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
