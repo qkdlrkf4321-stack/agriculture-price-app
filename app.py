@@ -5031,7 +5031,7 @@ if ADMIN_MODE:
                         _duplicate_ids_to_deactivate = sorted(set(_duplicate_catalog_ids_to_deactivate))
                         if _duplicate_ids_to_deactivate:
                             st.info(
-                                f"동일한 정보로 중복 등록된 품목 {_duplicate_ids_to_deactivate.__len__()}개는 "
+                                f"동일한 정보로 중복 등록된 품목 {len(_duplicate_ids_to_deactivate)}개는 "
                                 "기존 이력을 보존한 채 중복 항목만 비활성화하고 하나로 통합합니다."
                             )
                         _preview_rows = []
