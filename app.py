@@ -628,6 +628,49 @@ def render_floating_quote_cart():
                     st.rerun()
 
 
+QUOTE_KAKAO_CHANNEL_CHAT_URL = "https://pf.kakao.com/_Uxlgzn/chat"
+
+
+def build_quote_kakao_message(quote, items, total_amount):
+    """관리자가 확정한 품목별 단가를 고객용 카카오톡 견적 문구로 만듭니다."""
+    company = str(quote.get("company_name", "")).strip()
+    contact = str(quote.get("contact_name", "")).strip()
+    greeting_name = f"{company} {contact}님" if contact else f"{company}님"
+    lines = [
+        "[풍경농산 견적 안내]",
+        "",
+        f"{greeting_name}, 안녕하세요. 풍경농산입니다.",
+        "요청하신 농산물 견적을 안내드립니다.",
+        "",
+    ]
+    for row in items:
+        item_name = str(row.get("item", "")).strip()
+        grade = str(row.get("grade", "")).strip()
+        unit = str(row.get("unit", "")).strip()
+        label = " ".join(part for part in [item_name, grade, unit] if part)
+        quantity = int(row.get("quantity", 1) or 1)
+        unit_price = int(row.get("quote_price", 0) or 0)
+        line_total = int(row.get("quote_line_total", quantity * unit_price) or 0)
+        lines.append(
+            f"• {label} × {quantity:,} : "
+            f"{unit_price:,}원 / 규격 (소계 {line_total:,}원)"
+        )
+
+    lines.extend(["", f"총 견적금액: {int(total_amount):,}원"])
+    if quote.get("delivery_date"):
+        lines.append(f"희망 납품일: {quote.get('delivery_date')}")
+    if quote.get("delivery_address"):
+        lines.append(f"납품지: {quote.get('delivery_address')}")
+    if quote.get("request_note"):
+        lines.extend(["", f"요청사항: {quote.get('request_note')}"])
+    lines.extend([
+        "",
+        "※ 실제 납품 단가와 수량은 재고 및 배송 조건 확인 후 최종 확정됩니다.",
+        "감사합니다. 풍경농산 드림",
+    ])
+    return "\n".join(lines)
+
+
 def purchase_record_to_db(record):
     """purchase_records 테이블에 실제 존재하는 컬럼만 전송합니다."""
     fields = (
@@ -2239,7 +2282,7 @@ if ADMIN_MODE:
                 "GET",
                 "quote_requests",
                 params={
-                    "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent",
+                    "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
                     "order": "created_at.desc",
                     "limit": "30",
                 },
@@ -2283,6 +2326,100 @@ if ADMIN_MODE:
                             + " / 문자: "
                             + ("동의" if _quote.get("marketing_sms_consent") else "미동의")
                         )
+
+                        with st.expander("🧾 견적 단가 입력 및 카카오톡 문구 만들기", expanded=bool(_quote.get("quote_message"))):
+                            _quote_items_for_price = _quote.get("items") or []
+                            if not _quote_items_for_price:
+                                st.info("견적 품목이 없습니다.")
+                            else:
+                                st.caption("각 품목의 실제 판매단가를 입력하세요. 품목별 금액과 총액은 자동 계산됩니다.")
+                                _price_inputs = []
+                                with st.form(f"admin_quote_price_form_{_quote.get('id')}"):
+                                    for _price_idx, _price_item in enumerate(_quote_items_for_price):
+                                        _price_item_name = str(_price_item.get("item", "품목"))
+                                        _price_spec = " · ".join(
+                                            str(_part).strip()
+                                            for _part in [_price_item.get("grade", ""), _price_item.get("unit", "")]
+                                            if str(_part or "").strip()
+                                        )
+                                        _price_qty = max(1, int(_price_item.get("quantity", 1) or 1))
+                                        _price_cols = st.columns([2.6, 1.4])
+                                        with _price_cols[0]:
+                                            st.markdown(f"**{_price_item_name}**")
+                                            st.caption(f"{_price_spec or '규격 협의'} · 수량 {_price_qty:,}")
+                                        with _price_cols[1]:
+                                            _entered_price = st.number_input(
+                                                "판매단가 (원)",
+                                                min_value=0,
+                                                max_value=100000000,
+                                                value=max(0, int(_price_item.get("quote_price", 0) or 0)),
+                                                step=100,
+                                                key=f"admin_quote_unit_price_{_quote.get('id')}_{_price_idx}",
+                                            )
+                                        _price_inputs.append({
+                                            **_price_item,
+                                            "quote_price": int(_entered_price),
+                                            "quote_line_total": int(_entered_price) * _price_qty,
+                                        })
+                                    _prepare_quote_message = st.form_submit_button(
+                                        "견적 저장 및 카카오톡 문구 만들기",
+                                        type="primary",
+                                        use_container_width=True,
+                                    )
+
+                                if _prepare_quote_message:
+                                    _zero_price_items = [
+                                        str(row.get("item", "품목"))
+                                        for row in _price_inputs
+                                        if int(row.get("quote_price", 0) or 0) <= 0
+                                    ]
+                                    if _zero_price_items:
+                                        st.error("판매단가를 입력해 주세요: " + ", ".join(_zero_price_items))
+                                    else:
+                                        _quote_total_amount = sum(
+                                            int(row.get("quote_line_total", 0) or 0)
+                                            for row in _price_inputs
+                                        )
+                                        _quote_message_text = build_quote_kakao_message(
+                                            _quote, _price_inputs, _quote_total_amount
+                                        )
+                                        _prepared_at = dt.datetime.now(
+                                            dt.timezone(dt.timedelta(hours=9))
+                                        ).isoformat()
+                                        try:
+                                            supabase_request(
+                                                "PATCH",
+                                                "quote_requests",
+                                                params={"id": f"eq.{_quote.get('id')}"},
+                                                payload={
+                                                    "items": _price_inputs,
+                                                    "quote_total": _quote_total_amount,
+                                                    "quote_message": _quote_message_text,
+                                                    "quote_prepared_at": _prepared_at,
+                                                    "updated_at": _prepared_at,
+                                                },
+                                                prefer="return=minimal",
+                                            )
+                                            st.success("견적 단가와 메시지를 저장했습니다.")
+                                            st.rerun()
+                                        except Exception as _quote_save_error:
+                                            st.error("견적 저장에 실패했습니다. Supabase 견적 확장 SQL을 먼저 적용했는지 확인해 주세요.")
+                                            if ADMIN_MODE:
+                                                st.caption(str(_quote_save_error)[:250])
+
+                            _saved_quote_message = str(_quote.get("quote_message") or "").strip()
+                            if _saved_quote_message:
+                                st.divider()
+                                st.markdown(
+                                    f"**저장된 견적 합계: {int(_quote.get('quote_total') or 0):,}원**"
+                                )
+                                st.caption("아래 문구를 복사해 고객에게 보내세요. 코드 상자 오른쪽 위 복사 아이콘을 누르면 됩니다.")
+                                st.code(_saved_quote_message, language=None)
+                                st.link_button(
+                                    "💬 풍경농산 카카오톡 채널 열기",
+                                    QUOTE_KAKAO_CHANNEL_CHAT_URL,
+                                    use_container_width=True,
+                                )
                         _current_status = _quote.get("status", "new")
                         _status_values = list(_status_labels.keys())
                         _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
