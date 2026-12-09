@@ -1877,10 +1877,58 @@ div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
     div[data-testid="stPopoverBody"] {
         width:min(350px, calc(100vw - 20px)) !important;
         max-width:calc(100vw - 20px) !important;
+        max-height:min(68vh, 520px) !important;
+        overflow-y:auto !important;
+        overscroll-behavior:contain;
         padding:10px 11px !important;
     }
-    .quote-cart-item { font-size:12px; }
-    .quote-cart-item span { font-size:10px; }
+
+    /* 모바일 장바구니도 PC처럼 품목·수량·삭제를 한 줄에 정렬 */
+    div[data-testid="stPopoverBody"] div[data-testid="stHorizontalBlock"] {
+        display:grid !important;
+        grid-template-columns:minmax(0, 1fr) 112px 36px !important;
+        grid-auto-flow:row !important;
+        align-items:center !important;
+        flex-wrap:nowrap !important;
+        gap:7px !important;
+        width:100% !important;
+    }
+    div[data-testid="stPopoverBody"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+        display:block !important;
+        flex:none !important;
+        width:auto !important;
+        min-width:0 !important;
+        max-width:none !important;
+        padding:0 !important;
+    }
+    .quote-cart-item {
+        min-height:36px !important;
+        font-size:12px !important;
+        white-space:nowrap !important;
+    }
+    .quote-cart-item span { font-size:10px !important; }
+
+    /* 수량 조절은 가운데 작은 영역에, 삭제는 오른쪽 정사각형 버튼으로 */
+    div[data-testid="stPopoverBody"] div[data-testid="stNumberInput"] {
+        width:100% !important;
+        min-width:0 !important;
+    }
+    div[data-testid="stPopoverBody"] div[data-testid="stNumberInput"] input {
+        min-width:0 !important;
+        min-height:36px !important;
+        padding:2px 3px !important;
+        font-size:12px !important;
+    }
+    div[data-testid="stPopoverBody"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:last-child div[data-testid="stButton"] button {
+        width:36px !important;
+        min-width:36px !important;
+        min-height:36px !important;
+        padding:0 !important;
+        border-radius:9px !important;
+    }
+    div[data-testid="stPopoverBody"] .quote-cart-row-line {
+        margin:1px 0 3px !important;
+    }
 }
 
 .st-key-floating_quote_dock {
