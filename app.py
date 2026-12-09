@@ -3407,30 +3407,69 @@ if st.session_state.selected_item:
                 st.warning("구매가격과 기준가격을 먼저 등록해 주세요.")
         st.stop()
 
-    # 혼합관리 품목은 시장 상세정보를 유지하면서 별도의 내 기준가격도 등록/변경 가능
-    if custom_item and custom_item.get("price_mode") == "mixed":
-        st.markdown("### ✍️ 내 기준가격 관리")
-        current_manual = get_manual_current_price(selected_item)
-        if current_manual:
-            st.metric("내 기준가격", format_price(current_manual.get("price")))
-            st.caption(f"적용일 {current_manual.get('effective_date', '-')} · 공급처 {current_manual.get('supplier', '-') or '-'}")
-        if ADMIN_MODE:
-            with st.form(f"mixed_price_update_{selected_item}"):
-                mixed_price = st.number_input("내 기준가격 입력 (원)", min_value=0, step=100, value=int(current_manual.get("price", 0)) if current_manual else 0)
-                mixed_date = st.date_input("가격 적용일", value=dt.date.today(), key=f"mixed_price_date_{selected_item}")
-                mixed_supplier = st.text_input("공급처", value=custom_item.get("supplier", ""), key=f"mixed_supplier_{selected_item}")
-                mixed_save = st.form_submit_button("내 기준가격 저장 / 이력 추가")
-            if mixed_save and mixed_price > 0:
-                add_manual_price(selected_item, mixed_price, custom_item.get("unit", ""), mixed_date, mixed_supplier)
-                custom_item["supplier"] = mixed_supplier
-                save_catalog(catalog_items)
-                st.success("내 기준가격과 이력을 저장했습니다.")
-                st.rerun()
+    # 혼합관리의 직접 입력값은 내부 사입 원가입니다. 관리자에게만 표시하고 고객 화면에서는 숨깁니다.
+    if custom_item and custom_item.get("price_mode") == "mixed" and ADMIN_MODE:
+        st.markdown("### 🔒 내부 사입 원가 관리 (관리자 전용)")
+        st.caption("이 금액은 우리 업체의 매입 기준 원가입니다. 고객 화면, 상품 카드, 장바구니 및 견적 요청에는 표시되지 않습니다.")
+        current_purchase_cost = get_manual_current_price(selected_item)
+        if current_purchase_cost:
+            st.metric("최근 사입 원가", format_price(current_purchase_cost.get("price")))
+            st.caption(
+                f"적용일 {current_purchase_cost.get('effective_date', '-')} · "
+                f"공급처 {current_purchase_cost.get('supplier', '-') or '-'}"
+            )
         else:
-            st.info("내 기준가격 수정은 관리자 로그인 후 가능합니다.")
-        mixed_history = [r for r in load_manual_price_history() if r.get("item") == selected_item]
+            st.info("아직 사입 원가가 등록되지 않았습니다. 첫 매입 단가를 입력해 주세요.")
+        with st.form(f"mixed_price_update_{selected_item}"):
+            mixed_price = st.number_input(
+                "사입 원가 입력 (원)",
+                min_value=0,
+                step=100,
+                value=int(current_purchase_cost.get("price", 0)) if current_purchase_cost else 0,
+            )
+            mixed_date = st.date_input(
+                "원가 적용일",
+                value=dt.date.today(),
+                key=f"mixed_price_date_{selected_item}",
+            )
+            mixed_supplier = st.text_input(
+                "매입처 / 공급처",
+                value=custom_item.get("supplier", ""),
+                key=f"mixed_supplier_{selected_item}",
+            )
+            mixed_save = st.form_submit_button("사입 원가 저장 / 변경 이력 추가")
+        if mixed_save and mixed_price > 0:
+            add_manual_price(
+                selected_item,
+                mixed_price,
+                custom_item.get("unit", ""),
+                mixed_date,
+                mixed_supplier,
+            )
+            custom_item["supplier"] = mixed_supplier
+            save_catalog(catalog_items)
+            st.success("내부 사입 원가와 변경 이력을 저장했습니다. 고객 판매가격에는 반영되지 않습니다.")
+            st.rerun()
+        mixed_history = [
+            row for row in load_manual_price_history()
+            if row.get("item") == selected_item
+        ]
         if mixed_history:
-            st.dataframe(pd.DataFrame(mixed_history).sort_values("effective_date", ascending=False)[["effective_date", "price", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "price":"가격", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
+            _cost_history_df = pd.DataFrame(mixed_history).sort_values(
+                "effective_date", ascending=False
+            )
+            _cost_history_df["사입 원가"] = _cost_history_df["price"].apply(format_price)
+            st.dataframe(
+                _cost_history_df[["effective_date", "사입 원가", "unit", "supplier"]].rename(
+                    columns={
+                        "effective_date": "적용일",
+                        "unit": "규격",
+                        "supplier": "매입처 / 공급처",
+                    }
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
         st.divider()
 
     item_df = get_item_rows(selected_item).copy()
@@ -4446,9 +4485,9 @@ with st.container(key="produce_section"):
     price_quality_alerts = []
     for _check_item in display_items:
         _check_custom = catalog_by_name.get(_check_item)
-        if _check_custom and _check_custom.get("price_mode") not in ("manual", "mixed"):
-            _check_custom = None
-        if _check_custom:
+        # 직접 판매가격 품목만 시장 경락 변동 점검에서 제외합니다.
+        # 혼합관리 품목은 시장시세를 고객에게 제공하므로 시세 상태를 계속 점검합니다.
+        if _check_custom and _check_custom.get("price_mode") == "manual":
             continue
         _check_rep = choose_representative_spec(_check_item)
         if not _check_rep:
@@ -4506,19 +4545,23 @@ with st.container(key="produce_section"):
                 custom_item = catalog_by_name.get(item)
                 if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
                     custom_item = None
+                _price_mode = custom_item.get("price_mode") if custom_item else "market"
+                _manual_only = _price_mode == "manual"
                 representative = choose_representative_spec(item)
-                info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not custom_item else None
+                # 혼합관리는 시장시세를 고객에게 표시하므로 가락시장 정보를 계속 조회합니다.
+                info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not _manual_only else None
+                current_manual = _manual_latest_by_item.get(item) if _manual_only else None
                 photo_key = PRODUCE_PHOTOS.get(item)
                 photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
                 photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
                 item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
                 item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                if custom_item:
-                    current_manual = _manual_latest_by_item.get(item)
+                if _manual_only:
                     price_value = current_manual.get("price") if current_manual else None
-                    change_text = "✍️ 직접관리"
+                    change_text = "✍️ 직접 판매가격"
                     spec_label = custom_item.get("unit", "규격 미입력")
                 else:
+                    # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
                     price_value = info.get("current_price") if info else None
                     change = info.get("previous_change") if info else None
                     if change is None:
@@ -4539,7 +4582,7 @@ with st.container(key="produce_section"):
 
                 # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
                 price_label = format_price(price_value) if price_value else "시세 미제공"
-                reference_badge = '<div class="market-reference-badge">시장 참고 시세</div>' if not custom_item else ''
+                reference_badge = '<div class="market-reference-badge">시장 참고 시세</div>' if not _manual_only else ''
                 st.markdown(
                     f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
                     f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
@@ -4551,19 +4594,20 @@ with st.container(key="produce_section"):
                     unsafe_allow_html=True,
                 )
                 _cart_grade = (
-                    "" if custom_item else
+                    "" if _manual_only else
                     (representative.get("grade", "") if representative else "")
                 )
                 _cart_unit = (
-                    str(custom_item.get("unit", "") or "") if custom_item else
+                    str(custom_item.get("unit", "") or "") if _manual_only else
                     (representative.get("unit", "") if representative else "")
                 )
                 _cart_reference_date = (
                     current_manual.get("effective_date", "")
-                    if custom_item and current_manual else
+                    if _manual_only and current_manual else
                     (info["date"].strftime("%Y-%m-%d") if info else "")
                 )
-                _cart_reference_type = "직접관리 기준가격" if custom_item else "가락시장 참고 경락가"
+                # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
+                _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
                 _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item)
                 with st.container(key=f"product_actions_{_action_key}"):
                     _action_cols = st.columns(2, gap="small")
