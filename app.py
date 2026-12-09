@@ -514,6 +514,101 @@ def save_quote_request_to_supabase(payload):
     return rows[0]
 
 
+def add_quote_cart_from_callback(item, grade, unit, reference_price,
+                                 reference_date, reference_type):
+    """장바구니 변경은 floating cart fragment만 다시 그립니다."""
+    add_to_quote_cart(
+        item, grade, unit, reference_price, reference_date, reference_type
+    )
+    st.session_state.quote_cart_last_added = str(item)
+    st.rerun("floating_quote_cart")
+
+
+@st.fragment(key="floating_quote_cart")
+def render_floating_quote_cart():
+    """화면 오른쪽에 고정된 장바구니 팝업. 내부 위젯은 fragment만 다시 실행합니다."""
+    cart = st.session_state.get("quote_cart", [])
+    item_count = len(cart)
+    total_quantity = sum(
+        max(1, int(row.get("quantity", 1) or 1)) for row in cart
+    )
+    label = (
+        f"🛒 장바구니 · {item_count}종"
+        if item_count else "🛒 장바구니 담기"
+    )
+
+    with st.container(key="floating_quote_dock"):
+        with st.popover(
+            label,
+            help="담은 품목을 확인하고 견적을 요청하세요.",
+            use_container_width=True,
+        ):
+            last_added = st.session_state.get("quote_cart_last_added", "")
+            if last_added:
+                st.toast(f"{last_added}을(를) 장바구니에 담았습니다.", icon="🛒")
+                st.session_state.quote_cart_last_added = ""
+
+            st.markdown("### 🧺 담은 품목")
+            if not cart:
+                st.info("아직 담은 품목이 없습니다. 품목 카드에서 장바구니 담기를 눌러 주세요.")
+            else:
+                st.caption(f"총 {item_count}종 · 수량 {total_quantity:,}개")
+                for row in list(cart):
+                    line_id = str(row.get("line_id", ""))
+                    qty_key = f"quote_cart_qty_{line_id}"
+                    if qty_key not in st.session_state:
+                        st.session_state[qty_key] = int(row.get("quantity", 1) or 1)
+
+                    item_cols = st.columns([3.2, 1.2])
+                    with item_cols[0]:
+                        st.markdown(f"**{row.get('item', '')}**")
+                        spec_text = " · ".join(
+                            value for value in [
+                                row.get("grade", ""), row.get("unit", "")
+                            ] if value
+                        )
+                        if spec_text:
+                            st.caption(spec_text)
+                    with item_cols[1]:
+                        if st.button(
+                            "삭제",
+                            key=f"floating_quote_remove_{line_id}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.quote_cart = [
+                                entry for entry in st.session_state.quote_cart
+                                if str(entry.get("line_id", "")) != line_id
+                            ]
+                            st.session_state.pop(qty_key, None)
+                            st.rerun(scope="fragment")
+
+                    quantity = st.number_input(
+                        "수량",
+                        min_value=1,
+                        max_value=99999,
+                        step=1,
+                        key=qty_key,
+                        label_visibility="collapsed",
+                    )
+                    row["quantity"] = int(quantity)
+                    st.divider()
+
+                st.caption(
+                    "표시된 시장가격은 참고 시세이며 최종 납품 단가는 담당자가 확인 후 안내합니다."
+                )
+                if st.button(
+                    "견적 요청서 작성하기",
+                    key="floating_quote_checkout",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    st.session_state.show_quote_cart = True
+                    st.session_state.quote_submitted_code = ""
+                    st.session_state.selected_item = None
+                    st.session_state.show_purchase_dashboard = False
+                    st.rerun()
+
+
 def purchase_record_to_db(record):
     """purchase_records 테이블에 실제 존재하는 컬럼만 전송합니다."""
     fields = (
@@ -1389,10 +1484,50 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     -webkit-text-fill-color: #ffffff !important;
 }
 
+.st-key-floating_quote_dock {
+    position:fixed !important;
+    right:24px !important;
+    top:46vh !important;
+    z-index:999999 !important;
+    width:184px !important;
+    max-width:calc(100vw - 32px) !important;
+    margin:0 !important;
+    padding:0 !important;
+}
+.st-key-floating_quote_dock [data-testid="stPopover"] {
+    width:100% !important;
+}
+.st-key-floating_quote_dock [data-testid="stPopover"] > button,
+.st-key-floating_quote_dock [data-testid="stPopover"] button {
+    width:100% !important;
+    min-height:54px !important;
+    border:1.5px solid #d9a900 !important;
+    border-radius:16px !important;
+    background:linear-gradient(135deg,#ffe36a,#ffc928) !important;
+    color:#26200a !important;
+    font-size:14px !important;
+    font-weight:950 !important;
+    box-shadow:0 6px 20px rgba(40,35,10,.22) !important;
+}
+@media (max-width:768px) {
+    .st-key-floating_quote_dock {
+        right:9px !important;
+        top:auto !important;
+        bottom:88px !important;
+        width:148px !important;
+        max-width:calc(100vw - 22px) !important;
+    }
+    .st-key-floating_quote_dock [data-testid="stPopover"] > button,
+    .st-key-floating_quote_dock [data-testid="stPopover"] button {
+        min-height:48px !important;
+        border-radius:14px !important;
+        font-size:12px !important;
+    }
+}
+
 </style>
 """,
-    unsafe_allow_html=True,
-)
+    unsafe_allow_html=True,)
 
 
 # ============================================================
@@ -1999,11 +2134,6 @@ if "quote_cart_last_added" not in st.session_state:
     st.session_state.quote_cart_last_added = ""
 
 
-if st.session_state.quote_cart_last_added:
-    st.success(f"{st.session_state.quote_cart_last_added}을(를) 장바구니에 담았습니다.")
-    st.session_state.quote_cart_last_added = ""
-
-
 # 관리자 전용: 비회원 견적 접수 내역은 서버에서만 조회합니다.
 if ADMIN_MODE:
     with st.expander("📨 비회원 견적 요청 내역", expanded=False):
@@ -2085,6 +2215,11 @@ if ADMIN_MODE:
                                 st.rerun()
         except Exception:
             st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
+
+
+# 장바구니 팝업은 홈·상세 화면에서 계속 보이고, 견적서 작성 화면에서는 숨깁니다.
+if not st.session_state.show_quote_cart:
+    render_floating_quote_cart()
 
 
 # ============================================================
@@ -2500,17 +2635,20 @@ if st.session_state.selected_item:
             hist_df = pd.DataFrame(history).sort_values("effective_date", ascending=False)
             hist_df["가격"] = hist_df["price"].apply(format_price)
             st.dataframe(hist_df[["effective_date", "가격", "unit", "supplier"]].rename(columns={"effective_date":"적용일", "unit":"규격", "supplier":"공급처"}), use_container_width=True, hide_index=True)
-        if st.button("🛒 견적 장바구니에 담기", key=f"quote_add_manual_{selected_item}", use_container_width=True):
-            add_to_quote_cart(
+        st.button(
+            "🛒 견적 장바구니에 담기",
+            key=f"quote_add_manual_{selected_item}",
+            use_container_width=True,
+            on_click=add_quote_cart_from_callback,
+            args=(
                 selected_item,
                 "",
                 custom_item.get("unit", ""),
                 current_manual.get("price") if current_manual else None,
                 current_manual.get("effective_date", "") if current_manual else "",
                 "직접관리 기준가격",
-            )
-            st.session_state.quote_cart_last_added = selected_item
-            st.rerun()
+            ),
+        )
         st.divider()
         st.subheader("💰 실제 구매가격 기록")
         manual_purchase = st.number_input("구매가격 (원)", min_value=0, step=100, key=f"manual_purchase_{selected_item}")
@@ -2643,17 +2781,21 @@ if st.session_state.selected_item:
         f'<div class="detail-price">{format_price(info["current_price"])}</div>',
         unsafe_allow_html=True,
     )
-    if st.button("🛒 선택한 등급·규격 장바구니에 담기", key=f"quote_add_detail_{selected_item}_{selected_grade}_{selected_unit}", type="primary", use_container_width=True):
-        add_to_quote_cart(
+    st.button(
+        "🛒 선택한 등급·규격 장바구니에 담기",
+        key=f"quote_add_detail_{selected_item}_{selected_grade}_{selected_unit}",
+        type="primary",
+        use_container_width=True,
+        on_click=add_quote_cart_from_callback,
+        args=(
             selected_item,
             selected_grade,
             selected_unit,
             info.get("current_price"),
             info["date"].strftime("%Y-%m-%d"),
             "가락시장 참고 경락가",
-        )
-        st.session_state.quote_cart_last_added = selected_item
-        st.rerun()
+        ),
+    )
 
     if info["previous_change"] is not None:
         change = info["previous_change"]
@@ -3087,18 +3229,6 @@ st.markdown(
     f'</div>',
     unsafe_allow_html=True,
 )
-
-if st.button(
-    f"🛒 장바구니 / 견적 요청하기 ({len(st.session_state.quote_cart)}종)",
-    key="open_guest_quote_cart",
-    type="primary",
-    use_container_width=True,
-):
-    st.session_state.show_quote_cart = True
-    st.session_state.quote_submitted_code = ""
-    st.session_state.selected_item = None
-    st.session_state.show_purchase_dashboard = False
-    st.rerun()
 
 st.markdown(
     '<div class="info-box">💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. 휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
@@ -3561,17 +3691,20 @@ with st.container(key="produce_section"):
                 _cart_reference_type = "직접관리 기준가격" if custom_item else "가락시장 참고 경락가"
                 _action_cols = st.columns(2)
                 with _action_cols[0]:
-                    if st.button("🛒 장바구니 담기", key=f"quote_add_{re.sub(r'[^0-9A-Za-z가-힣_-]', '_', item)}", use_container_width=True):
-                        add_to_quote_cart(
+                    st.button(
+                        "🛒 장바구니 담기",
+                        key=f"quote_add_{re.sub(r'[^0-9A-Za-z가-힣_-]', '_', item)}",
+                        use_container_width=True,
+                        on_click=add_quote_cart_from_callback,
+                        args=(
                             item,
                             _cart_grade,
                             _cart_unit,
                             price_value,
                             _cart_reference_date,
                             _cart_reference_type,
-                        )
-                        st.session_state.quote_cart_last_added = item
-                        st.rerun()
+                        ),
+                    )
                 with _action_cols[1]:
                     if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
                         st.session_state.selected_item = item
