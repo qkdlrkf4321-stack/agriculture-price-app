@@ -5001,20 +5001,44 @@ if ADMIN_MODE:
 
                         _unit = _excel_text(_excel_row.get("규격/단위", ""))
                         _supplier = _excel_text(_excel_row.get("공급처", ""))
-                        _raw_price = _excel_row.get("직접관리 가격(원)", 0)
+
+                        def _parse_excel_price(_raw_value, _label):
+                            if pd.isna(_raw_value) or _excel_text(_raw_value) == "":
+                                return 0
+                            _value_text = str(_raw_value).replace(",", "").replace("원", "").strip()
+                            _value_number = float(_value_text)
+                            if not _value_number.is_integer() or _value_number < 0:
+                                raise ValueError(f"{_label}은 0 이상의 정수여야 합니다.")
+                            return int(_value_number)
+
                         try:
-                            if pd.isna(_raw_price) or _excel_text(_raw_price) == "":
-                                _price = 0
+                            _direct_price = _parse_excel_price(
+                                _excel_row.get("직접관리 가격(원)", 0),
+                                "직접 판매가격",
+                            )
+                            _purchase_cost = _parse_excel_price(
+                                _excel_row.get("사입 원가(내부관리)(원)", 0),
+                                "사입 원가",
+                            )
+
+                            if _mode == "manual":
+                                if _purchase_cost > 0:
+                                    raise ValueError("직접 단가 관리 품목에는 사입 원가 열을 입력하지 마세요.")
+                                _price = _direct_price
+                            elif _mode == "mixed":
+                                if _direct_price > 0 and _purchase_cost > 0 and _direct_price != _purchase_cost:
+                                    raise ValueError(
+                                        "혼합관리 품목은 사입 원가 열만 입력해 주세요. "
+                                        "직접관리 가격 열과 값이 다릅니다."
+                                    )
+                                # 구형 엑셀에는 사입 원가 열이 없으므로 기존 직접관리 가격 열을 원가로 읽습니다.
+                                _price = _purchase_cost if _purchase_cost > 0 else _direct_price
                             else:
-                                _price_text = str(_raw_price).replace(",", "").replace("원", "").strip()
-                                _price_number = float(_price_text)
-                                if not _price_number.is_integer():
-                                    raise ValueError
-                                _price = int(_price_number)
-                            if _price < 0:
-                                raise ValueError
-                        except Exception:
-                            _errors.append(f"{_row_label}: 직접관리 가격은 0 이상의 정수여야 합니다 ({_item_name}).")
+                                if _direct_price > 0 or _purchase_cost > 0:
+                                    raise ValueError("시장시세 자동 연동 품목에는 직접 판매가격이나 사입 원가를 입력하지 마세요.")
+                                _price = 0
+                        except Exception as _price_error:
+                            _errors.append(f"{_row_label}: {_item_name} 가격 입력 확인: {_price_error}")
                             continue
 
                         _raw_date = _excel_row.get("가격적용일(YYYY-MM-DD)", "")
@@ -5025,14 +5049,6 @@ if ADMIN_MODE:
                                 _price_date = pd.to_datetime(_raw_date, errors="raise").date()
                         except Exception:
                             _errors.append(f"{_row_label}: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
-                            continue
-
-                        if _mode == "market" and _price > 0:
-                            _errors.append(
-                                f"{_row_label}: {_item_name}은 가락시장 자동 연동 품목입니다. "
-                                "가락 시세를 수정할 수 없습니다. 직접 가격을 적용하려면 가격관리방식을 "
-                                "'직접 단가 관리' 또는 '시장시세 + 직접단가 혼합'으로 바꾸세요."
-                            )
                             continue
 
                         # 동일 품목명의 여러 행이 있으면 편집 가능한 값 전체를 비교합니다.
@@ -5051,7 +5067,7 @@ if ADMIN_MODE:
                             if _previous_name_row["signature"] != _row_signature:
                                 _errors.append(
                                     f"{_row_label}: {_item_name}이(가) 중복되어 있지만 "
-                                    "카테고리·가격관리방식·직접가격·적용일·규격·공급처 값이 서로 다릅니다. "
+                                    "카테고리·가격관리방식·판매가격/사입 원가·적용일·규격·공급처 값이 서로 다릅니다. "
                                     "내용이 다른 중복은 자동 통합하지 않았습니다."
                                 )
                                 continue
@@ -5095,12 +5111,17 @@ if ADMIN_MODE:
                                 "품목": _item["name"],
                                 "카테고리": _item["category"],
                                 "가격관리방식": _mode_labels[_item["mode"]],
-                                "직접관리 가격": (
+                                "직접 판매가격": (
                                     format_price(_item["price"])
-                                    if _item["price"] > 0
-                                    else ("가격 미입력" if _item["is_new"] else "기존 가격 이력 유지")
+                                    if _item["mode"] == "manual" and _item["price"] > 0
+                                    else ("해당 없음" if _item["mode"] != "manual" else "가격 미입력 / 기존 이력 유지")
                                 ),
-                                "가격적용일": _item["price_date"].isoformat(),
+                                "사입 원가(내부관리)": (
+                                    format_price(_item["price"])
+                                    if _item["mode"] == "mixed" and _item["price"] > 0
+                                    else ("해당 없음" if _item["mode"] != "mixed" else "원가 미입력 / 기존 이력 유지")
+                                ),
+                                "적용일": _item["price_date"].isoformat(),
                                 "규격": _item["unit"],
                                 "공급처": _item["supplier"],
                             })
@@ -5203,7 +5224,7 @@ if ADMIN_MODE:
                                     f"일괄 반영 완료: 신규 품목 {_new_product_count}개 등록, "
                                     f"기존 품목 {_updated_product_count}개 수정, "
                                     f"중복 품목 {_duplicate_deactivated_count}개 통합, "
-                                    f"신규 직접가격 이력 {_price_added}건 추가. "
+                                    f"신규 판매가격/사입 원가 이력 {_price_added}건 추가. "
                                     "중복 품목의 기존 이력은 보존했고 가락시장 자동 시세 원본은 변경하지 않았습니다."
                                 )
                                 st.rerun()
