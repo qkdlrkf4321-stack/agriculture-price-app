@@ -4402,7 +4402,7 @@ with st.container(key="produce_section"):
                             ),
                         )
                     with _action_cols[1]:
-                        if st.button("상세보기", key=f"detail_{_action_key}", use_container_width=True):
+                        if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
                             st.session_state.selected_item = item
                             st.rerun()
 
