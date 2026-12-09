@@ -526,7 +526,7 @@ def add_quote_cart_from_callback(item, grade, unit, reference_price,
 
 @st.fragment(key="floating_quote_cart")
 def render_floating_quote_cart():
-    """화면 오른쪽에 고정된 장바구니 팝업. 내부 위젯은 fragment만 다시 실행합니다."""
+    """화면 오른쪽에 고정된 간결한 장바구니 팝업."""
     cart = st.session_state.get("quote_cart", [])
     item_count = len(cart)
     total_quantity = sum(
@@ -540,39 +540,69 @@ def render_floating_quote_cart():
     with st.container(key="floating_quote_dock"):
         with st.popover(
             label,
-            help="담은 품목을 확인하고 견적을 요청하세요.",
+            help="담은 품목과 수량을 확인하고 견적을 요청하세요.",
             use_container_width=True,
         ):
             last_added = st.session_state.get("quote_cart_last_added", "")
             if last_added:
-                st.toast(f"{last_added}을(를) 장바구니에 담았습니다.", icon="🛒")
+                st.toast(f"{last_added} 담았습니다.", icon="🛒")
                 st.session_state.quote_cart_last_added = ""
 
-            st.markdown("### 🧺 담은 품목")
             if not cart:
-                st.info("아직 담은 품목이 없습니다. 품목 카드에서 장바구니 담기를 눌러 주세요.")
+                st.markdown("**장바구니가 비어 있어요.**")
+                st.caption("원하는 품목에서 장바구니 담기를 눌러 주세요.")
             else:
-                st.caption(f"총 {item_count}종 · 수량 {total_quantity:,}개")
+                st.markdown(
+                    f'<div class="quote-cart-summary">담은 품목 <b>{item_count}종</b>'
+                    f'<span>총 수량 {total_quantity:,}개</span></div>',
+                    unsafe_allow_html=True,
+                )
+
                 for row in list(cart):
                     line_id = str(row.get("line_id", ""))
                     qty_key = f"quote_cart_qty_{line_id}"
                     if qty_key not in st.session_state:
                         st.session_state[qty_key] = int(row.get("quantity", 1) or 1)
 
-                    item_cols = st.columns([3.2, 1.2])
-                    with item_cols[0]:
-                        st.markdown(f"**{row.get('item', '')}**")
-                        spec_text = " · ".join(
-                            value for value in [
-                                row.get("grade", ""), row.get("unit", "")
-                            ] if value
+                    item_name = (
+                        str(row.get("item", ""))
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    )
+                    spec_text = " · ".join(
+                        str(value).strip()
+                        for value in [row.get("grade", ""), row.get("unit", "")]
+                        if str(value or "").strip()
+                    )
+                    spec_text = (
+                        spec_text.replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    )
+                    row_cols = st.columns([2.9, 1.25, 0.42], gap="small")
+                    with row_cols[0]:
+                        st.markdown(
+                            f'<div class="quote-cart-item"><b>{item_name}</b>'
+                            + (f'<span> · {spec_text}</span>' if spec_text else "")
+                            + '</div>',
+                            unsafe_allow_html=True,
                         )
-                        if spec_text:
-                            st.caption(spec_text)
-                    with item_cols[1]:
+                    with row_cols[1]:
+                        quantity = st.number_input(
+                            "수량",
+                            min_value=1,
+                            max_value=99999,
+                            step=1,
+                            key=qty_key,
+                            label_visibility="collapsed",
+                        )
+                        row["quantity"] = int(quantity)
+                    with row_cols[2]:
                         if st.button(
-                            "삭제",
+                            "✕",
                             key=f"floating_quote_remove_{line_id}",
+                            help="품목 삭제",
                             use_container_width=True,
                         ):
                             st.session_state.quote_cart = [
@@ -582,20 +612,9 @@ def render_floating_quote_cart():
                             st.session_state.pop(qty_key, None)
                             st.rerun(scope="fragment")
 
-                    quantity = st.number_input(
-                        "수량",
-                        min_value=1,
-                        max_value=99999,
-                        step=1,
-                        key=qty_key,
-                        label_visibility="collapsed",
-                    )
-                    row["quantity"] = int(quantity)
-                    st.divider()
+                    st.markdown('<div class="quote-cart-row-line"></div>', unsafe_allow_html=True)
 
-                st.caption(
-                    "표시된 시장가격은 참고 시세이며 최종 납품 단가는 담당자가 확인 후 안내합니다."
-                )
+                st.caption("시장 참고 시세 · 최종 납품 단가는 별도 안내")
                 if st.button(
                     "견적 요청서 작성하기",
                     key="floating_quote_checkout",
@@ -1482,6 +1501,80 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 .st-key-produce_section div[data-testid="stButton"] button span {
     color: #ffffff !important;
     -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 장바구니 팝업은 품목을 한 줄씩 정리해 작은 면적에 표시 */
+div[data-testid="stPopoverBody"] {
+    width:370px !important;
+    max-width:calc(100vw - 28px) !important;
+    padding:12px 14px !important;
+}
+div[data-testid="stPopoverBody"] [data-testid="stVerticalBlock"] {
+    gap:0.35rem !important;
+}
+.quote-cart-summary {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin:0 0 7px;
+    padding:0 0 8px;
+    border-bottom:1px solid #e7e2d9;
+    color:#475569;
+    font-size:12px;
+}
+.quote-cart-summary b { color:#17212b; font-weight:900; }
+.quote-cart-summary span { white-space:nowrap; }
+.quote-cart-item {
+    min-height:38px;
+    display:flex;
+    align-items:center;
+    gap:3px;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    color:#18212b;
+    font-size:13px;
+    line-height:1.3;
+}
+.quote-cart-item b { font-weight:900; flex:0 0 auto; }
+.quote-cart-item span {
+    color:#7b8490;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    font-size:11px;
+}
+.quote-cart-row-line {
+    height:1px;
+    background:#eee9e1;
+    margin:2px 0 5px;
+}
+div[data-testid="stPopoverBody"] div[data-testid="stNumberInput"] {
+    margin:0 !important;
+}
+div[data-testid="stPopoverBody"] div[data-testid="stNumberInput"] input {
+    min-height:34px !important;
+    padding:2px 5px !important;
+    text-align:center !important;
+    font-size:13px !important;
+}
+div[data-testid="stPopoverBody"] div[data-testid="stButton"] button {
+    min-height:34px !important;
+    padding:2px 4px !important;
+    font-size:12px !important;
+}
+div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
+    margin-top:2px !important;
+    margin-bottom:3px !important;
+}
+@media (max-width:768px) {
+    div[data-testid="stPopoverBody"] {
+        width:min(350px, calc(100vw - 20px)) !important;
+        max-width:calc(100vw - 20px) !important;
+        padding:10px 11px !important;
+    }
+    .quote-cart-item { font-size:12px; }
+    .quote-cart-item span { font-size:10px; }
 }
 
 .st-key-floating_quote_dock {
