@@ -5429,7 +5429,7 @@ if ADMIN_MODE:
                         else:
                             selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": _new_edit_mode, "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
                             if old_name != clean_new_name:
-                            # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
+                                # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
                                 history = load_manual_price_history()
                                 for row in history:
                                     if row.get("item") == old_name:
