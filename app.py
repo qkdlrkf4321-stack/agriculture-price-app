@@ -5021,6 +5021,28 @@ if ADMIN_MODE:
                             _errors.append(f"{_row_label}: 가격관리방식이 올바르지 않습니다 ({_item_name}: {_mode_label}).")
                             continue
 
+                        # 직접 판매가격 이력과 혼합관리 사입 원가 이력이 서로 바뀌어 해석되지 않도록 보호합니다.
+                        _existing_catalog_row = _catalog_by_id.get(_target_id)
+                        _previous_mode = (
+                            _existing_catalog_row.get("price_mode", "market")
+                            if _existing_catalog_row else "market"
+                        )
+                        if (
+                            _previous_mode in ("manual", "mixed")
+                            and _mode in ("manual", "mixed")
+                            and _previous_mode != _mode
+                            and any(
+                                str(_history_row.get("item", "")).strip().casefold() == _item_name.casefold()
+                                for _history_row in _manual_history_for_excel
+                            )
+                        ):
+                            _errors.append(
+                                f"{_row_label}: {_item_name}은 기존 "
+                                f"{'직접 판매가격' if _previous_mode == 'manual' else '사입 원가'} 이력이 있습니다. "
+                                "판매가격과 사입 원가의 이력이 서로 바뀌지 않도록 가격관리방식을 바로 전환할 수 없습니다."
+                            )
+                            continue
+
                         _unit = _excel_text(_excel_row.get("규격/단위", ""))
                         _supplier = _excel_text(_excel_row.get("공급처", ""))
 
@@ -5384,18 +5406,39 @@ if ADMIN_MODE:
                         st.warning("이미 같은 이름의 품목이 있습니다.")
                     else:
                         old_name = selected_entry.get("name", "")
-                        selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[edited_mode_label], "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
-                        if old_name != clean_new_name:
+                        _old_edit_mode = selected_entry.get("price_mode", "market")
+                        _new_edit_mode = {
+                            "시장시세 자동 연동":"market",
+                            "직접 단가 관리":"manual",
+                            "시장시세 + 직접단가 혼합":"mixed",
+                        }[edited_mode_label]
+                        _has_existing_price_history = any(
+                            str(_history_row.get("item", "")).strip().casefold() == old_name.casefold()
+                            for _history_row in load_manual_price_history()
+                        )
+                        if (
+                            _has_existing_price_history
+                            and _old_edit_mode in ("manual", "mixed")
+                            and _new_edit_mode in ("manual", "mixed")
+                            and _old_edit_mode != _new_edit_mode
+                        ):
+                            st.error(
+                                "기존 직접 판매가격 / 사입 원가 이력이 있어 두 방식 사이를 바로 전환할 수 없습니다. "
+                                "이력의 의미가 바뀌지 않도록 기존 이력을 먼저 정리하거나 별도 품목으로 관리해 주세요."
+                            )
+                        else:
+                            selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": _new_edit_mode, "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
+                            if old_name != clean_new_name:
                             # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
-                            history = load_manual_price_history()
-                            for row in history:
-                                if row.get("item") == old_name:
-                                    row["item"] = clean_new_name
-                            save_manual_price_history(history)
-                            rename_purchase_item(old_name, clean_new_name)
-                        save_catalog(all_catalog)
-                        st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
-                        st.rerun()
+                                history = load_manual_price_history()
+                                for row in history:
+                                    if row.get("item") == old_name:
+                                        row["item"] = clean_new_name
+                                save_manual_price_history(history)
+                                rename_purchase_item(old_name, clean_new_name)
+                            save_catalog(all_catalog)
+                            st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
+                            st.rerun()
 
             st.warning("삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.")
             confirm_delete = st.checkbox(f"'{selected_manage_name}' 품목을 삭제하겠습니다.", key="confirm_unified_delete")
