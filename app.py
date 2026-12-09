@@ -4875,7 +4875,9 @@ if ADMIN_MODE:
                     _validated = []
                     _errors = []
                     _seen_ids = set()
-                    _seen_names = set()
+                    # 품목명 중복은 전체 내용을 비교한 뒤, 완전히 같은 중복만 안전하게 통합합니다.
+                    _seen_names = {}
+                    _duplicate_catalog_ids_to_deactivate = []
                     _catalog_by_name_all = {
                         str(x.get("name", "")).strip().casefold(): x
                         for x in all_catalog if x.get("name")
@@ -4932,11 +4934,6 @@ if ADMIN_MODE:
                             _target_id = _item_id
                             _seen_ids.add(_item_id)
 
-                        if _item_name.casefold() in _seen_names:
-                            _errors.append(f"{_row_label}: 같은 품목명이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
-                            continue
-                        _seen_names.add(_item_name.casefold())
-
                         _category = _excel_text(_excel_row.get("카테고리", ""))
                         if _category not in CATEGORY_LIST:
                             _errors.append(f"{_row_label}: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
@@ -4984,6 +4981,34 @@ if ADMIN_MODE:
                             )
                             continue
 
+                        # 동일 품목명의 여러 행이 있으면 편집 가능한 값 전체를 비교합니다.
+                        # 완전히 같은 행만 첫 번째 항목으로 통합하고, 값이 다르면 자동 병합하지 않습니다.
+                        _name_key = _item_name.casefold()
+                        _row_signature = (
+                            _category.casefold(),
+                            _mode,
+                            _price,
+                            _price_date.isoformat(),
+                            _unit.casefold(),
+                            _supplier.casefold(),
+                        )
+                        _previous_name_row = _seen_names.get(_name_key)
+                        if _previous_name_row is not None:
+                            if _previous_name_row["signature"] != _row_signature:
+                                _errors.append(
+                                    f"{_row_label}: {_item_name}이(가) 중복되어 있지만 "
+                                    "카테고리·가격관리방식·직접가격·적용일·규격·공급처 값이 서로 다릅니다. "
+                                    "내용이 다른 중복은 자동 통합하지 않았습니다."
+                                )
+                                continue
+                            if _previous_name_row["target_id"] != _target_id:
+                                _duplicate_catalog_ids_to_deactivate.append(_target_id)
+                            continue
+
+                        _seen_names[_name_key] = {
+                            "signature": _row_signature,
+                            "target_id": _target_id,
+                        }
                         _validated.append({
                             "target_id": _target_id,
                             "is_new": _is_new,
@@ -5003,6 +5028,12 @@ if ADMIN_MODE:
                         for _err in _errors[:30]:
                             st.write("• " + _err)
                     else:
+                        _duplicate_ids_to_deactivate = sorted(set(_duplicate_catalog_ids_to_deactivate))
+                        if _duplicate_ids_to_deactivate:
+                            st.info(
+                                f"동일한 정보로 중복 등록된 품목 {_duplicate_ids_to_deactivate.__len__()}개는 "
+                                "기존 이력을 보존한 채 중복 항목만 비활성화하고 하나로 통합합니다."
+                            )
                         _preview_rows = []
                         for _item in _validated:
                             _preview_rows.append({
@@ -5033,6 +5064,18 @@ if ADMIN_MODE:
                             key="apply_all_product_price_excel",
                         ):
                             _updated_catalog = [dict(x) for x in all_catalog]
+                            # 동일 정보 중복 레코드는 물리 삭제하지 않고 비활성화해 기존 이력을 보존합니다.
+                            _duplicate_deactivated_count = 0
+                            _duplicate_ids_set = set(_duplicate_ids_to_deactivate)
+                            _duplicate_updated_at = dt.datetime.now().isoformat(timespec="seconds")
+                            for _duplicate_entry in _updated_catalog:
+                                if (
+                                    str(_duplicate_entry.get("id", "")) in _duplicate_ids_set
+                                    and _duplicate_entry.get("active", True)
+                                ):
+                                    _duplicate_entry["active"] = False
+                                    _duplicate_entry["deleted_at"] = _duplicate_updated_at
+                                    _duplicate_deactivated_count += 1
                             _updated_by_id = {
                                 str(x.get("id", "")): x for x in _updated_catalog
                             }
@@ -5105,8 +5148,9 @@ if ADMIN_MODE:
                                 st.success(
                                     f"일괄 반영 완료: 신규 품목 {_new_product_count}개 등록, "
                                     f"기존 품목 {_updated_product_count}개 수정, "
+                                    f"중복 품목 {_duplicate_deactivated_count}개 통합, "
                                     f"신규 직접가격 이력 {_price_added}건 추가. "
-                                    "가락시장 자동 시세 원본은 변경하지 않았습니다."
+                                    "중복 품목의 기존 이력은 보존했고 가락시장 자동 시세 원본은 변경하지 않았습니다."
                                 )
                                 st.rerun()
                             else:
