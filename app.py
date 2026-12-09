@@ -1994,6 +1994,13 @@ if "show_quote_cart" not in st.session_state:
     st.session_state.show_quote_cart = False
 if "quote_submitted_code" not in st.session_state:
     st.session_state.quote_submitted_code = ""
+if "quote_cart_last_added" not in st.session_state:
+    st.session_state.quote_cart_last_added = ""
+
+
+if st.session_state.quote_cart_last_added:
+    st.success(f"{st.session_state.quote_cart_last_added}을(를) 장바구니에 담았습니다.")
+    st.session_state.quote_cart_last_added = ""
 
 
 # 관리자 전용: 비회원 견적 접수 내역은 서버에서만 조회합니다.
@@ -2501,7 +2508,8 @@ if st.session_state.selected_item:
                 current_manual.get("effective_date", "") if current_manual else "",
                 "직접관리 기준가격",
             )
-            st.success(f"{selected_item}을(를) 장바구니에 담았습니다.")
+            st.session_state.quote_cart_last_added = selected_item
+            st.rerun()
         st.divider()
         st.subheader("💰 실제 구매가격 기록")
         manual_purchase = st.number_input("구매가격 (원)", min_value=0, step=100, key=f"manual_purchase_{selected_item}")
@@ -2643,7 +2651,8 @@ if st.session_state.selected_item:
             info["date"].strftime("%Y-%m-%d"),
             "가락시장 참고 경락가",
         )
-        st.success(f"{selected_item}을(를) 장바구니에 담았습니다.")
+        st.session_state.quote_cart_last_added = selected_item
+        st.rerun()
 
     if info["previous_change"] is not None:
         change = info["previous_change"]
@@ -3560,7 +3569,8 @@ with st.container(key="produce_section"):
                             _cart_reference_date,
                             _cart_reference_type,
                         )
-                        st.success(f"{item}을(를) 장바구니에 담았습니다.")
+                        st.session_state.quote_cart_last_added = item
+                        st.rerun()
                 with _action_cols[1]:
                     if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
                         st.session_state.selected_item = item
