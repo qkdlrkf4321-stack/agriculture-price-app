@@ -2515,15 +2515,30 @@ if "quote_cart_last_added" not in st.session_state:
 if ADMIN_MODE:
     with st.expander("📨 비회원 견적 요청 내역", expanded=False):
         try:
-            _admin_quote_rows = supabase_request(
-                "GET",
-                "quote_requests",
-                params={
-                    "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
-                    "order": "created_at.desc",
-                    "limit": "30",
-                },
-            )
+            _alimtalk_tracking_ready = True
+            try:
+                _admin_quote_rows = supabase_request(
+                    "GET",
+                    "quote_requests",
+                    params={
+                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
+                        "order": "created_at.desc",
+                        "limit": "30",
+                    },
+                )
+            except Exception:
+                # Keep the existing quote inbox usable until the AlimTalk SQL migration is run.
+                _alimtalk_tracking_ready = False
+                _admin_quote_rows = supabase_request(
+                    "GET",
+                    "quote_requests",
+                    params={
+                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
+                        "order": "created_at.desc",
+                        "limit": "30",
+                    },
+                )
+                st.warning("알림톡 발송 이력 DB 설정이 아직 적용되지 않았습니다. Supabase에서 quote_alimtalk.sql을 먼저 실행해 주세요.")
             if not _admin_quote_rows:
                 st.info("아직 접수된 견적 요청이 없습니다.")
             else:
@@ -2652,9 +2667,82 @@ if ADMIN_MODE:
                                 )
                                 st.caption("아래 문구를 복사해 고객에게 보내세요. 코드 상자 오른쪽 위 복사 아이콘을 누르면 됩니다.")
                                 st.code(_saved_quote_message, language=None)
+
+                                _nhn_config = get_nhn_alimtalk_config()
+                                _nhn_missing = missing_nhn_alimtalk_settings(_nhn_config)
+                                _alimtalk_status = str(_quote.get("alimtalk_send_status") or "")
+                                _alimtalk_status_labels = {
+                                    "sending": "발송 처리 중",
+                                    "accepted": "NHN 발송 요청 접수",
+                                    "failed": "발송 실패 · 설정 확인 후 재시도 가능",
+                                    "unknown": "전송 결과 불확실 · 중복 방지를 위해 재발송 차단",
+                                }
+                                if _alimtalk_status:
+                                    st.caption(
+                                        "알림톡 상태: "
+                                        + _alimtalk_status_labels.get(_alimtalk_status, _alimtalk_status)
+                                    )
+                                if _quote.get("alimtalk_message_id"):
+                                    st.caption(f"NHN 메시지 ID: {_quote.get('alimtalk_message_id')}")
+                                if _quote.get("alimtalk_send_requested_at"):
+                                    st.caption(f"최근 요청 시각: {str(_quote.get('alimtalk_send_requested_at'))[:19]}")
+                                if _quote.get("alimtalk_last_error"):
+                                    st.warning(str(_quote.get("alimtalk_last_error"))[:400])
+
+                                if not _alimtalk_tracking_ready:
+                                    st.info("Supabase 견적 알림톡 SQL을 먼저 실행하면 발송 기능이 활성화됩니다.")
+                                elif _nhn_missing:
+                                    st.info(
+                                        "NHN Cloud 연동 설정이 아직 완료되지 않았습니다. "
+                                        "Streamlit Cloud Secrets에 다음 항목을 등록해 주세요: "
+                                        + ", ".join(_nhn_missing)
+                                    )
+                                elif _alimtalk_status in ("accepted", "sending", "unknown"):
+                                    if _alimtalk_status == "accepted":
+                                        st.success(
+                                            "NHN Cloud가 발송 요청을 접수했습니다. 실제 고객 단말 전달 완료와는 다르며, "
+                                            "NHN 발송 내역에서 최종 결과를 확인해야 합니다."
+                                        )
+                                    elif _alimtalk_status == "unknown":
+                                        st.error(
+                                            "요청 결과가 불확실합니다. NHN Cloud 발송 내역에서 실제 접수 여부를 확인하기 전에는 "
+                                            "다시 보내지 마세요."
+                                        )
+                                    else:
+                                        st.info("발송 요청을 처리 중입니다. 중복 발송 방지를 위해 추가 발송을 잠시 막았습니다.")
+                                else:
+                                    st.caption(
+                                        "이 메시지는 고객이 직접 요청한 견적 회신 1건에만 사용합니다. "
+                                        "광고 문구나 다른 상품 홍보는 포함하지 마세요."
+                                    )
+                                    _confirm_alimtalk = st.checkbox(
+                                        "고객이 요청한 견적 회신이며, 승인된 정보성 템플릿으로 1회 발송하는 것을 확인합니다.",
+                                        key=f"confirm_alimtalk_{_quote.get('id')}",
+                                    )
+                                    if st.button(
+                                        "💬 카카오 알림톡 발송",
+                                        key=f"send_alimtalk_{_quote.get('id')}",
+                                        type="primary",
+                                        use_container_width=True,
+                                        disabled=not _confirm_alimtalk,
+                                    ):
+                                        try:
+                                            _send_result = send_quote_alimtalk_to_customer(_quote.get("id"))
+                                            if _send_result.get("status") == "accepted":
+                                                st.success(
+                                                    "NHN Cloud가 알림톡 발송 요청을 접수했습니다. "
+                                                    f"메시지 ID: {_send_result.get('message_id')}"
+                                                )
+                                            elif _send_result.get("status") == "unknown":
+                                                st.warning(_send_result.get("message", "전송 결과를 확인해 주세요."))
+                                            else:
+                                                st.error(_send_result.get("message", "알림톡 발송에 실패했습니다."))
+                                            st.rerun()
+                                        except Exception as _alimtalk_error:
+                                            st.error(f"알림톡 발송을 진행하지 못했습니다: {str(_alimtalk_error)[:400]}")
+
                                 st.caption(
-                                    "고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서 해당 대화에 답장할 수 있습니다. "
-                                    "전화번호만으로 채널이 먼저 개인 메시지를 보내는 기능은 아닙니다."
+                                    "고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서도 답장할 수 있습니다."
                                 )
                                 st.link_button(
                                     "💬 카카오톡 채널 관리자센터 열기",
