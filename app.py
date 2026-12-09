@@ -1675,6 +1675,27 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     white-space:normal !important;
     overflow:visible !important;
   }
+  /* 모바일 상품 카드의 장바구니/상세 버튼은 항상 2열로 나란히 배치 */
+  .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
+    display:grid !important;
+    grid-template-columns:repeat(2, minmax(0, 1fr)) !important;
+    gap:8px !important;
+    width:100% !important;
+  }
+  .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+    flex:none !important;
+    width:auto !important;
+    min-width:0 !important;
+    max-width:none !important;
+  }
+  .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
+    min-height:42px !important;
+    height:auto !important;
+    padding:8px 4px !important;
+    font-size:12px !important;
+    white-space:nowrap !important;
+  }
+
   /* Streamlit 버튼 내부 텍스트의 기본 말줄임표(...)를 해제하고 두 줄 이상 표시 */
   .st-key-mobile_category_tabs div[data-testid="stButton"] button p,
   .st-key-mobile_category_tabs div[data-testid="stButton"] button div,
@@ -3855,10 +3876,11 @@ if _current_theme_type == "light":
         """
         <style>
         @media (max-width: 768px) {
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]),
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) p,
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) div,
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) span {
+          /* 선택된 카테고리(primary)는 흰 글씨를 유지하고, 나머지 상품/카테고리 버튼은 진한 글씨 */
+          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]),
+          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) p,
+          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) div,
+          .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) span {
             color: #263445 !important;
             -webkit-text-fill-color: #263445 !important;
           }
@@ -4361,26 +4383,28 @@ with st.container(key="produce_section"):
                     (info["date"].strftime("%Y-%m-%d") if info else "")
                 )
                 _cart_reference_type = "직접관리 기준가격" if custom_item else "가락시장 참고 경락가"
-                _action_cols = st.columns(2)
-                with _action_cols[0]:
-                    st.button(
-                        "🛒 장바구니 담기",
-                        key=f"quote_add_{re.sub(r'[^0-9A-Za-z가-힣_-]', '_', item)}",
-                        use_container_width=True,
-                        on_click=add_quote_cart_from_callback,
-                        args=(
-                            item,
-                            _cart_grade,
-                            _cart_unit,
-                            price_value,
-                            _cart_reference_date,
-                            _cart_reference_type,
-                        ),
-                    )
-                with _action_cols[1]:
-                    if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
-                        st.session_state.selected_item = item
-                        st.rerun()
+                _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item)
+                with st.container(key=f"product_actions_{_action_key}"):
+                    _action_cols = st.columns(2, gap="small")
+                    with _action_cols[0]:
+                        st.button(
+                            "🛒 장바구니 담기",
+                            key=f"quote_add_{_action_key}",
+                            use_container_width=True,
+                            on_click=add_quote_cart_from_callback,
+                            args=(
+                                item,
+                                _cart_grade,
+                                _cart_unit,
+                                price_value,
+                                _cart_reference_date,
+                                _cart_reference_type,
+                            ),
+                        )
+                    with _action_cols[1]:
+                        if st.button("상세보기", key=f"detail_{_action_key}", use_container_width=True):
+                            st.session_state.selected_item = item
+                            st.rerun()
 
 
 # ============================================================
