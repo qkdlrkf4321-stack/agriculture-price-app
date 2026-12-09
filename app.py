@@ -2710,6 +2710,49 @@ if ADMIN_MODE:
                                         )
                                     else:
                                         st.info("발송 요청을 처리 중입니다. 중복 발송 방지를 위해 추가 발송을 잠시 막았습니다.")
+                                    _verify_not_sent = st.checkbox(
+                                        "NHN Cloud 발송 내역에서 실제 미발송을 확인했습니다.",
+                                        key=f"verify_not_sent_{_quote.get('id')}",
+                                    )
+                                    if st.button(
+                                        "미발송 확인 · 재발송 허용",
+                                        key=f"unlock_alimtalk_{_quote.get('id')}",
+                                        disabled=not _verify_not_sent,
+                                        use_container_width=True,
+                                    ):
+                                        _unlock_time = dt.datetime.now(
+                                            dt.timezone(dt.timedelta(hours=9))
+                                        ).isoformat(timespec="seconds")
+                                        try:
+                                            supabase_request(
+                                                "PATCH",
+                                                "quote_message_logs",
+                                                params={
+                                                    "quote_request_id": f"eq.{_quote.get('id')}",
+                                                    "status": "in.(sending,unknown)",
+                                                },
+                                                payload={
+                                                    "status": "unknown",
+                                                    "error_detail": "관리자가 NHN 발송 내역에서 미발송을 확인했습니다. 재발송 허용.",
+                                                    "completed_at": _unlock_time,
+                                                },
+                                                prefer="return=minimal",
+                                            )
+                                            supabase_request(
+                                                "PATCH",
+                                                "quote_requests",
+                                                params={"id": f"eq.{_quote.get('id')}"},
+                                                payload={
+                                                    "alimtalk_send_status": "failed",
+                                                    "alimtalk_last_error": "관리자가 NHN 발송 내역에서 미발송을 확인하여 재발송을 허용했습니다.",
+                                                    "updated_at": _unlock_time,
+                                                },
+                                                prefer="return=minimal",
+                                            )
+                                            st.success("재발송이 허용되었습니다. 견적 내용과 수신번호를 다시 확인하세요.")
+                                            st.rerun()
+                                        except Exception as _unlock_error:
+                                            st.error("재발송 허용 상태를 저장하지 못했습니다: " + str(_unlock_error)[:300])
                                 else:
                                     st.caption(
                                         "이 메시지는 고객이 직접 요청한 견적 회신 1건에만 사용합니다. "
