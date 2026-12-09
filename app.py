@@ -3016,8 +3016,8 @@ if ADMIN_MODE:
             st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
 
 
-# 장바구니 팝업은 홈·상세 화면에서 계속 보이고, 견적서 작성 화면에서는 숨깁니다.
-if not st.session_state.show_quote_cart:
+# 플로팅 장바구니는 고객 화면에서만 표시하고, 관리자 로그인 상태에서는 숨깁니다.
+if not st.session_state.show_quote_cart and not ADMIN_MODE:
     render_floating_quote_cart()
 
 
