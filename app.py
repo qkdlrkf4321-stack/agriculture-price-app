@@ -1120,6 +1120,8 @@ ITEM_ALIASES = {
 
 # 대표 규격 우선순위
 PREFERRED_UNITS = {
+    "오이 박스 (특) (50개입)": ["50개"],
+    "오이 박스 (상) (50개입)": ["50개"],
     "양파": ["15키로", "12키로", "20키로", "10키로"],
     "대파": ["1키로단", "1단", "2키로", "5키로"],
     "감자": ["20키로상자", "20키로", "10키로상자", "10키로"],
@@ -2384,8 +2386,11 @@ def choose_representative_spec(display_item):
     if latest_df.empty:
         return None
 
-    # 상급 우선
-    grade_order = ["특", "상", "중", "하"]
+    # 품목에 등급이 지정된 경우 해당 등급을 우선 표시합니다.
+    if display_item == "오이 박스 (상) (50개입)":
+        grade_order = ["상", "특", "중", "하"]
+    else:
+        grade_order = ["특", "상", "중", "하"]
 
     for grade in grade_order:
         grade_df = latest_df[
