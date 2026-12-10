@@ -1247,7 +1247,7 @@ def _migrate_missing_rows(table, local_rows):
         )
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def load_catalog():
     local_rows = _ensure_catalog_ids(_load_local_json_list(CATALOG_FILE))
     if not local_rows and CATALOG_FILE.exists():
@@ -1291,7 +1291,7 @@ def save_catalog(items):
     return True
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def load_manual_price_history():
     local_rows = _ensure_manual_price_ids(_load_local_json_list(MANUAL_PRICE_FILE))
     if local_rows:
@@ -1335,7 +1335,7 @@ def save_manual_price_history(history):
     get_manual_current_price.clear()
     return True
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def get_manual_current_price(item_name):
     rows = [r for r in load_manual_price_history() if r.get("item") == item_name and price_to_int(r.get("price")) is not None]
     if not rows:
@@ -1545,6 +1545,35 @@ st.markdown(
 .market-summary-card.down .market-summary-detail { background:#edf5ff; color:#245a9a; }
 .market-summary-card.cheap .market-summary-detail { background:#eaf8ee; color:#176b35; }
 
+.st-key-search_category_section {
+    box-sizing:border-box !important;
+    padding:15px 18px 12px !important;
+    margin:0 0 18px 0 !important;
+    border:1px solid #dbe4ed !important;
+    border-radius:16px !important;
+    background:#ffffff !important;
+    box-shadow:0 3px 12px rgba(15,23,42,.055) !important;
+}
+.st-key-search_category_section .st-key-category_button_group button,
+.st-key-search_category_section .st-key-category_button_group button p,
+.st-key-search_category_section .st-key-category_button_group button span,
+.st-key-search_category_section .st-key-mobile_category_tabs button,
+.st-key-search_category_section .st-key-mobile_category_tabs button p,
+.st-key-search_category_section .st-key-mobile_category_tabs button span {
+    font-size:16px !important;
+    font-weight:900 !important;
+    line-height:1.18 !important;
+}
+@media (max-width:768px) {
+  .st-key-search_category_section { padding:11px 10px 9px !important; margin-bottom:14px !important; }
+  .st-key-search_category_section .st-key-mobile_category_tabs button,
+  .st-key-search_category_section .st-key-mobile_category_tabs button p,
+  .st-key-search_category_section .st-key-mobile_category_tabs button span {
+    font-size:15px !important; line-height:1.15 !important;
+  }
+  .st-key-search_category_section div[data-testid="stTextInput"] input { font-size:17px !important; }
+}
+
 .price-card {
     color: #17212b;
     border: 1px solid #cbd2d9;
@@ -1625,12 +1654,12 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-photo img { width:100%; height:100%; object-fit:contain; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
-.mobile-produce-name { font-size:18px; font-weight:950; line-height:1.2; color:#0b1220; word-break:keep-all; overflow-wrap:anywhere; }
-.mobile-produce-category { display:inline-block; width:fit-content; max-width:100%; box-sizing:border-box; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:10px; line-height:1.35; font-weight:800; }
-.mobile-produce-spec { font-size:12px; color:#374151; font-weight:750; margin-top:4px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-name { font-size:20px; font-weight:950; line-height:1.2; color:#0b1220; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-category { display:inline-block; width:fit-content; max-width:100%; box-sizing:border-box; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:13px; line-height:1.2; font-weight:900; }
+.mobile-produce-spec { font-size:14px; color:#374151; font-weight:750; margin-top:4px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-pricebox { flex:0 0 122px; width:122px; min-width:0; max-width:42%; box-sizing:border-box; text-align:right; overflow-wrap:anywhere; }
-.mobile-produce-price { font-size:19px; font-weight:950; color:#0b1220; white-space:nowrap; }
-.mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:11px; line-height:1.3; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-price { font-size:20px; font-weight:950; color:#0b1220; white-space:nowrap; }
+.mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
 /* Streamlit 상세 버튼도 낮고 진하게 */
 div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-bottom:3px; font-size:13px; font-weight:800; }
@@ -1743,10 +1772,10 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .mobile-produce-photo { flex-basis:56px; width:56px; min-width:0; height:56px; }
   .mobile-produce-info { min-width:0; }
   .mobile-produce-pricebox { flex-basis:88px; width:88px; min-width:0; max-width:38%; }
-  .mobile-produce-change { font-size:10px; }
-  .mobile-produce-price { font-size:16px; }
-  .mobile-produce-name { font-size:16px; font-weight:950; }
-  .mobile-produce-spec { font-size:11px; color:#374151; font-weight:750; }
+  .mobile-produce-change { font-size:11px; }
+  .mobile-produce-price { font-size:18px; }
+  .mobile-produce-name { font-size:18px; font-weight:950; line-height:1.05; }
+  .mobile-produce-spec { font-size:12px; line-height:1.1; margin-top:2px; color:#374151; font-weight:750; }
 }
 
 /* 좁은 휴대폰에서는 카드 행만 한 열로 바꿔 품목명·가격 영역이 눌리지 않게 합니다. */
@@ -1788,7 +1817,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 }
 
 /* 검색 폼 제출 버튼: 기존 배경·크기·모양은 유지하고 글씨만 흰색으로 */
-.st-key-produce_section div[data-testid="stFormSubmitButton"] button,
+.st-key-search_category_section div[data-testid="stFormSubmitButton"] button,
 .st-key-produce_section div[data-testid="stFormSubmitButton"] button p,
 .st-key-produce_section div[data-testid="stFormSubmitButton"] button span {
     color: #ffffff !important;
@@ -2089,7 +2118,7 @@ def unit_matches(actual_unit, wanted_unit):
 # 데이터 읽기
 # ============================================================
 
-@st.cache_data
+@st.cache_data(ttl=300, show_spinner=False)
 def load_data():
     if not DATA_FILE.exists():
         return pd.DataFrame()
@@ -2179,6 +2208,7 @@ else:
     _df_item_groups = {}
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_item_rows(display_item):
     keys = list(dict.fromkeys(clean_text(name) for name in actual_item_names(display_item)))
     frames = [_df_item_groups[key] for key in keys if key in _df_item_groups]
@@ -2357,6 +2387,7 @@ sales_date_text = sales_date.strftime("%Y.%m.%d")
 # 대표 규격 찾기
 # ============================================================
 
+@st.cache_data(ttl=300, show_spinner=False)
 def choose_representative_spec(display_item):
     item_df = get_item_rows(display_item).copy()
 
@@ -2444,6 +2475,7 @@ def choose_representative_spec(display_item):
 # 선택된 규격의 가격 정보
 # ============================================================
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_price_info(display_item, grade, unit):
     """선택한 품목/등급/규격의 최신 가격 정보를 계산합니다.
 
@@ -2541,6 +2573,7 @@ def get_price_info(display_item, grade, unit):
     }
 
 
+@st.cache_data(ttl=300, show_spinner=False)
 def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date):
     """구매일에 실제 적용할 시장가격을 찾습니다.
 
@@ -3967,8 +4000,8 @@ st.markdown("""<style>
   .market-title { font-size:22px; }
   .market-date-main { font-size:13px; }
   .contact-link { font-size:12px; }
-  .mobile-produce-name { font-size:15px; }
-  .mobile-produce-price { font-size:16px; }
+  .mobile-produce-name { font-size:17px; }
+  .mobile-produce-price { font-size:17px; }
   .mobile-produce-pricebox { min-width:80px; }
 }
 @media (min-width: 769px) {
@@ -3977,6 +4010,7 @@ st.markdown("""<style>
 }
 /* 모바일: 글자가 표시되는 텍스트 요소만 명도 보정. 버튼·입력창·배경·레이아웃은 제외 */
 @media (max-width: 768px) {
+  .st-key-search_category_section [data-testid="stMarkdownContainer"] p,
   .st-key-purchase_section [data-testid="stMarkdownContainer"] p,
   .st-key-market_section [data-testid="stMarkdownContainer"] p,
   .st-key-produce_section [data-testid="stMarkdownContainer"] p,
@@ -3996,6 +4030,8 @@ st.markdown("""<style>
     -webkit-text-fill-color: #17212b !important;
   }
 
+  .st-key-search_category_section .section-sub,
+  .st-key-search_category_section [data-testid="stCaptionContainer"],
   .st-key-purchase_section .section-sub,
   .st-key-market_section .section-sub,
   .st-key-produce_section .section-sub,
@@ -4018,9 +4054,9 @@ st.markdown("""<style>
 /* PC 전용 버튼 가독성 보정: 모바일 스타일에는 영향 없음 */
 @media (min-width: 769px) {
   /* 카테고리 비선택 버튼은 어두운 글씨, 선택된 강조 버튼은 기존 흰 글씨 유지 */
-  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]),
-  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
-  .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span,
+  .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]),
+  .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
+  .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span,
   .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]),
   .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) p,
   .st-key-produce_section div[data-testid="stButton"] button:not([kind="primary"]) span,
@@ -4042,6 +4078,7 @@ if _current_theme_type == "light":
         """
         <style>
         /* 라이트 모드에서는 주요 품목 영역의 경계를 한 단계 선명하게 */
+        .st-key-search_category_section { border:2px solid #d2dae3 !important; box-shadow:0 4px 14px rgba(15,23,42,.07) !important; }
         .st-key-produce_section {
           border: 2px solid #d2dae3 !important;
           box-shadow: 0 5px 18px rgba(15, 23, 42, .07) !important;
@@ -4052,8 +4089,8 @@ if _current_theme_type == "light":
         }
 
         /* 카테고리 전체를 연한 패널로 묶어 각 버튼의 구분을 쉽게 합니다. */
-        .st-key-produce_section .st-key-mobile_category_tabs,
-        .st-key-produce_section .st-key-category_button_group {
+        .st-key-search_category_section .st-key-mobile_category_tabs,
+        .st-key-search_category_section .st-key-category_button_group {
           background: #f7f9fc !important;
           border: 1.5px solid #d1dae4 !important;
           border-radius: 14px !important;
@@ -4062,8 +4099,8 @@ if _current_theme_type == "light":
         }
 
         /* 선택되지 않은 카테고리: 어두운 글씨 + 분명한 테두리 + 밝은 배경 */
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]),
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) {
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]),
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) {
           background: #ffffff !important;
           border: 2px solid #8997a7 !important;
           border-radius: 11px !important;
@@ -4072,20 +4109,20 @@ if _current_theme_type == "light":
           box-shadow: 0 2px 0 rgba(38, 52, 69, .08) !important;
           font-weight: 850 !important;
         }
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) p,
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) div,
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) span,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) div,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span {
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) p,
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) div,
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button:not([kind="primary"]) span,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) p,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) div,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button:not([kind="primary"]) span {
           color: #263445 !important;
           -webkit-text-fill-color: #263445 !important;
           font-weight: 850 !important;
         }
 
         /* 선택된 카테고리: 기존 붉은 강조를 더 선명하게 */
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"],
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] {
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"],
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] {
           background: #c9364e !important;
           border: 2px solid #a9233b !important;
           border-radius: 11px !important;
@@ -4094,12 +4131,12 @@ if _current_theme_type == "light":
           box-shadow: 0 2px 0 rgba(91, 20, 34, .18) !important;
           font-weight: 900 !important;
         }
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] p,
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] div,
-        .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] span,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] p,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] div,
-        .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] span {
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] p,
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] div,
+        .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button[kind="primary"] span,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] p,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] div,
+        .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button[kind="primary"] span {
           color: #ffffff !important;
           -webkit-text-fill-color: #ffffff !important;
           font-weight: 900 !important;
@@ -4123,23 +4160,23 @@ if _current_theme_type == "light":
         }
 
         /* 키보드/터치 포커스도 분명하게 표시 */
-        .st-key-produce_section .st-key-mobile_category_tabs button:focus-visible,
-        .st-key-produce_section .st-key-category_button_group button:focus-visible,
+        .st-key-search_category_section .st-key-mobile_category_tabs button:focus-visible,
+        .st-key-search_category_section .st-key-category_button_group button:focus-visible,
         .st-key-produce_section [class*="st-key-product_actions_"] button:focus-visible {
           outline: 3px solid #2563eb !important;
           outline-offset: 2px !important;
         }
 
         @media (max-width: 768px) {
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button {
+          .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button {
             min-height: 58px !important;
             border-width: 2px !important;
-            font-size: 14px !important;
+            font-size: 15px !important;
           }
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button p,
-          .st-key-produce_section .st-key-mobile_category_tabs div[data-testid="stButton"] button span {
-            font-size: 14px !important;
-            line-height: 1.3 !important;
+          .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button p,
+          .st-key-search_category_section .st-key-mobile_category_tabs div[data-testid="stButton"] button span {
+            font-size: 15px !important;
+            line-height: 1.15 !important;
           }
           .st-key-produce_section .mobile-produce-card {
             border-width: 2px !important;
@@ -4153,7 +4190,7 @@ if _current_theme_type == "light":
         }
 
         @media (min-width: 769px) {
-          .st-key-produce_section .st-key-category_button_group div[data-testid="stButton"] button {
+          .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button {
             min-height: 46px !important;
             border-width: 2px !important;
             font-size: 14px !important;
@@ -4202,6 +4239,115 @@ st.markdown(
     '<div class="info-box">💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. 휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
     unsafe_allow_html=True,
 )
+
+# 검색과 카테고리는 첫 화면에서 바로 사용할 수 있도록 최상단에 배치합니다.
+with st.container(key="search_category_section"):
+    st.markdown('<div class="section-title">🔎 품목 검색 / 카테고리 선택</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-sub">찾는 품목을 검색하거나 아래 분류를 눌러 바로 찾아보세요.</div>', unsafe_allow_html=True)
+    if "home_search_query" not in st.session_state:
+        st.session_state.home_search_query = ""
+
+    with st.form("home_search_form", clear_on_submit=False):
+        _search_col, _submit_col = st.columns([8, 1])
+        with _search_col:
+            search_input = st.text_input(
+                "품목 검색",
+                value=st.session_state.home_search_query,
+                placeholder="양파, 대파, 오이 등을 검색해보세요.",
+                key="home_search_input",
+            )
+        with _submit_col:
+            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+            search_submitted = st.form_submit_button("검색", use_container_width=True)
+
+    if search_submitted:
+        st.session_state.home_search_query = search_input.strip()
+        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
+        st.session_state.home_category_filter = "전체"
+
+    search_text = st.session_state.home_search_query
+
+    catalog_items = [x for x in load_catalog() if x.get("active", True)]
+    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
+    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
+    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
+    # 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
+    if "home_category_filter" not in st.session_state:
+        st.session_state.home_category_filter = "전체"
+    category_filter = st.session_state.home_category_filter
+
+    category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
+    category_label = lambda name: "전체 품목" if name == "전체" else name
+
+    def _select_home_category(category_name):
+        # 카테고리를 바꾸면 이전 검색어를 지우고 선택한 분류의 품목을 보여줍니다.
+        st.session_state.home_category_filter = category_name
+        st.session_state.home_search_query = ""
+        st.session_state.home_search_input = ""
+
+    # PC에서는 기존 5열 버튼 구성을 유지합니다.
+    with st.container(key="category_button_group"):
+        for row_start in range(0, len(category_buttons), 5):
+            button_row = st.columns(5)
+            for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
+                with col:
+                    st.button(
+                        category_label(category_name),
+                        key=f"home_category_btn_{category_name}",
+                        type="primary" if category_filter == category_name else "secondary",
+                        use_container_width=True,
+                        on_click=_select_home_category,
+                        args=(category_name,),
+                    )
+
+    # 모바일에서도 모든 카테고리를 처음부터 표시해 별도의 더보기 동작을 없앱니다.
+    def _render_mobile_category_button(category_name):
+        st.button(
+            category_label(category_name),
+            key=f"mobile_category_all_{category_name}",
+            type="primary" if st.session_state.home_category_filter == category_name else "secondary",
+            use_container_width=True,
+            on_click=_select_home_category,
+            args=(category_name,),
+        )
+
+    with st.container(key="mobile_category_tabs"):
+        st.caption("원하는 품목 분류를 선택하세요.")
+        for row_start in range(0, len(category_buttons), 3):
+            mobile_row = st.columns(3)
+            for col, category_name in zip(mobile_row, category_buttons[row_start:row_start + 3]):
+                with col:
+                    _render_mobile_category_button(category_name)
+
+    category_filter = st.session_state.home_category_filter
+    st.caption(f"현재 선택: {category_filter}")
+    if category_filter == "과일":
+        st.caption(
+            "가락시장 공식 데이터의 품목명·등급·규격이 확인되는 경우에만 가격을 연결합니다. "
+            "품종이 다른 과일 가격은 임의로 합산하지 않습니다."
+        )
+
+    if category_filter != "전체":
+        display_items = [
+            item for item in display_items
+            if (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타")) == category_filter
+        ]
+
+    if search_text:
+        keyword = clean_text(search_text)
+        # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
+        filtered_items = []
+        for item in display_items:
+            searchable_names = [item, *ITEM_ALIASES.get(item, [])]
+            if any(keyword in clean_text(name) for name in searchable_names):
+                filtered_items.append(item)
+        display_items = filtered_items
+
+    st.caption(f"표시 품목 {len(display_items):,}개")
+    if not display_items:
+        st.info("조건에 맞는 품목이 없습니다. 검색어를 바꾸거나 다른 카테고리를 선택해 주세요.")
+
+
 
 # 개인 구매 데이터는 관리자 로그인 상태에서만 요약 카드로 표시합니다.
 if ADMIN_MODE:
@@ -4390,110 +4536,6 @@ with st.container(key="produce_section"):
         unsafe_allow_html=True,
     )
 
-    if "home_search_query" not in st.session_state:
-        st.session_state.home_search_query = ""
-
-    with st.form("home_search_form", clear_on_submit=False):
-        _search_col, _submit_col = st.columns([8, 1])
-        with _search_col:
-            search_input = st.text_input(
-                "품목 검색",
-                value=st.session_state.home_search_query,
-                placeholder="양파, 대파, 오이 등을 검색해보세요.",
-                key="home_search_input",
-            )
-        with _submit_col:
-            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-            search_submitted = st.form_submit_button("검색", use_container_width=True)
-
-    if search_submitted:
-        st.session_state.home_search_query = search_input.strip()
-        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
-        st.session_state.home_category_filter = "전체"
-
-    search_text = st.session_state.home_search_query
-
-    catalog_items = [x for x in load_catalog() if x.get("active", True)]
-    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
-    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-    # 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
-    if "home_category_filter" not in st.session_state:
-        st.session_state.home_category_filter = "전체"
-    category_filter = st.session_state.home_category_filter
-
-    category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
-    category_label = lambda name: "전체 품목" if name == "전체" else name
-
-    def _select_home_category(category_name):
-        # 카테고리를 바꾸면 이전 검색어를 지우고 선택한 분류의 품목을 보여줍니다.
-        st.session_state.home_category_filter = category_name
-        st.session_state.home_search_query = ""
-        st.session_state.home_search_input = ""
-
-    # PC에서는 기존 5열 버튼 구성을 유지합니다.
-    with st.container(key="category_button_group"):
-        for row_start in range(0, len(category_buttons), 5):
-            button_row = st.columns(5)
-            for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
-                with col:
-                    st.button(
-                        category_label(category_name),
-                        key=f"home_category_btn_{category_name}",
-                        type="primary" if category_filter == category_name else "secondary",
-                        use_container_width=True,
-                        on_click=_select_home_category,
-                        args=(category_name,),
-                    )
-
-    # 모바일에서도 모든 카테고리를 처음부터 표시해 별도의 더보기 동작을 없앱니다.
-    def _render_mobile_category_button(category_name):
-        st.button(
-            category_label(category_name),
-            key=f"mobile_category_all_{category_name}",
-            type="primary" if st.session_state.home_category_filter == category_name else "secondary",
-            use_container_width=True,
-            on_click=_select_home_category,
-            args=(category_name,),
-        )
-
-    with st.container(key="mobile_category_tabs"):
-        st.caption("원하는 품목 분류를 선택하세요.")
-        for row_start in range(0, len(category_buttons), 3):
-            mobile_row = st.columns(3)
-            for col, category_name in zip(mobile_row, category_buttons[row_start:row_start + 3]):
-                with col:
-                    _render_mobile_category_button(category_name)
-
-    category_filter = st.session_state.home_category_filter
-    st.caption(f"현재 선택: {category_filter}")
-    if category_filter == "과일":
-        st.caption(
-            "가락시장 공식 데이터의 품목명·등급·규격이 확인되는 경우에만 가격을 연결합니다. "
-            "품종이 다른 과일 가격은 임의로 합산하지 않습니다."
-        )
-
-    if category_filter != "전체":
-        display_items = [
-            item for item in display_items
-            if (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타")) == category_filter
-        ]
-
-    if search_text:
-        keyword = clean_text(search_text)
-        # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
-        filtered_items = []
-        for item in display_items:
-            searchable_names = [item, *ITEM_ALIASES.get(item, [])]
-            if any(keyword in clean_text(name) for name in searchable_names):
-                filtered_items.append(item)
-        display_items = filtered_items
-
-    st.caption(f"표시 품목 {len(display_items):,}개")
-    if not display_items:
-        st.info("조건에 맞는 품목이 없습니다. 검색어를 바꾸거나 다른 카테고리를 선택해 주세요.")
-
-
     # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
     PRODUCE_PHOTOS = {
         # 기본 농산물
@@ -4537,16 +4579,22 @@ with st.container(key="produce_section"):
     # ============================================================
 
     price_quality_alerts = []
+    _home_representative_by_item = {}
+    _home_price_info_by_item = {}
     for _check_item in display_items:
         _check_custom = catalog_by_name.get(_check_item)
-        # 직접 판매가격 품목만 시장 경락 변동 점검에서 제외합니다.
-        # 혼합관리 품목은 시장시세를 고객에게 제공하므로 시세 상태를 계속 점검합니다.
+        # 직접 판매가격만 쓰는 품목은 시장 가격 조회에서 제외합니다.
         if _check_custom and _check_custom.get("price_mode") == "manual":
+            _home_representative_by_item[_check_item] = None
+            _home_price_info_by_item[_check_item] = None
             continue
         _check_rep = choose_representative_spec(_check_item)
+        _home_representative_by_item[_check_item] = _check_rep
         if not _check_rep:
+            _home_price_info_by_item[_check_item] = None
             continue
         _check_info = get_price_info(_check_item, _check_rep["grade"], _check_rep["unit"])
+        _home_price_info_by_item[_check_item] = _check_info
         if not _check_info:
             continue
         _lag_days = max(0, (latest_auction_date.date() - _check_info["date"].date()).days)
@@ -4601,9 +4649,9 @@ with st.container(key="produce_section"):
                     custom_item = None
                 _price_mode = custom_item.get("price_mode") if custom_item else "market"
                 _manual_only = _price_mode == "manual"
-                representative = choose_representative_spec(item)
-                # 혼합관리는 시장시세를 고객에게 표시하므로 가락시장 정보를 계속 조회합니다.
-                info = get_price_info(item, representative["grade"], representative["unit"]) if representative and not _manual_only else None
+                # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
+                representative = _home_representative_by_item.get(item)
+                info = _home_price_info_by_item.get(item)
                 current_manual = _manual_latest_by_item.get(item) if _manual_only else None
                 photo_key = PRODUCE_PHOTOS.get(item)
                 photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
