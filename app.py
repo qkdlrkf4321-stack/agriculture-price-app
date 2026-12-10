@@ -3891,6 +3891,12 @@ if st.session_state.selected_item:
         "규격",
         ordered_units,
         index=default_unit_index,
+        format_func=lambda value: (
+            "10kg 환산 (가락시장 5kg 기준)"
+            if selected_item in ("가지 (상)", "가지 (특)")
+            and unit_matches(value, "5키로상자")
+            else value
+        ),
     )
 
     info = get_price_info(
