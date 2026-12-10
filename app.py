@@ -1165,12 +1165,11 @@ ITEM_ALIASES.update({
     "세발나물 (4kg)": ["세발나물"],
     "비름나물 (4kg)": ["비름"],
     "톳나물 (4kg)": ["톳나물"],
-    "돈나물 (4kg)": ["돈나물"],
+    "돈나물 (4kg)": ["돗나물"],
     "쑥갓 (4kg)": ["쑥갓"],
     "박스 얼무 (4kg)": ["열무"],
     "꽃 쫑상추 (4kg)": ["쫑상추"],
-    "청 쫑상추 (4kg)": ["청쫑상추"],
-    "깻바라 (박스)": ["깻잎"],
+    "청 쫑상추 (4kg)": ["쫑상추"],
     "깻순 / 박스": ["깻잎순"],
     "부추 - 식당용": ["부추(일반)"],
     "부추 - 공장용": ["부추(일반)"],
@@ -1245,7 +1244,7 @@ PREFERRED_UNITS.update({
     "박스 얼무 (4kg)": ["4키로상자"],
     "꽃 쫑상추 (4kg)": ["4키로상자"],
     "청 쫑상추 (4kg)": ["4키로상자"],
-    "깻바라 (박스)": ["3키로상자"],
+    "돈나물 (4kg)": ["4키로"],
     "깻순 / 박스": ["4키로상자"],
     "부추 - 식당용": ["500그램단", "500g단"],
     "부추 - 공장용": ["500그램단", "500g단"],
@@ -1268,8 +1267,8 @@ PREFERRED_UNITS.update({
     "청오이 (상)": ["50개"],
     "청오이 (특)": ["50개"],
     "청오이 소분 (1개)": ["50개"],
-    "가지 (상)": ["10키로상자"],
-    "가지 (특)": ["10키로상자"],
+    "가지 (상)": ["5키로상자"],
+    "가지 (특)": ["5키로상자"],
     "쥬키니 호박 (상) (10kg)": ["10키로상자"],
     "쥬키니 호박 (특) (10kg)": ["10키로상자"],
     "단호박 (7~8수)": ["8키로망대", "8키로그물망"],
@@ -1284,6 +1283,9 @@ PREFERRED_UNITS.update({
     "노랑 파프리카 (상)": ["5키로상자"],
     "노랑 파프리카 (특)": ["5키로상자"],
     "슬팽이 (34개입)": ["5키로상자"],
+    "알배기, 특 (국산 / 12개입)": ["8키로상자"],
+    "알배기, 상 (12개입)": ["8키로상자"],
+    "양상추 ( 수입 / 12개입 )": ["8키로상자", "7.5키로상자"],
     "새송이 (특2) (2kg)": ["2키로상자"],
     "봉지 새송이 (10봉) (4kg)": ["4키로상자"],
     "햇무(큰무)": ["20키로상자"],
@@ -1298,21 +1300,28 @@ PREFERRED_UNITS.update({
 
 PRICE_MULTIPLIERS = {
     "백오이 소분 (1개)": 1 / 50,
+    "가지 (상)": 2,
+    "가지 (특)": 2,
     "청오이 소분 (1개)": 1 / 50,
-    "로메인 상추 (4kg)": 2,
+
     "홍피망 소분 (1kg)": 1 / 10,
     "양파/수입(큰다마/15kg)": 15,
     "조림 감자 (10kg)": 1 / 2,
 }
 
 # 판매 규격과 API 규격이 다르거나 단위 구분이 중요한 품목은 임의 대체를 금지합니다.
-STRICT_UNIT_ITEMS = {"깻바라 (박스)", "가지 (상)", "가지 (특)"}
+STRICT_UNIT_ITEMS = {"깻바라 (박스)", "가지 (상)", "가지 (특)", "알배기, 특 (국산 / 12개입)", "알배기, 상 (12개입)", "양상추 ( 수입 / 12개입 )", "슬팽이 (34개입)"}
+
+# API 규격과 판매 규격이 다른 품목은 시세 참고용으로만 사용하며, 구매가격 비교에는 사용하지 않습니다.
+REFERENCE_ONLY_ITEMS = {"알배기, 특 (국산 / 12개입)", "알배기, 상 (12개입)", "양상추 ( 수입 / 12개입 )", "슬팽이 (34개입)"}
 
 DISPLAY_UNITS = {
     "백오이 소분 (1개)": "1개",
     "청오이 소분 (1개)": "1개",
     "로메인 상추 (4kg)": "4kg",
     "홍피망 소분 (1kg)": "1kg",
+    "가지 (상)": "10kg",
+    "가지 (특)": "10kg",
     "양파/수입(큰다마/15kg)": "15kg",
     "조림 감자 (10kg)": "10kg",
 }
@@ -2749,6 +2758,8 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     예: 10/1 구매 → 10/1 거래일 자료(9/30 저녁 경매 반영).
     """
     grade = normalize_grade(grade)
+    if display_item in REFERENCE_ONLY_ITEMS:
+        return None
     item_df = get_item_rows(display_item).copy()
 
     if item_df.empty:
@@ -3809,6 +3820,8 @@ if st.session_state.selected_item:
         st.stop()
 
     _item_auction_text = info["date"].strftime("%Y.%m.%d")
+    if selected_item in REFERENCE_ONLY_ITEMS:
+        st.warning("이 가격은 판매 규격과 가락시장 경매 규격이 달라 참고 시세로만 표시합니다. 실제 판매가격이나 구매가격 비교 기준으로 사용하지 않습니다.")
     st.caption(
         f"시장 참고 시세 · {sales_date_text} 판매 기준 · "
         f"실제 경매일 {_item_auction_text} · 가락시장 경락가격"
@@ -3869,197 +3882,201 @@ if st.session_state.selected_item:
             else:
                 st.write("현재 가격이 최근 7회 평균과 같습니다.")
 
-    st.divider()
-
-    # ========================================================
-    # 내 구매가격 비교
-    # ========================================================
-    st.subheader("💰 내가 산 가격과 비교")
-    st.caption("오늘 시장가격과 실제 구매가격을 비교해 볼 수 있습니다.")
-
-    purchase_price_input = st.number_input(
-        "내가 실제로 구매한 가격 (원)",
-        min_value=0,
-        value=0,
-        step=100,
-        key=f"purchase_price_{selected_item}_{selected_grade}_{selected_unit}",
-    )
-
-    purchase_date = st.date_input(
-        "구매일",
-        value=dt.date.today(),
-        key=f"purchase_date_{selected_item}_{selected_grade}_{selected_unit}",
-    )
-
-    # 구매일에 실제로 적용되는 시장가격을 별도로 계산합니다.
-    purchase_market = get_market_price_for_purchase_date(
-        selected_item,
-        selected_grade,
-        selected_unit,
-        purchase_date,
-    )
-
-    if purchase_market is None:
-        st.warning(
-            "선택한 구매일 당일 또는 이전에 해당 규격의 거래일 가격 데이터가 없습니다."
-        )
+    if selected_item in REFERENCE_ONLY_ITEMS:
+        st.info("규격이 다른 참고 시세이므로 구매가격 비교와 구매기록 저장은 제공하지 않습니다.")
     else:
-        market_price = price_to_int(purchase_market["market_price"])
-        purchase_price = price_to_int(purchase_price_input)
-
-        st.caption(
-            f"구매일 {purchase_date.strftime('%Y.%m.%d')} 기준 · "
-            f"{purchase_market['auction_date'].strftime('%Y.%m.%d')} 거래일 가격 적용 (전날 저녁 경매 반영)"
-        )
-
-        if purchase_price is not None and purchase_price > 0 and market_price:
-            difference = purchase_price - market_price
-            difference_percent = difference / market_price * 100
-
-            st.markdown("#### 구매가격 비교")
-            compare_cols = st.columns(3)
-
-            with compare_cols[0]:
-                st.metric("내 구매가격", format_price(purchase_price))
-
-            with compare_cols[1]:
-                st.metric("당시 시장가격", format_price(market_price))
-
-            with compare_cols[2]:
-                if difference > 0:
-                    st.metric(
-                        "시장가격과 차이",
-                        format_price(difference),
-                        f"+{difference_percent:.1f}%",
-                    )
-                elif difference < 0:
-                    st.metric(
-                        "시장가격과 차이",
-                        format_price(abs(difference)),
-                        f"{difference_percent:.1f}%",
-                    )
-                else:
-                    st.metric("시장가격과 차이", "동일", "0.0%")
-
-            if difference > 0:
-                st.warning(
-                    f"당시 시장가격보다 {format_price(difference)} "
-                    f"({difference_percent:.1f}%) 높은 가격으로 구매했습니다."
-                )
-            elif difference < 0:
-                st.success(
-                    f"당시 시장가격보다 {format_price(abs(difference))} "
-                    f"({abs(difference_percent):.1f}%) 낮은 가격으로 구매했습니다."
-                )
-            else:
-                st.info("당시 시장가격과 같은 가격으로 구매했습니다.")
-
-            if ADMIN_MODE:
-                st.markdown("#### 구매기록 저장")
-    
-                can_save = purchase_price > 0
-    
-                if st.button(
-                    "💾 이 구매내용 저장",
-                    type="primary",
-                    disabled=not can_save,
-                    key=f"save_purchase_{selected_item}_{selected_grade}_{selected_unit}",
-                ):
-                    record = {
-                        "purchase_date": purchase_date.isoformat(),
-                        "item": selected_item,
-                        "grade": selected_grade,
-                        "unit": selected_unit,
-                        "purchase_price": float(purchase_price),
-                        "market_price": market_price,
-                        "market_auction_date": purchase_market["auction_date"].strftime("%Y-%m-%d"),
-                        "difference": difference,
-                        "difference_percent": difference_percent,
-                        "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
-                    }
-    
-                    saved = save_purchase_record(record)
-    
-                    if saved:
-                        st.success(
-                            f"{purchase_date.strftime('%Y.%m.%d')} 구매기록을 저장했습니다."
-                        )
-                    else:
-                        st.info(
-                            "같은 구매내용이 이미 저장되어 있습니다. 중복 저장하지 않았습니다."
-                        )
-            else:
-                st.caption("구매기록 저장은 관리자 로그인 후 이용할 수 있습니다.")
-
-    if ADMIN_MODE:
         st.divider()
     
         # ========================================================
-        # 내 구매기록
+        # 내 구매가격 비교
         # ========================================================
-        st.subheader("📒 내 구매기록")
-        records = load_purchase_records()
-        item_records = [
-            (idx, r) for idx, r in enumerate(records)
-            if r.get("item") == selected_item
-            and r.get("grade") == selected_grade
-            and unit_matches(r.get("unit", ""), selected_unit)
-        ]
+        st.subheader("💰 내가 산 가격과 비교")
+        st.caption("오늘 시장가격과 실제 구매가격을 비교해 볼 수 있습니다.")
     
-        if item_records:
-            # 최신 구매일이 위로 오도록 정렬
-            item_records = sorted(
-                item_records,
-                key=lambda x: str(x[1].get("purchase_date", "")),
-                reverse=True,
+        purchase_price_input = st.number_input(
+            "내가 실제로 구매한 가격 (원)",
+            min_value=0,
+            value=0,
+            step=100,
+            key=f"purchase_price_{selected_item}_{selected_grade}_{selected_unit}",
+        )
+    
+        purchase_date = st.date_input(
+            "구매일",
+            value=dt.date.today(),
+            key=f"purchase_date_{selected_item}_{selected_grade}_{selected_unit}",
+        )
+    
+        # 구매일에 실제로 적용되는 시장가격을 별도로 계산합니다.
+        purchase_market = get_market_price_for_purchase_date(
+            selected_item,
+            selected_grade,
+            selected_unit,
+            purchase_date,
+        )
+    
+        if purchase_market is None:
+            st.warning(
+                "선택한 구매일 당일 또는 이전에 해당 규격의 거래일 가격 데이터가 없습니다."
+            )
+        else:
+            market_price = price_to_int(purchase_market["market_price"])
+            purchase_price = price_to_int(purchase_price_input)
+    
+            st.caption(
+                f"구매일 {purchase_date.strftime('%Y.%m.%d')} 기준 · "
+                f"{purchase_market['auction_date'].strftime('%Y.%m.%d')} 거래일 가격 적용 (전날 저녁 경매 반영)"
             )
     
-            header = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
-            for col, title in zip(
-                header,
-                ["구매일", "내 구매가격", "시장가격", "차이", "차이율", "관리"],
-            ):
-                col.caption(title)
+            if purchase_price is not None and purchase_price > 0 and market_price:
+                difference = purchase_price - market_price
+                difference_percent = difference / market_price * 100
     
-            for original_index, r in item_records[-20:]:
-                purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
-                refreshed_market = get_market_price_for_purchase_date(
-                    selected_item,
-                    selected_grade,
-                    selected_unit,
-                    r.get("purchase_date"),
+                st.markdown("#### 구매가격 비교")
+                compare_cols = st.columns(3)
+    
+                with compare_cols[0]:
+                    st.metric("내 구매가격", format_price(purchase_price))
+    
+                with compare_cols[1]:
+                    st.metric("당시 시장가격", format_price(market_price))
+    
+                with compare_cols[2]:
+                    if difference > 0:
+                        st.metric(
+                            "시장가격과 차이",
+                            format_price(difference),
+                            f"+{difference_percent:.1f}%",
+                        )
+                    elif difference < 0:
+                        st.metric(
+                            "시장가격과 차이",
+                            format_price(abs(difference)),
+                            f"{difference_percent:.1f}%",
+                        )
+                    else:
+                        st.metric("시장가격과 차이", "동일", "0.0%")
+    
+                if difference > 0:
+                    st.warning(
+                        f"당시 시장가격보다 {format_price(difference)} "
+                        f"({difference_percent:.1f}%) 높은 가격으로 구매했습니다."
+                    )
+                elif difference < 0:
+                    st.success(
+                        f"당시 시장가격보다 {format_price(abs(difference))} "
+                        f"({abs(difference_percent):.1f}%) 낮은 가격으로 구매했습니다."
+                    )
+                else:
+                    st.info("당시 시장가격과 같은 가격으로 구매했습니다.")
+    
+                if ADMIN_MODE:
+                    st.markdown("#### 구매기록 저장")
+        
+                    can_save = purchase_price > 0
+        
+                    if st.button(
+                        "💾 이 구매내용 저장",
+                        type="primary",
+                        disabled=not can_save,
+                        key=f"save_purchase_{selected_item}_{selected_grade}_{selected_unit}",
+                    ):
+                        record = {
+                            "purchase_date": purchase_date.isoformat(),
+                            "item": selected_item,
+                            "grade": selected_grade,
+                            "unit": selected_unit,
+                            "purchase_price": float(purchase_price),
+                            "market_price": market_price,
+                            "market_auction_date": purchase_market["auction_date"].strftime("%Y-%m-%d"),
+                            "difference": difference,
+                            "difference_percent": difference_percent,
+                            "saved_at": dt.datetime.now().isoformat(timespec="seconds"),
+                        }
+        
+                        saved = save_purchase_record(record)
+        
+                        if saved:
+                            st.success(
+                                f"{purchase_date.strftime('%Y.%m.%d')} 구매기록을 저장했습니다."
+                            )
+                        else:
+                            st.info(
+                                "같은 구매내용이 이미 저장되어 있습니다. 중복 저장하지 않았습니다."
+                            )
+                else:
+                    st.caption("구매기록 저장은 관리자 로그인 후 이용할 수 있습니다.")
+    
+        if ADMIN_MODE:
+            st.divider()
+        
+            # ========================================================
+            # 내 구매기록
+            # ========================================================
+            st.subheader("📒 내 구매기록")
+            records = load_purchase_records()
+            item_records = [
+                (idx, r) for idx, r in enumerate(records)
+                if r.get("item") == selected_item
+                and r.get("grade") == selected_grade
+                and unit_matches(r.get("unit", ""), selected_unit)
+            ]
+        
+            if item_records:
+                # 최신 구매일이 위로 오도록 정렬
+                item_records = sorted(
+                    item_records,
+                    key=lambda x: str(x[1].get("purchase_date", "")),
+                    reverse=True,
                 )
-                market_price_row = (
-                    price_to_int(refreshed_market.get("market_price"))
-                    if refreshed_market
-                    else price_to_int(r.get("market_price", 0))
-                ) or 0
-                difference = purchase_price - market_price_row
-                difference_percent = (
-                    difference / market_price_row * 100
-                    if market_price_row
-                    else 0
-                )
-    
-                cols = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
-                cols[0].write(r.get("purchase_date", "-"))
-                cols[1].write(format_price(purchase_price))
-                cols[2].write(format_price(market_price_row))
-                cols[3].write(f"{difference:+,}원")
-                cols[4].write(f"{difference_percent:+.1f}%")
-    
-                if cols[5].button(
-                    "삭제",
-                    key=f"delete_purchase_{selected_item}_{selected_grade}_{selected_unit}_{original_index}",
+        
+                header = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+                for col, title in zip(
+                    header,
+                    ["구매일", "내 구매가격", "시장가격", "차이", "차이율", "관리"],
                 ):
-                    if delete_purchase_record(original_index):
-                        st.rerun()
+                    col.caption(title)
+        
+                for original_index, r in item_records[-20:]:
+                    purchase_price = price_to_int(r.get("purchase_price", 0)) or 0
+                    refreshed_market = get_market_price_for_purchase_date(
+                        selected_item,
+                        selected_grade,
+                        selected_unit,
+                        r.get("purchase_date"),
+                    )
+                    market_price_row = (
+                        price_to_int(refreshed_market.get("market_price"))
+                        if refreshed_market
+                        else price_to_int(r.get("market_price", 0))
+                    ) or 0
+                    difference = purchase_price - market_price_row
+                    difference_percent = (
+                        difference / market_price_row * 100
+                        if market_price_row
+                        else 0
+                    )
+        
+                    cols = st.columns([1.2, 1.15, 1.15, 1.0, 1.0, 0.55])
+                    cols[0].write(r.get("purchase_date", "-"))
+                    cols[1].write(format_price(purchase_price))
+                    cols[2].write(format_price(market_price_row))
+                    cols[3].write(f"{difference:+,}원")
+                    cols[4].write(f"{difference_percent:+.1f}%")
+        
+                    if cols[5].button(
+                        "삭제",
+                        key=f"delete_purchase_{selected_item}_{selected_grade}_{selected_unit}_{original_index}",
+                    ):
+                        if delete_purchase_record(original_index):
+                            st.rerun()
+            else:
+                st.info("아직 이 품목의 구매기록이 없습니다. 위에서 구매내용을 저장해 보세요.")
+        
         else:
-            st.info("아직 이 품목의 구매기록이 없습니다. 위에서 구매내용을 저장해 보세요.")
+            st.caption("저장된 개인 구매기록의 조회·삭제는 관리자 로그인 후 이용할 수 있습니다.")
     
-    else:
-        st.caption("저장된 개인 구매기록의 조회·삭제는 관리자 로그인 후 이용할 수 있습니다.")
-
+    
     chart_df = grade_df[
         grade_df["unit"].apply(
             lambda x: unit_matches(x, selected_unit)
