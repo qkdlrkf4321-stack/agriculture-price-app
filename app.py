@@ -1153,6 +1153,162 @@ PREFERRED_UNITS = {
 }
 
 
+# 사용자 확인을 마친 실제 판매 품목 → 가락시장 API 품목명 매핑
+# API에서 아직 최근 거래가 확인되지 않은 품목은 정확한 표준명으로만 연결해 두며,
+# 비슷한 품목으로 임의 대체하지 않습니다.
+ITEM_ALIASES.update({
+    "취나물 (4kg)": ["쫑취나물"],
+    "참나물 (4kg)": ["참나물"],
+    "방풍나물 (2kg)": ["방풍나물"],
+    "세발나물 (4kg)": ["세발나물"],
+    "비름나물 (4kg)": ["비름"],
+    "톳나물 (4kg)": ["톳나물"],
+    "돈나물 (4kg)": ["돈나물"],
+    "쑥갓 (4kg)": ["쑥갓"],
+    "박스 얼무 (4kg)": ["열무"],
+    "꽃 쫑상추 (4kg)": ["적쫑상추"],
+    "청 쫑상추 (4kg)": ["청쫑상추"],
+    "깻순 / 박스": ["깻잎순"],
+    "부추 - 식당용": ["부추(일반)"],
+    "부추 - 공장용": ["부추(일반)"],
+    "적근대 (2kg)": ["적근대"],
+    "적치커리 (2kg)": ["치커리(적)", "레드 치커리"],
+    "적겨자 ( 2kg )": ["적겨자"],
+    "청겨자 (2kg)": ["청겨자"],
+    "쌈추 (1kg)": ["쌈추"],
+    "비타민 ( 2kg )": ["비타민"],
+    "당귀 (1kg)": ["당귀잎"],
+    "로즈 (1kg)": ["로즈"],
+    "쌈샐러리 (2kg)": ["쌈 셀러리"],
+    "오크리프 (2kg)": ["오크리프"],
+    "적로메인 (2kg)": ["적로메인"],
+    "통로메인 (2kg)": ["통로메인"],
+    "와일드루꼴라(1kg)": ["와일드루꼴라"],
+    "치콘": ["치콘"],
+    "공심채 (1kg)": ["공심채"],
+    "바질 (1kg)": ["바질"],
+    "백오이 소분 (1개)": ["백다다기오이"],
+    "청오이 (상)": ["취청오이"],
+    "청오이 (특)": ["취청오이"],
+    "청오이 소분 (1개)": ["취청오이"],
+    "가지 (상)": ["가지"],
+    "가지 (특)": ["가지"],
+    "누드애호박": ["누드애호박"],
+    "쥬키니 호박 (상) (10kg)": ["쥬키니호박"],
+    "쥬키니 호박 (특) (10kg)": ["쥬키니호박"],
+    "단호박 (7~8수)": ["단호박(일반)"],
+    "청양(반홍) (10kg)": ["청양고추"],
+    "롱그린 (상) (10kg)": ["롱그린"],
+    "롱그린 (특) (10kg)": ["롱그린"],
+    "아삭이 (상) (10kg)": ["오이맛고추"],
+    "아삭이 (특) (10kg)": ["오이맛고추"],
+    "꽈리 (4kg)": ["꽈리고추"],
+    "청피망(상) (10kg)": ["청피망"],
+    "청피망(특) (10kg)": ["청피망"],
+    "홍피망 소분 (1kg)": ["홍피망"],
+    "홍파프리카 (상)": ["빨강 파프리카"],
+    "홍파프리카 (특)": ["빨강 파프리카"],
+    "노랑 파프리카 (상)": ["노랑 파프리카"],
+    "노랑 파프리카 (특)": ["노랑 파프리카"],
+    "슬팽이 (34개입)": ["팽이버섯"],
+    "황소팽이(34개입)": ["황소팽이"],
+    "새송이 (특2) (2kg)": ["새송이버섯"],
+    "봉지 새송이 (10봉) (4kg)": ["새송이버섯"],
+    "총알 새송이 (2kg / 중간사이즈)": ["총알새송이"],
+    "갈색칸가닥버섯(10개입)/박스": ["갈색만가닥버섯"],
+    "흰색칸가닥버섯(10개입)/박스": ["흰색만가닥버섯"],
+    "햇무(큰무)": ["무"],
+    "양파/수입(큰다마/15kg)": ["양파 수입"],
+    "조림 감자 (10kg)": ["감자"],
+    "조림 감자 (20kg)": ["감자"],
+    "튀김용 밤 고구마": ["고구마"],
+    "튀김용 호박 고구마": ["호박 고구마"],
+    "세척당근/수입(10kg)": ["당근 수입"],
+    "깐쪽파": ["깐쪽파"],
+})
+
+# API 규격이 판매 규격과 다를 때만 명시적으로 환산합니다.
+PREFERRED_UNITS.update({
+    "취나물 (4kg)": ["4키로상자"],
+    "참나물 (4kg)": ["4키로"],
+    "방풍나물 (2kg)": ["2키로상자"],
+    "세발나물 (4kg)": ["4키로상자"],
+    "비름나물 (4kg)": ["4키로상자"],
+    "톳나물 (4kg)": ["4키로상자"],
+    "돈나물 (4kg)": ["4키로상자"],
+    "쑥갓 (4kg)": ["4키로상자"],
+    "박스 얼무 (4kg)": ["4키로상자"],
+    "꽃 쫑상추 (4kg)": ["4키로상자"],
+    "청 쫑상추 (4kg)": ["4키로상자"],
+    "깻순 / 박스": ["4키로상자"],
+    "부추 - 식당용": ["500그램단", "500g단"],
+    "부추 - 공장용": ["500그램단", "500g단"],
+    "적근대 (2kg)": ["2키로상자"],
+    "적치커리 (2kg)": ["2키로상자"],
+    "적겨자 ( 2kg )": ["2키로상자"],
+    "청겨자 (2kg)": ["2키로상자"],
+    "쌈추 (1kg)": ["1키로"],
+    "비타민 ( 2kg )": ["2키로상자"],
+    "당귀 (1kg)": ["1키로"],
+    "로즈 (1kg)": ["1키로"],
+    "쌈샐러리 (2kg)": ["2키로상자"],
+    "오크리프 (2kg)": ["2키로상자"],
+    "적로메인 (2kg)": ["2키로상자"],
+    "통로메인 (2kg)": ["2키로상자"],
+    "와일드루꼴라(1kg)": ["1키로상자"],
+    "공심채 (1kg)": ["1키로"],
+    "바질 (1kg)": ["1키로"],
+    "백오이 소분 (1개)": ["50개"],
+    "청오이 (상)": ["50개"],
+    "청오이 (특)": ["50개"],
+    "청오이 소분 (1개)": ["50개"],
+    "가지 (상)": ["10키로상자"],
+    "가지 (특)": ["10키로상자"],
+    "쥬키니 호박 (상) (10kg)": ["10키로상자"],
+    "쥬키니 호박 (특) (10kg)": ["10키로상자"],
+    "단호박 (7~8수)": ["8키로망대", "8키로그물망"],
+    "아삭이 (상) (10kg)": ["10키로상자"],
+    "아삭이 (특) (10kg)": ["10키로상자"],
+    "꽈리 (4kg)": ["4키로상자"],
+    "청피망(상) (10kg)": ["10키로상자"],
+    "청피망(특) (10kg)": ["10키로상자"],
+    "홍피망 소분 (1kg)": ["10키로상자"],
+    "홍파프리카 (상)": ["5키로상자"],
+    "홍파프리카 (특)": ["5키로상자"],
+    "노랑 파프리카 (상)": ["5키로상자"],
+    "노랑 파프리카 (특)": ["5키로상자"],
+    "슬팽이 (34개입)": ["5키로상자"],
+    "새송이 (특2) (2kg)": ["2키로상자"],
+    "봉지 새송이 (10봉) (4kg)": ["4키로상자"],
+    "햇무(큰무)": ["20키로상자"],
+    "양파/수입(큰다마/15kg)": ["1키로"],
+    "조림 감자 (10kg)": ["20키로상자"],
+    "조림 감자 (20kg)": ["20키로상자"],
+    "튀김용 밤 고구마": ["10키로상자"],
+    "튀김용 호박 고구마": ["10키로상자"],
+    "세척당근/수입(10kg)": ["10키로상자"],
+    "깐쪽파": ["10키로상자"],
+})
+
+PRICE_MULTIPLIERS = {
+    "백오이 소분 (1개)": 1 / 50,
+    "청오이 소분 (1개)": 1 / 50,
+    "로메인 상추 (4kg)": 2,
+    "홍피망 소분 (1kg)": 1 / 10,
+    "양파/수입(큰다마/15kg)": 15,
+    "조림 감자 (10kg)": 1 / 2,
+}
+
+DISPLAY_UNITS = {
+    "백오이 소분 (1개)": "1개",
+    "청오이 소분 (1개)": "1개",
+    "로메인 상추 (4kg)": "4kg",
+    "홍피망 소분 (1kg)": "1kg",
+    "양파/수입(큰다마/15kg)": "15kg",
+    "조림 감자 (10kg)": "10kg",
+})
+
+
 # ============================================================
 # 품목 카탈로그 / 카테고리 / 직접 입력 가격
 # ============================================================
@@ -2386,9 +2542,10 @@ def choose_representative_spec(display_item):
     if latest_df.empty:
         return None
 
-    # 품목에 등급이 지정된 경우 해당 등급을 우선 표시합니다.
-    if display_item == "오이 박스 (상) (50개입)":
-        grade_order = ["상", "특", "중", "하"]
+    # 품목명에 특/상 등급이 명시되어 있으면 해당 등급만 사용해 혼합 표시를 막습니다.
+    grade_match = re.search(r"\\((특|상|중|하)\\)", display_item)
+    if grade_match:
+        grade_order = [grade_match.group(1)]
     else:
         grade_order = ["특", "상", "중", "하"]
 
@@ -2421,6 +2578,7 @@ def choose_representative_spec(display_item):
                     "api_item": row["item"],
                     "grade": row["grade"],
                     "unit": row["unit"],
+                    "display_unit": DISPLAY_UNITS.get(display_item, row["unit"]),
                     "date": row["date"],
                 }
 
@@ -2447,6 +2605,7 @@ def choose_representative_spec(display_item):
                 "api_item": row["item"],
                 "grade": row["grade"],
                 "unit": row["unit"],
+                    "display_unit": DISPLAY_UNITS.get(display_item, row["unit"]),
                 "date": row["date"],
             }
 
@@ -2541,6 +2700,17 @@ def get_price_info(display_item, grade, unit):
     if prior_7_change is not None and abs(prior_7_change) >= 35:
         anomaly_reasons.append(f"직전 7회 평균 대비 {prior_7_change:+.1f}%")
 
+    # 판매 규격과 API 규격이 다를 때는 품목별로 검증된 환산계수만 적용합니다.
+    price_multiplier = PRICE_MULTIPLIERS.get(display_item, 1.0)
+    if price_multiplier != 1.0:
+        current_price *= price_multiplier
+        if previous_price is not None:
+            previous_price *= price_multiplier
+        if recent_average is not None:
+            recent_average *= price_multiplier
+        if prior_7_average is not None:
+            prior_7_average *= price_multiplier
+
     return {
         "current_price": current_price,
         "previous_price": previous_price,
@@ -2597,6 +2767,7 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     daily_rows = candidates[candidates["date"] == auction_date]
 
     market_price = float(daily_rows["avg_price"].mean())
+    market_price *= PRICE_MULTIPLIERS.get(display_item, 1.0)
 
     return {
         "market_price": market_price,
@@ -4508,7 +4679,7 @@ with st.container(key="market_section"):
                 "change": info["previous_change"],
                 "average_change": info["average_change"],
                 "price": info["current_price"],
-                "spec": f'{representative["grade"]} · {representative["unit"]}',
+                "spec": f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}',
                 "auction_date": info["date"].strftime("%Y.%m.%d"),
             }
         )
@@ -4728,7 +4899,7 @@ with st.container(key="produce_section"):
                     item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
                     if item_lag_days is not None and item_lag_days >= 3:
                         change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
-                    spec_label = f'{representative["grade"]} · {representative["unit"]}' if representative else "시장 시세"
+                    spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
 
                 # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
                 price_label = format_price(price_value) if price_value else "시세 미제공"
