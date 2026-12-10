@@ -1655,8 +1655,8 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
 .mobile-produce-name { font-size:20px; font-weight:950; line-height:1.2; color:#0b1220; word-break:keep-all; overflow-wrap:anywhere; }
-.mobile-produce-category { display:inline-block; width:fit-content; max-width:100%; box-sizing:border-box; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; margin-top:4px; padding:2px 7px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:13px; line-height:1.2; font-weight:900; }
-.mobile-produce-spec { font-size:14px; color:#374151; font-weight:750; margin-top:4px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-category { display:inline-block; width:fit-content; max-width:100%; box-sizing:border-box; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; margin-top:2px; padding:1px 6px; border-radius:999px; background:#eef5ff; color:#28558a; border:1px solid #cfe0f5; font-size:13px; line-height:1.05; font-weight:900; }
+.mobile-produce-spec { font-size:14px; line-height:1.05; color:#374151; font-weight:800; margin-top:2px; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-pricebox { flex:0 0 122px; width:122px; min-width:0; max-width:42%; box-sizing:border-box; text-align:right; overflow-wrap:anywhere; }
 .mobile-produce-price { font-size:20px; font-weight:950; color:#0b1220; white-space:nowrap; }
 .mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
@@ -1773,7 +1773,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .mobile-produce-info { min-width:0; }
   .mobile-produce-pricebox { flex-basis:88px; width:88px; min-width:0; max-width:38%; }
   .mobile-produce-change { font-size:11px; }
-  .mobile-produce-price { font-size:18px; }
+  .mobile-produce-price { font-size:17px; }
   .mobile-produce-name { font-size:18px; font-weight:950; line-height:1.05; }
   .mobile-produce-spec { font-size:12px; line-height:1.1; margin-top:2px; color:#374151; font-weight:750; }
 }
@@ -4185,7 +4185,7 @@ if _current_theme_type == "light":
           .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
             min-height: 46px !important;
             border-width: 2px !important;
-            font-size: 13px !important;
+            font-size: 14px !important;
           }
         }
 
@@ -4193,7 +4193,7 @@ if _current_theme_type == "light":
           .st-key-search_category_section .st-key-category_button_group div[data-testid="stButton"] button {
             min-height: 46px !important;
             border-width: 2px !important;
-            font-size: 14px !important;
+            font-size: 16px !important;
           }
         }
         </style>
