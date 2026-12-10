@@ -1660,6 +1660,7 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-pricebox { flex:0 0 122px; width:122px; min-width:0; max-width:42%; box-sizing:border-box; text-align:right; overflow-wrap:anywhere; }
 .mobile-produce-price { font-size:20px; font-weight:950; color:#0b1220; white-space:nowrap; }
 .mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
+.mobile-produce-date { display:block; margin-top:2px; color:#64748b; font-size:10px; line-height:1.2; font-weight:750; text-align:right; }
 .mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
 /* Streamlit 상세 버튼도 낮고 진하게 */
 div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-bottom:3px; font-size:13px; font-weight:800; }
@@ -3644,8 +3645,8 @@ if st.session_state.selected_item:
 
     _item_auction_text = info["date"].strftime("%Y.%m.%d")
     st.caption(
-        f"{sales_date_text} 판매 기준 · "
-        f"{_item_auction_text} 거래일 경락가격 적용"
+        f"시장 참고 시세 · {sales_date_text} 판매 기준 · "
+        f"실제 경매일 {_item_auction_text} · 가락시장 경락가격"
     )
 
     st.markdown(
@@ -3972,13 +3973,20 @@ st.markdown("""<style>
 .contact-link.phone { background:linear-gradient(135deg,#16a34a,#087b35); border-color:#087b35; color:#fff !important; }
 .contact-link.kakao { background:linear-gradient(135deg,#ffe34d,#ffd21a); border-color:#efc400; color:#261e00 !important; }
 .contact-link.sms { background:linear-gradient(135deg,#8b35d8,#6421b4); border-color:#6421b4; color:#fff !important; }
-.info-box { background:linear-gradient(90deg,#edf6ff,#f4f9ff); border:1px solid #d7e9fb; border-radius:12px; padding:13px 17px; color:#294a68; font-size:14px; font-weight:700; margin:0 0 23px 0; }
-.price-disclaimer { background:linear-gradient(105deg,#fff7f7,#fffafa); border:2px solid #dc3545; border-radius:17px; padding:17px 20px 15px; margin:4px 0 14px; color:#18212b; box-shadow:0 3px 10px rgba(160,35,45,.07); }
+.info-box { background:linear-gradient(90deg,#edf6ff,#f4f9ff); border:1px solid #d7e9fb; border-radius:12px; padding:13px 17px; color:#294a68; font-size:14px; font-weight:700; margin:0 0 12px 0; }
+.transparency-strip { display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; padding:11px 13px; margin:0 0 18px; border:1px solid #cfe3d4; border-radius:12px; background:linear-gradient(100deg,#f2faf4,#f5f9ff); color:#243746; }
+.transparency-item { flex:1 1 145px; min-width:0; display:flex; flex-direction:column; gap:3px; }
+.transparency-label { color:#607080; font-size:11px; font-weight:750; }
+.transparency-value { color:#183b2a; font-size:14px; font-weight:900; overflow-wrap:anywhere; }
+.transparency-status { align-self:center; padding:6px 10px; border-radius:999px; background:#e2f4e7; color:#176536; border:1px solid #b9dfc4; font-size:12px; font-weight:900; white-space:nowrap; }
+.transparency-status.warn { background:#fff5df; color:#8a5a0a; border-color:#f0d69a; }
+.transparency-status.error { background:#fff0f0; color:#a52a2a; border-color:#efc0c0; }
+.price-disclaimer { background:linear-gradient(105deg,#f1f8f3,#f7fbff); border:1px solid #cfe3d4; border-radius:17px; padding:17px 20px 15px; margin:4px 0 14px; color:#18212b; box-shadow:0 3px 10px rgba(24,90,38,.05); }
 .price-disclaimer-head { display:flex; align-items:center; gap:11px; font-size:clamp(20px,2.4vw,29px); line-height:1.25; font-weight:950; letter-spacing:-.7px; margin-bottom:8px; }
-.price-disclaimer-head .alert-mark { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#dc3545; color:#fff; font-size:22px; }
-.price-disclaimer-head .highlight { color:#c82333; }
+.price-disclaimer-head .alert-mark { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; flex:0 0 38px; border-radius:50%; background:#21834a; color:#fff; font-size:22px; }
+.price-disclaimer-head .highlight { color:#176536; }
 .price-disclaimer-line { color:#263445; font-size:14px; line-height:1.65; font-weight:700; margin:3px 0; }
-.price-disclaimer-action { display:block; width:fit-content; max-width:100%; margin:11px auto 0; padding:9px 18px; border-radius:999px; background:#ffe36a; color:#2b260e; font-size:15px; font-weight:900; text-align:center; }
+.price-disclaimer-action { display:block; width:fit-content; max-width:100%; margin:11px auto 0; padding:9px 18px; border-radius:999px; background:#e2f1e6; color:#174f2b; border:1px solid #c2dfca; font-size:15px; font-weight:900; text-align:center; }
 .market-reference-badge { display:inline-block; margin-bottom:4px; padding:3px 8px; border-radius:999px; background:#e8f2ff; border:1px solid #c6ddff; color:#174f91; font-size:10px; font-weight:900; line-height:1.2; white-space:nowrap; }
 @media (max-width:700px) {
  .market-hero { align-items:flex-start; gap:8px; padding:0 0 12px 0; }
@@ -3990,6 +3998,10 @@ st.markdown("""<style>
  .contact-link span { font-size:.9em !important; }
  .info-box { font-size:12px; padding:10px 12px; margin-bottom:16px; line-height:1.5; }
  .price-disclaimer { padding:13px 12px 12px; border-radius:13px; margin:2px 0 12px; }
+ .transparency-strip { gap:7px; padding:9px; margin-bottom:14px; }
+ .transparency-item { flex-basis:calc(50% - 7px); }
+ .transparency-value { font-size:12px; }
+ .transparency-status { font-size:11px; }
  .price-disclaimer-head { font-size:19px; gap:8px; margin-bottom:7px; }
  .price-disclaimer-head .alert-mark { width:31px; height:31px; flex-basis:31px; font-size:18px; }
  .price-disclaimer-line { font-size:12px; line-height:1.55; }
@@ -4236,7 +4248,55 @@ st.markdown(
 )
 
 st.markdown(
-    '<div class="info-box">💡 오늘 판매가격은 가장 최근에 완료된 가락시장 경매가격을 기준으로 표시합니다. 휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
+    '<div class="info-box">💡 오늘 판매 기준일과 실제 경매 기준일은 다를 수 있습니다. 휴장일에는 직전 실제 경매가격을 사용하며, 품목별 경매일을 함께 표시합니다.</div>',
+    unsafe_allow_html=True,
+)
+
+# 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
+def _parse_kst_status_time(value):
+    if not value:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(str(value))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
+        return parsed.astimezone(now_kst.tzinfo)
+    except (TypeError, ValueError):
+        return None
+
+_public_success_times = [
+    _parse_kst_status_time(update_status.get("last_success")),
+    _parse_kst_status_time(update_status.get("official_report_last_success")),
+]
+_public_success_times = [value for value in _public_success_times if value is not None]
+_public_last_success = max(_public_success_times) if _public_success_times else None
+_public_last_attempt = _parse_kst_status_time(update_status.get("last_attempt"))
+_public_failed_days = int(update_status.get("failed_query_days", 0) or 0)
+_public_age_hours = (
+    max(0, (now_kst - _public_last_success).total_seconds() / 3600)
+    if _public_last_success else None
+)
+if _public_last_success is None:
+    _public_update_label, _public_update_class = "갱신 시각 확인 중", "warn"
+elif _public_failed_days > 0 or (
+    _public_last_attempt and _public_last_attempt > _public_last_success + dt.timedelta(minutes=1)
+):
+    _public_update_label, _public_update_class = "최근 갱신 확인 필요", "warn"
+elif _public_age_hours <= 30:
+    _public_update_label, _public_update_class = "정상 반영", "ok"
+elif _public_age_hours <= 48:
+    _public_update_label, _public_update_class = "갱신 지연 확인", "warn"
+else:
+    _public_update_label, _public_update_class = "업데이트 지연", "error"
+_public_update_text = _public_last_success.strftime("%Y.%m.%d %H:%M") if _public_last_success else "확인 중"
+_public_auction_text = latest_auction_date.strftime("%Y.%m.%d")
+st.markdown(
+    f'<div class="transparency-strip">'
+    f'<div class="transparency-item"><span class="transparency-label">가격 출처</span><span class="transparency-value">가락시장 경락자료</span></div>'
+    f'<div class="transparency-item"><span class="transparency-label">최신 실제 경매일</span><span class="transparency-value">{_public_auction_text}</span></div>'
+    f'<div class="transparency-item"><span class="transparency-label">가격 데이터 반영 시각</span><span class="transparency-value">{_public_update_text}</span></div>'
+    f'<div class="transparency-status {_public_update_class}">{_public_update_label}</div>'
+    f'</div>',
     unsafe_allow_html=True,
 )
 
@@ -4685,13 +4745,17 @@ with st.container(key="produce_section"):
                 # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
                 price_label = format_price(price_value) if price_value else "시세 미제공"
                 reference_badge = '<div class="market-reference-badge">시장 참고 시세</div>' if not _manual_only else ''
+                auction_date_label = (
+                    f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
+                    if (not _manual_only and info) else ''
+                )
                 st.markdown(
                     f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
                     f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
                     f'<div class="mobile-produce-category">{item_category}</div>'
                     f'<div class="mobile-produce-spec">{spec_label}</div></div>'
                     f'<div class="mobile-produce-pricebox">{reference_badge}'
-                    f'<div class="mobile-produce-price">{price_label}</div>'
+                    f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
                     f'<div class="mobile-produce-change">{change_text}</div></div></div>',
                     unsafe_allow_html=True,
                 )
