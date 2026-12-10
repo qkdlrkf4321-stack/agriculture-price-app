@@ -1306,7 +1306,7 @@ DISPLAY_UNITS = {
     "홍피망 소분 (1kg)": "1kg",
     "양파/수입(큰다마/15kg)": "15kg",
     "조림 감자 (10kg)": "10kg",
-})
+}
 
 
 # ============================================================
@@ -2543,7 +2543,7 @@ def choose_representative_spec(display_item):
         return None
 
     # 품목명에 특/상 등급이 명시되어 있으면 해당 등급만 사용해 혼합 표시를 막습니다.
-    grade_match = re.search(r"\\((특|상|중|하)\\)", display_item)
+    grade_match = re.search(r"\((특|상|중|하)\)", display_item)
     if grade_match:
         grade_order = [grade_match.group(1)]
     else:
