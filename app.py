@@ -1536,6 +1536,7 @@ st.markdown(
 .market-summary-kicker { color:#52645a; font-size:13px; font-weight:850; line-height:1.35; margin-bottom:9px; }
 .market-summary-item { color:#15251b; font-size:22px; font-weight:950; letter-spacing:-.5px; line-height:1.25; word-break:keep-all; }
 .market-summary-price { color:#17212b; font-size:19px; font-weight:900; margin-top:7px; }
+.market-summary-meta { color:#667384; font-size:10px; font-weight:750; line-height:1.45; margin-top:6px; overflow-wrap:anywhere; }
 .market-summary-detail {
     display:inline-block; max-width:100%; box-sizing:border-box; margin-top:8px;
     padding:5px 9px; border-radius:999px; background:#f1f5f9; color:#39485a;
@@ -4228,6 +4229,7 @@ st.markdown(
     '<div class="price-disclaimer-head"><span class="alert-mark">!</span>'
     '가격 안내&nbsp; 표시된 가격은 <span class="highlight">시장 참고 시세</span>입니다.</div>'
     '<div class="price-disclaimer-line">· 본 앱의 가격은 가락시장 경매가격을 기준으로 제공하는 참고 정보이며, 실제 판매가격이나 납품 확정가격이 아닙니다.</div>'
+    '<div class="price-disclaimer-line">· 표시가격은 해당 품목의 등급·규격별 실제 경매일 평균 경락가격이며, 품목마다 경매일과 가격 기준이 다를 수 있습니다.</div>'
     '<div class="price-disclaimer-line">· 실제 공급가격은 품목, 규격, 품질, 주문 수량 및 배송 조건에 따라 달라질 수 있습니다.</div>'
     '<div class="price-disclaimer-action">정확한 구매가격과 주문은 전화 또는 카카오톡으로 문의해 주세요.</div>'
     '</div>',
@@ -4526,6 +4528,8 @@ with st.container(key="market_section"):
                 "change": info["previous_change"],
                 "average_change": info["average_change"],
                 "price": info["current_price"],
+                "spec": f'{representative["grade"]} · {representative["unit"]}',
+                "auction_date": info["date"].strftime("%Y.%m.%d"),
             }
         )
 
@@ -4550,14 +4554,18 @@ with st.container(key="market_section"):
 
         cheap_row = cheap_df.iloc[0] if not cheap_df.empty else None
 
-        def _render_market_summary_card(title, item_name, price, detail, card_type):
+        def _render_market_summary_card(title, item_name, price, detail, card_type, spec_text="", auction_date_text=""):
             _safe_item = str(item_name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             _safe_detail = str(detail).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            _safe_spec = str(spec_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            _safe_auction_date = str(auction_date_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            _meta_text = f"대표 규격 {_safe_spec} · 경매일 {_safe_auction_date}" if _safe_spec and _safe_auction_date else ""
             st.markdown(
                 f'<div class="market-summary-card {card_type}">'
                 f'<div class="market-summary-kicker">{title}</div>'
                 f'<div class="market-summary-item">{_safe_item}</div>'
                 f'<div class="market-summary-price">{format_price(price)}</div>'
+                f'<div class="market-summary-meta">{_meta_text}</div>'
                 f'<div class="market-summary-detail">{_safe_detail}</div>'
                 f'</div>',
                 unsafe_allow_html=True,
@@ -4568,13 +4576,13 @@ with st.container(key="market_section"):
 
         cols = st.columns(3)
         with cols[0]:
-            _render_market_summary_card("🔴 오늘 가장 많이 오른 품목", up_row["item"], up_row["price"], _up_detail, "up")
+            _render_market_summary_card("🔴 오늘 가장 많이 오른 품목", up_row["item"], up_row["price"], _up_detail, "up", up_row["spec"], up_row["auction_date"])
         with cols[1]:
-            _render_market_summary_card("🔵 오늘 가장 많이 내린 품목", down_row["item"], down_row["price"], _down_detail, "down")
+            _render_market_summary_card("🔵 오늘 가장 많이 내린 품목", down_row["item"], down_row["price"], _down_detail, "down", down_row["spec"], down_row["auction_date"])
         with cols[2]:
             if cheap_row is not None:
                 _cheap_detail = f"최근 7회 평균 대비 {cheap_row['average_change']:+.1f}%"
-                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", cheap_row["item"], cheap_row["price"], _cheap_detail, "cheap")
+                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", cheap_row["item"], cheap_row["price"], _cheap_detail, "cheap", cheap_row["spec"], cheap_row["auction_date"])
             else:
                 _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", "비교 가능한 품목 없음", None, "최근 7회 평균 데이터 부족", "cheap")
 
