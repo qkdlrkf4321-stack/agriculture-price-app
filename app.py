@@ -5017,7 +5017,12 @@ with st.container(key="produce_section"):
 
                 # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
                 price_label = format_price(price_value) if price_value else "시세 미제공"
-                reference_badge = '<div class="market-reference-badge">시장 참고 시세</div>' if not _manual_only else ''
+                reference_badge = (
+                    '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
+                    if item in REFERENCE_ONLY_ITEMS else
+                    '<div class="market-reference-badge">시장 참고 시세</div>'
+                    if not _manual_only else ''
+                )
                 auction_date_label = (
                     f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
                     if (not _manual_only and info) else ''
