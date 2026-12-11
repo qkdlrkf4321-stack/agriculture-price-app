@@ -5165,33 +5165,53 @@ with st.container(key="produce_section"):
         unsafe_allow_html=True,
     )
 
-    # 실제 촬영 사진: Wikimedia Commons 공개 라이선스 이미지
+    # 저장소 내부 농산물 사진을 사용해 외부 이미지 요청과 로딩 지연을 방지합니다.
     PRODUCE_PHOTOS = {
-        "tomato": "https://commons.wikimedia.org/wiki/Special:FilePath/Tomato%20(1).jpg?width=320",
-        "potato": "https://commons.wikimedia.org/wiki/Special:FilePath/A%20Potato.jpg?width=320",
-        "onion": "https://commons.wikimedia.org/wiki/Special:FilePath/Onions%20700x530.jpg?width=320",
-        "carrot": "https://commons.wikimedia.org/wiki/Special:FilePath/CARROT.jpg?width=320",
-        "spinach": "https://commons.wikimedia.org/wiki/Special:FilePath/Spinach.jpg?width=320",
-        "cauliflower": "https://commons.wikimedia.org/wiki/Special:FilePath/19%20-%20cauliflower.jpg?width=320",
-        "bokchoy": "https://commons.wikimedia.org/wiki/Special:FilePath/Bokchoy.jpg?width=320",
-        "lettuce": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20lettuce.jpg?width=320",
-        "cucumber": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20cucumber.jpg?width=320",
-        "eggplant": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20eggplant.jpg?width=320",
-        "mushroom": "https://commons.wikimedia.org/wiki/Special:FilePath/Mushroom%20image.jpg?width=320",
+        "tomato": "tomato.webp",
+        "potato": "potato.webp",
+        "onion": "onion.webp",
+        "carrot": "carrot.webp",
+        "spinach": "spinach.webp",
+        "cauliflower": "broccoli.webp",
+        "bokchoy": "young_greens.webp",
+        "lettuce": "lettuce.webp",
+        "cucumber": "cucumber.webp",
+        "eggplant": "eggplant.webp",
+        "button_mushroom": "button_mushroom.webp",
+        "oyster_mushroom": "oyster_mushroom.webp",
+        "king_oyster_mushroom": "king_oyster_mushroom.webp",
+        "enoki_mushroom": "enoki_mushroom.webp",
+        "shiitake_mushroom": "shiitake_mushroom.webp",
+        "napa_cabbage": "napa_cabbage.webp",
+        "cabbage": "cabbage.webp",
+        "radish": "radish.webp",
+        "daikon": "daikon.webp",
+        "zucchini": "zucchini.webp",
+        "kabocha": "kabocha.webp",
+        "bell_pepper": "bell_pepper.webp",
+        "paprika": "paprika.webp",
+        "perilla": "perilla.webp",
+        "celery": "celery.webp",
+        "chives": "chives.webp",
+        "crown_daisy": "crown_daisy.webp",
+        "asparagus": "asparagus.webp",
+        "broccoli": "broccoli.webp",
+        "garlic": "garlic.webp",
+        "peeled_garlic": "peeled_garlic.webp",
+        "ginger": "ginger.webp",
+        "scallion": "scallion.webp",
+        "sweet_potato": "sweet_potato.webp",
+        "wood_ear": "wood_ear.webp",
+        "beet": "beet.webp",
     }
-    # 출처: Tomato—Renee Comet/National Cancer Institute(Public domain);
-    # Potato—Gaurav Dhwaj Khadka(CC BY 4.0); Onion—Rfc1394(Public domain);
-    # Carrot—Ranjithkumar Murugesan(CC0 1.0); Spinach—Krish Dulal(CC BY-SA 3.0);
-    # Cauliflower—Susan Slater(CC BY-SA 4.0); Bok choy—Benjwong(Public domain);
-    # Lettuce—Hajia Hijjah(CC BY); Cucumber—Beeyah15(CC BY-SA 4.0);
-    # Eggplant—Wiki Loves Africa contributor(CC BY-SA 4.0); Mushroom—Kanimozhi Vennila(CC BY-SA).
+
     def resolve_produce_photo(item_name):
-        # 규격 표기만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
+        # 규격만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
         import re
         name = str(item_name or "").strip()
-        compact = re.sub(r"\s+", "", name)
-        compact = re.sub(r"\([^)]*\)", "", compact)
-        compact = re.sub(r"\[[^]]*\]", "", compact)
+        compact = re.sub(r"\\s+", "", name)
+        compact = re.sub(r"\\([^)]*\\)", "", compact)
+        compact = re.sub(r"\\[[^]]*\\]", "", compact)
         compact = re.sub(r"(특품|특상|상|중|하)$", "", compact)
         aliases = {
             "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
@@ -5200,15 +5220,43 @@ with st.container(key="produce_section"):
             "당근": "carrot", "세척당근": "carrot",
             "시금치": "spinach", "포항초": "spinach",
             "콜리플라워": "cauliflower", "꽃양배추": "cauliflower",
-        "청경채": "bokchoy", "상추": "lettuce", "청상추": "lettuce", "적상추": "lettuce",
-        "로메인": "lettuce", "로메인상추": "lettuce", "오이": "cucumber", "백다다기오이": "cucumber",
-        "가지": "eggplant", "양송이": "mushroom", "양송이버섯": "mushroom",
+            "청경채": "bokchoy", "상추": "lettuce", "청상추": "lettuce",
+            "적상추": "lettuce", "로메인": "lettuce", "로메인상추": "lettuce",
+            "오이": "cucumber", "백다다기오이": "cucumber",
+            "가지": "eggplant",
+            "양송이": "button_mushroom", "양송이버섯": "button_mushroom",
+            "느타리": "oyster_mushroom", "느타리버섯": "oyster_mushroom",
+            "팽이버섯": "enoki_mushroom", "팽이": "enoki_mushroom",
+            "새송이": "king_oyster_mushroom", "새송이버섯": "king_oyster_mushroom",
+            "표고": "shiitake_mushroom", "표고버섯": "shiitake_mushroom",
+            "배추": "napa_cabbage", "알배기배추": "napa_cabbage",
+            "양배추": "cabbage", "무": "radish", "무우": "radish",
+            "애호박": "zucchini", "주키니": "zucchini",
+            "단호박": "kabocha", "파프리카": "paprika",
+            "피망": "bell_pepper", "깻잎": "perilla",
+            "셀러리": "celery", "샐러리": "celery",
+            "부추": "chives", "쑥갓": "crown_daisy",
+            "브로콜리": "broccoli", "마늘": "garlic",
+            "깐마늘": "peeled_garlic", "생강": "ginger",
+            "대파": "scallion", "쪽파": "scallion",
+            "고구마": "sweet_potato", "목이버섯": "wood_ear",
+            "비트": "beet", "아스파라거스": "asparagus",
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
 
-    def produce_photo_data_uri(photo_url):
-        return photo_url if str(photo_url or "").startswith("https://") else ""
+    def produce_photo_data_uri(photo_file):
+        import base64
+        if not photo_file:
+            return ""
+        photo_path = Path(__file__).parent / "assets" / "produce" / photo_file
+        try:
+            if not photo_path.is_file():
+                return ""
+            encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
+            return f"data:image/webp;base64,{encoded}"
+        except Exception:
+            return ""
 
     # ============================================================
     # 품목별 이상 가격 / 데이터 지연 사전 점검
