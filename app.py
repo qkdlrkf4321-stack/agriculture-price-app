@@ -4444,6 +4444,13 @@ section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
   section[data-testid="stSidebar"] { min-width: min(88vw, 320px) !important; }
   .main .block-container { padding-top:1rem; }
 }
+.sidebar-sales-date {
+  width:100%; box-sizing:border-box; margin:0 0 13px 0; padding:10px 13px;
+  border:1.5px solid #c7dfcd; border-radius:12px;
+  background:linear-gradient(135deg,#f0f8f1,#e5f2e8);
+}
+.sidebar-sales-date-label { color:#496353; font-size:13px; font-weight:850; }
+.sidebar-sales-date-value { margin-top:3px; color:#145b2c; font-size:22px; font-weight:1000; letter-spacing:.2px; }
 .market-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 4px; }
 .market-auction-badge { flex:0 0 auto; padding:7px 13px; border-radius:999px; background:#eaf3ff; border:1px solid #c7dcf7; color:#174f86; font-size:13px; font-weight:900; white-space:nowrap; }
 .market-rank-panel { height:100%; padding:15px; border:1.5px solid #d8e1e8; border-radius:16px; background:#fff; box-shadow:0 3px 12px rgba(25,45,65,.06); }
@@ -4723,19 +4730,17 @@ if _current_theme_type == "light":
         unsafe_allow_html=True,
     )
 
-st.markdown(
-    f'<div class="market-hero">'
-    f'<div class="market-date"><div class="market-date-main">📅 {sales_date_text}</div>'
-    f'<div class="market-date-sub">판매 기준일</div></div></div>',
-    unsafe_allow_html=True,
-)
-
 if KAKAO_CHANNEL_URL:
     kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener">💬 카카오톡 문의</a>'
 else:
     kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
 
 with st.sidebar:
+    st.markdown(
+        f'<div class="sidebar-sales-date"><div class="sidebar-sales-date-label">📅 판매 기준일</div>'
+        f'<div class="sidebar-sales-date-value">{sales_date_text}</div></div>',
+        unsafe_allow_html=True,
+    )
     st.markdown('<div class="sidebar-brand">🌱 오늘장</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-section-title">메뉴</div>', unsafe_allow_html=True)
     if st.button("🏠 홈", key="sidebar_home", use_container_width=True):
