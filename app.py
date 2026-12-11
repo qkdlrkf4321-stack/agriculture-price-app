@@ -4335,8 +4335,8 @@ st.markdown("""<style>
 /* 관리자 로그인 버튼: Streamlit 상단 툴바 아래 우측에 확실히 노출 */
 .st-key-admin_topbar {
   position:fixed !important;
-  top:3.7rem !important;
-  right:1.4rem !important;
+  top:0 !important;
+  right:1rem !important;
   z-index:1000000 !important;
   display:block !important;
   width:auto !important;
@@ -4371,7 +4371,7 @@ st.markdown("""<style>
   font-weight:900 !important;
 }
 @media (max-width:768px) {
-  .st-key-admin_topbar { top:3.3rem !important; right:8px !important; }
+  .st-key-admin_topbar { top:0 !important; right:8px !important; }
   .st-key-admin_topbar button {
     min-height:40px !important; padding:6px 10px !important; font-size:13px !important;
   }
@@ -4443,6 +4443,33 @@ section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
 @media (max-width:768px) {
   section[data-testid="stSidebar"] { min-width: min(88vw, 320px) !important; }
   .main .block-container { padding-top:1rem; }
+}
+.market-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 4px; }
+.market-auction-badge { flex:0 0 auto; padding:7px 13px; border-radius:999px; background:#eaf3ff; border:1px solid #c7dcf7; color:#174f86; font-size:13px; font-weight:900; white-space:nowrap; }
+.market-rank-panel { height:100%; padding:15px; border:1.5px solid #d8e1e8; border-radius:16px; background:#fff; box-shadow:0 3px 12px rgba(25,45,65,.06); }
+.market-rank-title { margin-bottom:10px; font-size:17px; font-weight:950; color:#203040; }
+.market-rank-row { display:flex; align-items:center; gap:10px; min-height:70px; padding:10px 4px; border-top:1px solid #edf0f3; }
+.market-rank-number { display:flex; align-items:center; justify-content:center; flex:0 0 34px; height:34px; border-radius:10px; background:#edf2f7; color:#34495e; font-size:16px; font-weight:950; }
+.market-rank-panel.up .market-rank-row:first-of-type .market-rank-number { background:#ffe7e8; color:#c12738; }
+.market-rank-panel.down .market-rank-row:first-of-type .market-rank-number { background:#e5efff; color:#205eb1; }
+.market-rank-info { flex:1; min-width:0; }
+.market-rank-name { color:#17212b; font-size:16px; font-weight:900; overflow-wrap:anywhere; }
+.market-rank-meta { margin-top:3px; color:#657384; font-size:11px; font-weight:650; }
+.market-rank-value { flex:0 0 auto; text-align:right; }
+.market-rank-change { color:#c12738; font-size:15px; font-weight:950; }
+.market-rank-panel.down .market-rank-change { color:#205eb1; }
+.market-rank-price { margin-top:3px; color:#34495e; font-size:12px; font-weight:800; }
+.market-rank-empty { padding:18px 4px; color:#687789; font-weight:700; }
+@media (max-width:700px) {
+  .market-section-heading { align-items:flex-start; }
+  .market-auction-badge { padding:5px 8px; font-size:10px; }
+  .market-rank-title { font-size:14px; }
+  .market-rank-panel { padding:10px; }
+  .market-rank-row { gap:6px; min-height:64px; }
+  .market-rank-name { font-size:13px; }
+  .market-rank-meta { font-size:9px; }
+  .market-rank-change { font-size:12px; }
+  .market-rank-price { font-size:10px; }
 }
 .market-hero { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:5px 2px 15px 2px; }
 .market-brand { display:flex; align-items:center; gap:13px; min-width:0; }
@@ -4698,11 +4725,8 @@ if _current_theme_type == "light":
 
 st.markdown(
     f'<div class="market-hero">'
-    f'<div class="market-brand"><div class="market-brand-icon">🌱</div>'
-    f'<div><div class="market-title">오늘장</div>'
-    f'<div class="market-tagline">농산물 시세부터 구매·주문까지</div></div></div>'
     f'<div class="market-date"><div class="market-date-main">📅 {sales_date_text}</div>'
-    f'<div class="market-date-sub">가락시장 경매 기준</div></div></div>',
+    f'<div class="market-date-sub">판매 기준일</div></div></div>',
     unsafe_allow_html=True,
 )
 
@@ -4939,7 +4963,8 @@ if ADMIN_MODE:
 
 with st.container(key="market_section"):
     st.markdown(
-        '<div class="section-title">📊 오늘 시장 한눈에 보기</div>',
+        '<div class="market-section-heading"><div class="section-title">📊 오늘 시장 한눈에 보기</div>'
+        '<div class="market-auction-badge">가락시장 경매 기준</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -4981,55 +5006,39 @@ with st.container(key="market_section"):
     if summary_rows:
         summary_df = pd.DataFrame(summary_rows)
 
-        up_row = summary_df.sort_values(
-            "change",
-            ascending=False,
-            na_position="last",
-        ).iloc[0]
-
-        down_row = summary_df.sort_values(
-            "change",
-            ascending=True,
-            na_position="last",
-        ).iloc[0]
-
-        cheap_df = summary_df[
-            summary_df["average_change"].notna()
-        ].sort_values("average_change")
-
-        cheap_row = cheap_df.iloc[0] if not cheap_df.empty else None
-
-        def _render_market_summary_card(title, item_name, price, detail, card_type, spec_text="", auction_date_text=""):
-            _safe_item = str(item_name).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            _safe_detail = str(detail).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            _safe_spec = str(spec_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            _safe_auction_date = str(auction_date_text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            _meta_text = f"대표 규격 {_safe_spec} · 경매일 {_safe_auction_date}" if _safe_spec and _safe_auction_date else ""
+        def _render_market_ranking(title, ranked_df, direction):
+            _rows_html = []
+            for _rank, (_, _row) in enumerate(ranked_df.head(3).iterrows(), start=1):
+                _item = str(_row["item"]).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                _spec = str(_row["spec"]).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                _date = str(_row["auction_date"]).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                _change = f"{_row['change']:+.1f}%" if pd.notna(_row["change"]) else "변동 정보 없음"
+                _price = format_price(_row["price"]) if pd.notna(_row["price"]) else "-"
+                _rows_html.append(
+                    f'<div class="market-rank-row">'
+                    f'<div class="market-rank-number">{_rank}</div>'
+                    f'<div class="market-rank-info"><div class="market-rank-name">{_item}</div>'
+                    f'<div class="market-rank-meta">{_spec} · 경매일 {_date}</div></div>'
+                    f'<div class="market-rank-value"><div class="market-rank-change">{_change}</div>'
+                    f'<div class="market-rank-price">{_price}</div></div></div>'
+                )
+            if not _rows_html:
+                _rows_html.append('<div class="market-rank-empty">비교 가능한 품목이 없습니다.</div>')
+            _panel_class = "up" if direction == "up" else "down"
             st.markdown(
-                f'<div class="market-summary-card {card_type}">'
-                f'<div class="market-summary-kicker">{title}</div>'
-                f'<div class="market-summary-item">{_safe_item}</div>'
-                f'<div class="market-summary-price">{format_price(price)}</div>'
-                f'<div class="market-summary-meta">{_meta_text}</div>'
-                f'<div class="market-summary-detail">{_safe_detail}</div>'
-                f'</div>',
+                f'<div class="market-rank-panel {_panel_class}">'
+                f'<div class="market-rank-title">{title}</div>'
+                f'{"".join(_rows_html)}</div>',
                 unsafe_allow_html=True,
             )
 
-        _up_detail = f"전 경매 대비 {up_row['change']:+.1f}%" if pd.notna(up_row["change"]) else "전 경매 대비 변동 정보 없음"
-        _down_detail = f"전 경매 대비 {down_row['change']:+.1f}%" if pd.notna(down_row["change"]) else "전 경매 대비 변동 정보 없음"
-
-        cols = st.columns(3)
-        with cols[0]:
-            _render_market_summary_card("🔴 오늘 가장 많이 오른 품목", up_row["item"], up_row["price"], _up_detail, "up", up_row["spec"], up_row["auction_date"])
-        with cols[1]:
-            _render_market_summary_card("🔵 오늘 가장 많이 내린 품목", down_row["item"], down_row["price"], _down_detail, "down", down_row["spec"], down_row["auction_date"])
-        with cols[2]:
-            if cheap_row is not None:
-                _cheap_detail = f"최근 7회 평균 대비 {cheap_row['average_change']:+.1f}%"
-                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", cheap_row["item"], cheap_row["price"], _cheap_detail, "cheap", cheap_row["spec"], cheap_row["auction_date"])
-            else:
-                _render_market_summary_card("🟢 최근 평균보다 저렴한 품목", "비교 가능한 품목 없음", None, "최근 7회 평균 데이터 부족", "cheap")
+        _up_df = summary_df[summary_df["change"].notna()].sort_values("change", ascending=False).head(3)
+        _down_df = summary_df[summary_df["change"].notna()].sort_values("change", ascending=True).head(3)
+        _rank_cols = st.columns(2, gap="large")
+        with _rank_cols[0]:
+            _render_market_ranking("📈 가장 많이 오른 품목 BEST 1·2·3", _up_df, "up")
+        with _rank_cols[1]:
+            _render_market_ranking("📉 가장 많이 내린 품목 BEST 1·2·3", _down_df, "down")
 
 
 # ============================================================
