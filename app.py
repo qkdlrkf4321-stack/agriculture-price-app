@@ -1975,8 +1975,6 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
 /* 모바일 전용: 한 줄 카드 + 가독성 강화 */
 @media (max-width: 768px) {
   /* 모바일에서는 전체 카테고리 버튼을 처음부터 모두 노출합니다. */
-  .st-key-category_button_group { display:none !important; }
-  .st-key-mobile_category_tabs { display:block !important; }
 
   /* 모바일에서는 카드·요약·분류 버튼을 2열로 배치해 세로 길이를 줄입니다. */
   div[data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:6px !important; }
@@ -4329,6 +4327,20 @@ CONTACT_SMS = "sms:+821098198543?body=" + __import__("urllib.parse").parse.quote
 KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"
 
 st.markdown("""<style>
+/* 좌측 탐색 패널 + 중앙 시세 집중 레이아웃 */
+@media (min-width: 769px) {
+  section[data-testid="stSidebar"] { min-width:255px !important; max-width:255px !important; border-right:1px solid #e5e7eb; }
+  section[data-testid="stSidebar"] > div { padding-top:1rem; }
+  .main .block-container { max-width:1500px; padding-top:1.2rem; }
+}
+.sidebar-brand { font-size:23px; font-weight:950; color:#17212b; letter-spacing:-.6px; padding:4px 3px 14px; }
+.sidebar-section-title { font-size:13px; font-weight:900; color:#64748b; margin:15px 0 7px; letter-spacing:.2px; }
+.sidebar-note { font-size:12px; line-height:1.55; color:#596579; background:#f7f9fc; border:1px solid #e7ebf0; border-radius:10px; padding:10px; margin:8px 0; }
+.sidebar-contact a { display:block; text-decoration:none !important; font-size:13px; font-weight:850; padding:9px 11px; margin:6px 0; border-radius:9px; background:#fff3eb; color:#c2410c !important; border:1px solid #fed7aa; }
+@media (max-width:768px) {
+  section[data-testid="stSidebar"] { min-width: min(85vw, 300px) !important; }
+  .main .block-container { padding-top:1rem; }
+}
 .market-hero { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:5px 2px 15px 2px; }
 .market-brand { display:flex; align-items:center; gap:13px; min-width:0; }
 .market-brand-icon { width:58px; height:58px; border-radius:17px; display:flex; align-items:center; justify-content:center; background:linear-gradient(145deg,#e8f8e9,#c8edce); font-size:34px; flex:0 0 58px; }
@@ -4387,8 +4399,6 @@ st.markdown("""<style>
   .mobile-produce-pricebox { min-width:80px; }
 }
 @media (min-width: 769px) {
-  .st-key-mobile_category_tabs { display:none !important; }
-  .st-key-category_button_group { display:block !important; }
 }
 /* 모바일: 글자가 표시되는 텍스트 요소만 명도 보정. 버튼·입력창·배경·레이아웃은 제외 */
 @media (max-width: 768px) {
@@ -4593,88 +4603,91 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    '<div class="price-disclaimer">'
-    '<div class="price-disclaimer-head"><span class="alert-mark">!</span>'
-    '가격 안내&nbsp; 표시된 가격은 <span class="highlight">시장 참고 시세</span>입니다.</div>'
-    '<div class="price-disclaimer-line">· 본 앱의 가격은 가락시장 경매가격을 기준으로 제공하는 참고 정보이며, 실제 판매가격이나 납품 확정가격이 아닙니다.</div>'
-    '<div class="price-disclaimer-line">· 표시가격은 해당 품목의 등급·규격별 실제 경매일 평균 경락가격이며, 품목마다 경매일과 가격 기준이 다를 수 있습니다.</div>'
-    '<div class="price-disclaimer-line">· 실제 공급가격은 품목, 규격, 품질, 주문 수량 및 배송 조건에 따라 달라질 수 있습니다.</div>'
-    '<div class="price-disclaimer-action">정확한 구매가격과 주문은 전화 또는 카카오톡으로 문의해 주세요.</div>'
-    '</div>',
-    unsafe_allow_html=True,
-)
-
 if KAKAO_CHANNEL_URL:
     kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener">💬 카카오톡 문의</a>'
 else:
     kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
-st.markdown(
-    f'<div class="contact-bar">'
-    f'<a class="contact-link phone" href="{CONTACT_TEL}">📞 전화 문의<br><span style="font-size:.82em;font-weight:750">010-9819-8543</span></a>'
-    f'{kakao_html}'
-    f'<a class="contact-link sms" href="{CONTACT_SMS}">✉️ 문자 문의<br><span style="font-size:.82em;font-weight:750">010-9819-8543</span></a>'
-    f'</div>',
-    unsafe_allow_html=True,
-)
 
-st.markdown(
-    '<div class="info-box">💡 오늘 판매 기준일과 실제 경매 기준일은 다를 수 있습니다. 휴장일에는 직전 실제 경매가격을 사용하며, 품목별 경매일을 함께 표시합니다.</div>',
-    unsafe_allow_html=True,
-)
+with st.sidebar:
+    st.markdown('<div class="sidebar-brand">🌱 모두의시장</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-section-title">메뉴</div>', unsafe_allow_html=True)
+    st.markdown("🏠 홈")
+    st.markdown("📈 **시세**")
+    st.markdown("📒 내 구매 현황")
+    st.divider()
+    st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
+        '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
+        '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
+        '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
+        f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
+        unsafe_allow_html=True,
+    )
 
-# 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
-def _parse_kst_status_time(value):
-    if not value:
-        return None
-    try:
-        parsed = dt.datetime.fromisoformat(str(value))
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
-        return parsed.astimezone(now_kst.tzinfo)
-    except (TypeError, ValueError):
-        return None
 
-_public_success_times = [
-    _parse_kst_status_time(update_status.get("last_success")),
-    _parse_kst_status_time(update_status.get("official_report_last_success")),
-]
-_public_success_times = [value for value in _public_success_times if value is not None]
-_public_last_success = max(_public_success_times) if _public_success_times else None
-_public_last_attempt = _parse_kst_status_time(update_status.get("last_attempt"))
-_public_failed_days = int(update_status.get("failed_query_days", 0) or 0)
-_public_age_hours = (
-    max(0, (now_kst - _public_last_success).total_seconds() / 3600)
-    if _public_last_success else None
-)
-if _public_last_success is None:
-    _public_update_label, _public_update_class = "갱신 시각 확인 중", "warn"
-elif _public_failed_days > 0 or (
-    _public_last_attempt and _public_last_attempt > _public_last_success + dt.timedelta(minutes=1)
-):
-    _public_update_label, _public_update_class = "최근 갱신 확인 필요", "warn"
-elif _public_age_hours <= 30:
-    _public_update_label, _public_update_class = "정상 반영", "ok"
-elif _public_age_hours <= 48:
-    _public_update_label, _public_update_class = "갱신 지연 확인", "warn"
-else:
-    _public_update_label, _public_update_class = "업데이트 지연", "error"
-_public_update_text = _public_last_success.strftime("%Y.%m.%d %H:%M") if _public_last_success else "확인 중"
-_public_auction_text = latest_auction_date.strftime("%Y.%m.%d")
-st.markdown(
-    f'<div class="transparency-strip">'
-    f'<div class="transparency-item"><span class="transparency-label">가격 출처</span><span class="transparency-value">가락시장 경락자료</span></div>'
-    f'<div class="transparency-item"><span class="transparency-label">최신 실제 경매일</span><span class="transparency-value">{_public_auction_text}</span></div>'
-    f'<div class="transparency-item"><span class="transparency-label">가격 데이터 반영 시각</span><span class="transparency-value">{_public_update_text}</span></div>'
-    f'<div class="transparency-status {_public_update_class}">{_public_update_label}</div>'
-    f'</div>',
-    unsafe_allow_html=True,
-)
+with st.sidebar:
+    # 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
+    def _parse_kst_status_time(value):
+        if not value:
+            return None
+        try:
+            parsed = dt.datetime.fromisoformat(str(value))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
+            return parsed.astimezone(now_kst.tzinfo)
+        except (TypeError, ValueError):
+            return None
+    
+    _public_success_times = [
+        _parse_kst_status_time(update_status.get("last_success")),
+        _parse_kst_status_time(update_status.get("official_report_last_success")),
+    ]
+    _public_success_times = [value for value in _public_success_times if value is not None]
+    _public_last_success = max(_public_success_times) if _public_success_times else None
+    _public_last_attempt = _parse_kst_status_time(update_status.get("last_attempt"))
+    _public_failed_days = int(update_status.get("failed_query_days", 0) or 0)
+    _public_age_hours = (
+        max(0, (now_kst - _public_last_success).total_seconds() / 3600)
+        if _public_last_success else None
+    )
+    if _public_last_success is None:
+        _public_update_label, _public_update_class = "갱신 시각 확인 중", "warn"
+    elif _public_failed_days > 0 or (
+        _public_last_attempt and _public_last_attempt > _public_last_success + dt.timedelta(minutes=1)
+    ):
+        _public_update_label, _public_update_class = "최근 갱신 확인 필요", "warn"
+    elif _public_age_hours <= 30:
+        _public_update_label, _public_update_class = "정상 반영", "ok"
+    elif _public_age_hours <= 48:
+        _public_update_label, _public_update_class = "갱신 지연 확인", "warn"
+    else:
+        _public_update_label, _public_update_class = "업데이트 지연", "error"
+    _public_update_text = _public_last_success.strftime("%Y.%m.%d %H:%M") if _public_last_success else "확인 중"
+    _public_auction_text = latest_auction_date.strftime("%Y.%m.%d")
+    st.markdown(
+        f'<div class="transparency-strip">'
+        f'<div class="transparency-item"><span class="transparency-label">가격 출처</span><span class="transparency-value">가락시장 경락자료</span></div>'
+        f'<div class="transparency-item"><span class="transparency-label">최신 실제 경매일</span><span class="transparency-value">{_public_auction_text}</span></div>'
+        f'<div class="transparency-item"><span class="transparency-label">가격 데이터 반영 시각</span><span class="transparency-value">{_public_update_text}</span></div>'
+        f'<div class="transparency-status {_public_update_class}">{_public_update_label}</div>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
 
 # 검색과 카테고리는 첫 화면에서 바로 사용할 수 있도록 최상단에 배치합니다.
 with st.container(key="search_category_section"):
-    st.markdown('<div class="section-title">🔎 품목 검색 / 카테고리 선택</div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-sub">찾는 품목을 검색하거나 아래 분류를 눌러 바로 찾아보세요.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-sub">품목명을 검색하거나 왼쪽 카테고리에서 분류를 선택하세요.</div>', unsafe_allow_html=True)
     if "home_search_query" not in st.session_state:
         st.session_state.home_search_query = ""
 
@@ -4702,60 +4715,17 @@ with st.container(key="search_category_section"):
     catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
     manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
     display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-    # 카테고리 선택: PC는 전체 버튼, 모바일은 핵심 버튼 + 더보기 구성
+    # 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
     if "home_category_filter" not in st.session_state:
         st.session_state.home_category_filter = "전체"
-    category_filter = st.session_state.home_category_filter
 
-    category_buttons = ["전체"] + [c for c in CATEGORY_OPTIONS if c != "전체"]
-    category_label = lambda name: "전체 품목" if name == "전체" else name
-
-    def _select_home_category(category_name):
-        # 카테고리를 바꾸면 이전 검색어를 지우고 선택한 분류의 품목을 보여줍니다.
-        st.session_state.home_category_filter = category_name
-        st.session_state.home_search_query = ""
-        st.session_state.home_search_input = ""
-
-    # PC에서는 기존 5열 버튼 구성을 유지합니다.
-    with st.container(key="category_button_group"):
-        for row_start in range(0, len(category_buttons), 5):
-            button_row = st.columns(5)
-            for col, category_name in zip(button_row, category_buttons[row_start:row_start + 5]):
-                with col:
-                    st.button(
-                        category_label(category_name),
-                        key=f"home_category_btn_{category_name}",
-                        type="primary" if category_filter == category_name else "secondary",
-                        use_container_width=True,
-                        on_click=_select_home_category,
-                        args=(category_name,),
-                    )
-
-    # 모바일에서도 모든 카테고리를 처음부터 표시해 별도의 더보기 동작을 없앱니다.
-    def _render_mobile_category_button(category_name):
-        st.button(
-            category_label(category_name),
-            key=f"mobile_category_all_{category_name}",
-            type="primary" if st.session_state.home_category_filter == category_name else "secondary",
-            use_container_width=True,
-            on_click=_select_home_category,
-            args=(category_name,),
-        )
-
-    with st.container(key="mobile_category_tabs"):
-        st.caption("원하는 품목 분류를 선택하세요.")
-        for row_start in range(0, len(category_buttons), 3):
-            mobile_row = st.columns(3)
-            for col, category_name in zip(mobile_row, category_buttons[row_start:row_start + 3]):
-                with col:
-                    _render_mobile_category_button(category_name)
-
-    category_filter = st.session_state.home_category_filter
-    st.caption(f"현재 선택: {category_filter}")
-    if category_filter == "과일":
-        st.caption(
-            "가락시장 공식 데이터의 품목명·등급·규격이 확인되는 경우에만 가격을 연결합니다. "
-            "품종이 다른 과일 가격은 임의로 합산하지 않습니다."
+    with st.sidebar:
+        st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
+        category_filter = st.radio(
+            "품목 카테고리",
+            CATEGORY_OPTIONS,
+            key="home_category_filter",
+            label_visibility="collapsed",
         )
 
     if category_filter != "전체":
