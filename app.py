@@ -5255,17 +5255,15 @@ with st.container(key="produce_section"):
         return PRODUCE_PHOTOS.get(key, "") if key else ""
 
     def produce_photo_data_uri(photo_file):
-        import base64
+        # Streamlit의 HTML sanitizer는 data: 이미지 URI를 차단할 수 있으므로
+        # 저장소에 포함된 정적 WebP 파일을 HTTPS 원본 주소로 제공합니다.
         if not photo_file:
             return ""
-        photo_path = Path(__file__).parent / "assets" / "produce" / photo_file
-        try:
-            if not photo_path.is_file():
-                return ""
-            encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
-            return f"data:image/webp;base64,{encoded}"
-        except Exception:
-            return ""
+        return (
+            "https://raw.githubusercontent.com/"
+            "qkdlrkf4321-stack/agriculture-price-app/main/"
+            f"assets/produce/{photo_file}"
+        )
 
     # ============================================================
     # 품목별 이상 가격 / 데이터 지연 사전 점검
