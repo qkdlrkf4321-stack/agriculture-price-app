@@ -5222,6 +5222,10 @@ with st.container(key="produce_section"):
         "tot": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Hijiki2.JPG/960px-Hijiki2.JPG",
         "swiss_chard": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/SwissChard.jpg/1024px-SwissChard.jpg",
         "chamnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Chamnamul_flower_(Pimpinella_brachycarpa).jpg",
+        "water_spinach": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Water_spinach.jpg/960px-Water_spinach.jpg",
+        "oakleaf": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Oak_Leaf_Lettuce.JPG/1200px-Oak_Leaf_Lettuce.JPG",
+        "mustard_greens": "https://upload.wikimedia.org/wikipedia/commons/5/50/Mustard_greens.jpg",
+        "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
     }
 
     def resolve_produce_photo(item_name):
@@ -5280,7 +5284,10 @@ with st.container(key="produce_section"):
             "청양": "green_chili", "청양반홍": "red_chili",
             "깐쪽파": "spring_onion", "흙쪽파": "spring_onion",
             "깐대파": "scallion", "실파": "spring_onion",
-            "봄동": "napa_cabbage", "배추우거지": "napa_cabbage"
+            "봄동": "napa_cabbage", "배추우거지": "napa_cabbage",
+            "공심채": "water_spinach", "오크리프": "oakleaf",
+            "적겨자": "mustard_greens", "청겨자": "mustard_greens",
+            "케일": "kale"
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
