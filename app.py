@@ -4345,7 +4345,12 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button {
 section[data-testid="stSidebar"] [data-testid="stRadio"] {
   width:100% !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+/* 위젯 제목(label)은 숨기고, 실제 라디오 선택지에만 큰 버튼 스타일 적용 */
+section[data-testid="stSidebar"] [data-testid="stRadio"] > label {
+  display:none !important; min-height:0 !important; padding:0 !important; margin:0 !important;
+  border:0 !important; background:transparent !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
   min-height:52px !important; box-sizing:border-box !important;
   display:flex !important; align-items:center !important;
   padding:10px 12px !important; margin:5px 0 !important;
@@ -4355,9 +4360,9 @@ section[data-testid="stSidebar"] [data-testid="stRadio"] label {
   font-weight:1000 !important; line-height:1.35 !important;
   opacity:1 !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label p,
-section[data-testid="stSidebar"] [data-testid="stRadio"] label span,
-section[data-testid="stSidebar"] [data-testid="stRadio"] label div {
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label p,
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label span,
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label div {
   color:#14291d !important; font-size:23px !important;
   font-weight:1000 !important; opacity:1 !important;
 }
@@ -4683,17 +4688,17 @@ if "home_category_filter" not in st.session_state:
 
 with st.sidebar:
     st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
-    category_filter = st.radio(
-        "",
-        CATEGORY_OPTIONS,
-        key="home_category_filter",
-        label_visibility="collapsed",
-    )
     st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
     search_input = st.text_input(
         "품목 검색",
         key="home_search_input",
         placeholder="품목명을 입력하세요",
+        label_visibility="collapsed",
+    )
+    category_filter = st.radio(
+        "품목 카테고리",
+        CATEGORY_OPTIONS,
+        key="home_category_filter",
         label_visibility="collapsed",
     )
     st.session_state.home_search_query = (search_input or "").strip()
