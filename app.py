@@ -5226,6 +5226,8 @@ with st.container(key="produce_section"):
         "oakleaf": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Oak_Leaf_Lettuce.JPG/1200px-Oak_Leaf_Lettuce.JPG",
         "mustard_greens": "https://upload.wikimedia.org/wikipedia/commons/5/50/Mustard_greens.jpg",
         "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
+        "coriander": "https://commons.wikimedia.org/wiki/Special:FilePath/Coriander_fresh.JPG",
+        "radicchio": "https://commons.wikimedia.org/wiki/Special:FilePath/Radicchio.jpg",
     }
 
     def resolve_produce_photo(item_name):
@@ -5287,7 +5289,8 @@ with st.container(key="produce_section"):
             "봄동": "napa_cabbage", "배추우거지": "napa_cabbage",
             "공심채": "water_spinach", "오크리프": "oakleaf",
             "적겨자": "mustard_greens", "청겨자": "mustard_greens",
-            "케일": "kale"
+            "케일": "kale",
+            "고수": "coriander", "라디치오": "radicchio"
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
