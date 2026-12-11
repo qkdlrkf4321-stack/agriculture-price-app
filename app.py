@@ -4341,43 +4341,59 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button {
   min-height:58px !important; width:100% !important; font-size:20px !important; font-weight:950 !important;
   border-radius:12px !important; padding:13px 12px !important;
 }
-/* 카테고리 선택지: 고령 사용자도 쉽게 읽고 누를 수 있도록 크게·진하게 */
+/* 카테고리: 한눈에 훑고 쉽게 선택하는 균일한 전체폭 리스트 */
 section[data-testid="stSidebar"] [data-testid="stRadio"] {
   width:100% !important;
+  margin-top:5px !important;
 }
-/* 위젯 제목(label)은 숨기고, 실제 라디오 선택지에만 큰 버튼 스타일 적용 */
 section[data-testid="stSidebar"] [data-testid="stRadio"] > label {
-  display:none !important; min-height:0 !important; padding:0 !important; margin:0 !important;
-  border:0 !important; background:transparent !important;
+  display:none !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
+  display:flex !important;
+  flex-direction:column !important;
+  gap:7px !important;
+  width:100% !important;
 }
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
-  min-height:52px !important; box-sizing:border-box !important;
-  display:flex !important; align-items:center !important;
-  padding:10px 12px !important; margin:5px 0 !important;
-  border:2px solid #c7d5cb !important; border-radius:12px !important;
-  background:#f7faf8 !important;
-  color:#14291d !important; font-size:23px !important;
-  font-weight:1000 !important; line-height:1.35 !important;
-  opacity:1 !important;
+  width:100% !important; min-width:0 !important; min-height:46px !important;
+  box-sizing:border-box !important; display:flex !important; align-items:center !important;
+  padding:8px 13px !important; margin:0 !important;
+  border:1.5px solid #d6e1d9 !important; border-left:5px solid #b8cbbd !important;
+  border-radius:10px !important; background:#f8faf8 !important;
+  color:#20352a !important; font-size:18px !important;
+  font-weight:850 !important; line-height:1.25 !important;
+  opacity:1 !important; transition:background .15s ease,border-color .15s ease !important;
 }
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label p,
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label span,
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label div {
-  color:#14291d !important; font-size:23px !important;
-  font-weight:1000 !important; opacity:1 !important;
+  color:inherit !important; font-size:18px !important;
+  font-weight:850 !important; opacity:1 !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:8px !important; }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-  background:#e1f1e5 !important; border:3px solid #176b37 !important;
-  color:#0b3b1e !important;
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
+  background:#e5f3e9 !important; border:2px solid #19713c !important;
+  border-left:6px solid #126331 !important; color:#104d2a !important;
+  box-shadow:0 2px 7px rgba(18,99,49,.10) !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p,
-section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) span {
-  color:#0b3b1e !important;
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p,
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) span {
+  color:#104d2a !important; font-weight:950 !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] input {
-  width:22px !important; height:22px !important;
-  accent-color:#176b37 !important;
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] input {
+  width:19px !important; height:19px !important; margin-right:8px !important;
+  accent-color:#176b37 !important; flex:0 0 auto !important;
+}
+@media (max-width:768px) {
+  section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:6px !important; }
+  section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label {
+    min-height:44px !important; padding:7px 11px !important; font-size:17px !important;
+  }
+  section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label p,
+  section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label span,
+  section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] label div {
+    font-size:17px !important;
+  }
 }
 section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
 
