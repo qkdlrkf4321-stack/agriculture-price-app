@@ -703,6 +703,48 @@ def missing_nhn_alimtalk_settings(config=None):
     config = config or get_nhn_alimtalk_config()
     return [key for key, value in config.items() if not value]
 
+def get_nhn_customer_message_template_id():
+    """Separate approved template for customer chat notifications; never reuse quote template."""
+    try:
+        value = st.secrets.get("NHN_CUSTOMER_MESSAGE_TEMPLATE_ID", "")
+    except Exception:
+        value = ""
+    return str(value or os.environ.get("NHN_CUSTOMER_MESSAGE_TEMPLATE_ID", "") or "").strip()
+
+
+def send_customer_message_alimtalk(profile, message_id, message_body):
+    """Send a transactional reply alert only with explicit customer consent and a dedicated approved template."""
+    if not profile.get("notification_kakao_enabled") or not profile.get("phone"):
+        return {"status": "not_requested"}
+    template_id = get_nhn_customer_message_template_id()
+    if not template_id:
+        return {"status": "not_configured"}
+    config = get_nhn_alimtalk_config()
+    required = ("NHN_USER_ACCESS_KEY_ID", "NHN_SECRET_ACCESS_KEY",
+                "NHN_NOTIFICATION_HUB_APP_KEY", "NHN_ALIMTALK_SENDER_KEY")
+    missing = [key for key in required if not config.get(key)]
+    if missing:
+        return {"status": "failed", "message": "NHN 설정 누락: " + ", ".join(missing)}
+    access_token = issue_access_token(
+        config["NHN_USER_ACCESS_KEY_ID"], config["NHN_SECRET_ACCESS_KEY"]
+    )
+    preview = re.sub(r"\\s+", " ", str(message_body or "")).strip()[:90]
+    params = {
+        "customer_name": str(profile.get("contact_name") or "고객")[:30],
+        "message_preview": preview,
+        "portal_url": "https://agriculture-price-app-gagnahqmpestqsgiyyo9qw.streamlit.app/app/static/customer.html",
+    }
+    result = send_quote_alimtalk(
+        app_key=config["NHN_NOTIFICATION_HUB_APP_KEY"],
+        access_token=access_token,
+        sender_key=config["NHN_ALIMTALK_SENDER_KEY"],
+        template_id=template_id,
+        phone=profile["phone"],
+        quote_code="CUSTOMER-" + str(message_id),
+        template_parameters=params,
+    )
+    return {"status": "accepted", "message_id": result.get("message_id")}
+
 
 def build_nhn_quote_template_parameters(quote):
     """Build only the customer-requested quote reply; no promotion or unrelated offers."""
@@ -3542,12 +3584,13 @@ if ADMIN_MODE:
                         st.warning("답변 내용을 입력해 주세요.")
                     else:
                         _reply_time = dt.datetime.now(dt.timezone.utc).isoformat()
-                        supabase_request(
+                        _saved_reply = supabase_request(
                             "POST", "customer_messages",
                             payload={"conversation_id": _selected_customer_conversation,
                                      "sender_type": "admin", "body": _admin_customer_reply.strip()},
-                            prefer="return=minimal",
+                            prefer="return=representation",
                         )
+                        _saved_message_id = str((_saved_reply or [{}])[0].get("id") or "")
                         supabase_request(
                             "PATCH", "customer_conversations",
                             params={"id": f"eq.{_selected_customer_conversation}"},
@@ -3556,8 +3599,43 @@ if ADMIN_MODE:
                             prefer="return=minimal",
                         )
                         st.success("답변을 저장했습니다. 고객 홈페이지 대화방에 표시됩니다.")
-                        if _selected_profile.get("notification_kakao_enabled") and _selected_profile.get("phone"):
-                            st.info("고객이 카카오 알림을 선택 동의했습니다. 알림톡은 승인된 고객 답변 전용 템플릿을 연결한 뒤 발송됩니다.")
+                        if _selected_profile.get("notification_kakao_enabled") and _selected_profile.get("phone") and _saved_message_id:
+                            try:
+                                _alert_result = send_customer_message_alimtalk(
+                                    _selected_profile, _saved_message_id, _admin_customer_reply.strip()
+                                )
+                                if _alert_result.get("status") == "accepted":
+                                    supabase_request(
+                                        "PATCH", "customer_messages",
+                                        params={"id": f"eq.{_saved_message_id}"},
+                                        payload={"notification_status": "accepted",
+                                                 "notification_message_id": _alert_result.get("message_id"),
+                                                 "notification_sent_at": dt.datetime.now(dt.timezone.utc).isoformat()},
+                                        prefer="return=minimal",
+                                    )
+                                    st.success("카카오톡 답변 알림톡 발송 요청이 접수됐습니다.")
+                                elif _alert_result.get("status") == "not_configured":
+                                    st.info("알림톡은 고객 답변 전용 승인 템플릿 ID 설정 후 연결됩니다.")
+                                else:
+                                    raise RuntimeError(_alert_result.get("message", "알림톡 설정을 확인해 주세요."))
+                            except NHNNotificationUncertain as _notify_error:
+                                supabase_request(
+                                    "PATCH", "customer_messages",
+                                    params={"id": f"eq.{_saved_message_id}"},
+                                    payload={"notification_status": "unknown",
+                                             "notification_error": str(_notify_error)[:500]},
+                                    prefer="return=minimal",
+                                )
+                                st.warning("홈페이지 답변은 저장됐지만 알림톡 발송 결과가 불확실합니다. 중복 발송 방지를 위해 발송 이력을 확인해야 합니다.")
+                            except Exception as _notify_error:
+                                supabase_request(
+                                    "PATCH", "customer_messages",
+                                    params={"id": f"eq.{_saved_message_id}"},
+                                    payload={"notification_status": "failed",
+                                             "notification_error": str(_notify_error)[:500]},
+                                    prefer="return=minimal",
+                                )
+                                st.warning(f"홈페이지 답변은 저장됐지만 알림톡 발송에 실패했습니다: {_notify_error}")
                         st.rerun()
         except Exception as _customer_inbox_error:
             st.error(f"회원 고객 상담함을 불러오지 못했습니다: {_customer_inbox_error}")
