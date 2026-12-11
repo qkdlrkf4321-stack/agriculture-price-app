@@ -5553,7 +5553,28 @@ with st.container(key="produce_section"):
             "쥬키니": "zucchini", "쥬키니호박": "zucchini", "통로메인": "lettuce",
             "햇무": "radish", "박스얼갈이": "young_greens",
             "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
-            "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage"
+            "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage",
+            # 사용자 제공 번호표(01~44) 기준 품목 별칭
+            "꽈리": "shishito_pepper", "꽈리고추": "shishito_pepper",
+            "오이고추": "long_green_chili", "청양고추": "green_chili",
+            "시금치": "spinach", "상추": "lettuce", "청상추": "lettuce",
+            "깻잎": "perilla", "부추": "chives", "고수": "coriander",
+            "얼갈이": "young_greens", "손질대파": "scallion",
+            "흙쪽파": "spring_onion", "깐쪽파": "spring_onion",
+            "청경채": "bokchoy", "마늘": "garlic", "생강": "ginger",
+            "쑥갓": "crown_daisy", "치커리": "oakleaf",
+            "느타리": "oyster_mushroom", "수입표고": "shiitake_mushroom",
+            "새송이": "king_oyster_mushroom", "팽이": "enoki_mushroom",
+            "양송이": "button_mushroom", "감자": "potato",
+            "고구마": "sweet_potato", "애호박": "zucchini",
+            "쥬키니": "zucchini", "단호박": "kabocha", "무": "radish",
+            "수입브로콜리": "broccoli", "오이": "cucumber",
+            "청오이": "cucumber", "수입당근": "carrot", "가지": "eggplant",
+            "알배기": "napa_cabbage", "빨간파프리카": "paprika",
+            "노랑파프리카": "paprika", "청피망": "bell_pepper",
+            "홍피망": "bell_pepper", "통배추": "napa_cabbage",
+            "샬롯": "onion", "양파": "onion", "양배추": "cabbage",
+            "적채": "cabbage"
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
