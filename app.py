@@ -4333,25 +4333,23 @@ st.markdown("""<style>
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
 
-/* PC: 화면을 좌측 고정 사이드바와 우측 독립 스크롤 본문으로 분리 */
+/* PC: Streamlit 기본 좌우 레이아웃을 유지해 사이드바와 본문 겹침 방지 */
 @media (min-width: 769px) {
   html, body, #root, [data-testid="stApp"], .stApp,
   [data-testid="stAppViewContainer"] {
     width:100% !important;
-    height:100% !important;
-    min-height:0 !important;
-    max-height:100vh !important;
-    overflow:hidden !important;
+    max-width:100% !important;
+    overflow-x:hidden !important;
   }
   [data-testid="stAppViewContainer"] {
-    position:relative !important;
-    display:block !important;
+    display:flex !important;
+    align-items:stretch !important;
   }
   section[data-testid="stSidebar"] {
-    position:fixed !important;
+    position:sticky !important;
     top:0 !important;
-    left:0 !important;
-    bottom:0 !important;
+    align-self:flex-start !important;
+    flex:0 0 320px !important;
     width:320px !important;
     min-width:320px !important;
     max-width:320px !important;
@@ -4359,29 +4357,27 @@ st.markdown("""<style>
     max-height:100vh !important;
     overflow-x:hidden !important;
     overflow-y:auto !important;
-    z-index:100 !important;
+    z-index:10 !important;
   }
   section[data-testid="stMain"] {
-    position:fixed !important;
-    top:0 !important;
-    left:320px !important;
-    right:0 !important;
-    bottom:0 !important;
-    width:auto !important;
+    position:relative !important;
+    flex:1 1 0% !important;
+    width:calc(100% - 320px) !important;
+    min-width:0 !important;
+    max-width:calc(100% - 320px) !important;
     height:auto !important;
-    min-height:0 !important;
+    min-height:100vh !important;
     max-height:none !important;
-    margin:0 !important;
     overflow-x:hidden !important;
-    overflow-y:auto !important;
-    overscroll-behavior-y:contain !important;
-    scrollbar-gutter:stable;
-    -webkit-overflow-scrolling:touch;
+    overflow-y:visible !important;
   }
-  section[data-testid="stMain"] > div,
   section[data-testid="stMain"] [data-testid="stMainBlockContainer"],
-  section[data-testid="stMain"] [data-testid="stAppViewBlockContainer"] {
-    min-height:0 !important;
+  section[data-testid="stMain"] [data-testid="stAppViewBlockContainer"],
+  section[data-testid="stMain"] .block-container {
+    width:100% !important;
+    max-width:1500px !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
   }
 }
 /* 모바일: 고정 패널과 중첩 스크롤을 해제하고 기존 자연 스크롤 유지 */
