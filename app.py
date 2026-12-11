@@ -1957,7 +1957,7 @@ div[data-testid="stTextInput"] label {
 /* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
 .mobile-produce-card { display:flex; align-items:center; gap:10px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
 .mobile-produce-photo { flex:0 0 70px; width:70px; min-width:0; height:70px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
-.mobile-produce-photo img { width:100%; height:100%; object-fit:contain; display:block; }
+.mobile-produce-photo img { width:100%; height:100%; object-fit:cover; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
 .mobile-produce-name { font-size:20px; font-weight:950; line-height:1.2; color:#0b1220; word-break:keep-all; overflow-wrap:anywhere; }
@@ -5165,43 +5165,41 @@ with st.container(key="produce_section"):
         unsafe_allow_html=True,
     )
 
-    # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
+    # 실제 촬영 사진: Wikimedia Commons 공개 라이선스 이미지
     PRODUCE_PHOTOS = {
-        # 기본 농산물
-        "양파":"onion", "대파":"scallion", "쪽파":"scallion", "실파":"spring_onion",
-        "감자":"potato", "당근":"carrot", "알배기배추":"napa_cabbage", "배추":"napa_cabbage",
-        "봄동":"napa_cabbage", "무":"radish", "양배추":"cabbage", "오이":"cucumber",
-        "애호박":"zucchini", "시금치":"spinach", "상추":"lettuce", "깻잎":"perilla",
-        "부추":"chives", "열무":"young_radish", "얼갈이":"young_radish", "브로콜리":"broccoli",
-        "미나리":"crown_daisy",
-        # 고추·과채류
-        "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
-        "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
-        "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
-        # 마늘·생강
-        "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
-        # 버섯류
-        "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
-        "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
-        "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
-        # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
-        "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
-        "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
-        "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
-        "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
-        # 뿌리·특수채소
-        "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
-        "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
-        "방울양배추":"cabbage",
+        "tomato": "https://commons.wikimedia.org/wiki/Special:FilePath/Tomato%20(1).jpg?width=320",
+        "potato": "https://commons.wikimedia.org/wiki/Special:FilePath/A%20Potato.jpg?width=320",
+        "onion": "https://commons.wikimedia.org/wiki/Special:FilePath/Onions%20700x530.jpg?width=320",
+        "carrot": "https://commons.wikimedia.org/wiki/Special:FilePath/CARROT.jpg?width=320",
+        "spinach": "https://commons.wikimedia.org/wiki/Special:FilePath/Spinach.jpg?width=320",
+        "cauliflower": "https://commons.wikimedia.org/wiki/Special:FilePath/19%20-%20cauliflower.jpg?width=320",
     }
+    # 출처: Tomato—Renee Comet/National Cancer Institute(Public domain);
+    # Potato—Gaurav Dhwaj Khadka(CC BY 4.0); Onion—Rfc1394(Public domain);
+    # Carrot—Ranjithkumar Murugesan(CC0 1.0); Spinach—Krish Dulal(CC BY-SA 3.0);
+    # Cauliflower—Susan Slater(CC BY-SA 4.0).
 
-    @st.cache_data(show_spinner=False)
-    def produce_photo_data_uri(photo_name):
-        photo_path = Path(__file__).parent / "assets" / "produce" / f"{photo_name}.webp"
-        if not photo_path.exists():
-            return ""
-        encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
-        return f"data:image/webp;base64,{encoded}"
+    def resolve_produce_photo(item_name):
+        # 규격 표기만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
+        import re
+        name = str(item_name or "").strip()
+        compact = re.sub(r"\\s+", "", name)
+        compact = re.sub(r"\\([^)]*\\)", "", compact)
+        compact = re.sub(r"\\[[^]]*\\]", "", compact)
+        compact = re.sub(r"(특품|특상|상|중|하)$", "", compact)
+        aliases = {
+            "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
+            "감자": "potato", "수미감자": "potato", "햇감자": "potato",
+            "양파": "onion", "깐양파": "onion",
+            "당근": "carrot", "세척당근": "carrot",
+            "시금치": "spinach", "포항초": "spinach",
+            "콜리플라워": "cauliflower", "꽃양배추": "cauliflower",
+        }
+        key = aliases.get(compact)
+        return PRODUCE_PHOTOS.get(key, "") if key else ""
+
+    def produce_photo_data_uri(photo_url):
+        return photo_url if str(photo_url or "").startswith("https://") else ""
 
     # ============================================================
     # 품목별 이상 가격 / 데이터 지연 사전 점검
@@ -5266,8 +5264,7 @@ with st.container(key="produce_section"):
                 representative = _home_representative_by_item.get(item)
                 info = _home_price_info_by_item.get(item)
                 current_manual = _manual_latest_by_item.get(item) if _manual_only else None
-                photo_key = PRODUCE_PHOTOS.get(item)
-                photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
+                photo_uri = produce_photo_data_uri(resolve_produce_photo(item))
                 photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
                 item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
                 item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
