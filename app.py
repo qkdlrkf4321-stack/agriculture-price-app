@@ -1158,7 +1158,7 @@ PREFERRED_UNITS = {
 # API에서 아직 최근 거래가 확인되지 않은 품목은 정확한 표준명으로만 연결해 두며,
 # 비슷한 품목으로 임의 대체하지 않습니다.
 ITEM_ALIASES.update({
-    "취나물 (4kg)": ["쫑취나물"],
+    "취나물 (4kg)": ["취나물"],
     "참나물 (4kg)": ["참나물"],
     "박스 미나리 (4kg)": ["돌미나리"],
     "로메인 상추 (4kg)": ["청상추"],
@@ -1178,7 +1178,7 @@ ITEM_ALIASES.update({
     "적치커리 (2kg)": ["치커리(적)", "레드 치커리"],
     "적겨자 ( 2kg )": ["적겨자"],
     "청겨자 (2kg)": ["청겨자"],
-    "쌈추 (1kg)": ["쌈추"],
+    "쌈추 (1kg)": ["쌈배추"],
     "비타민 ( 2kg )": ["비타민"],
     "당귀 (1kg)": ["당귀잎"],
     "로즈 (1kg)": ["로즈"],
@@ -1274,6 +1274,16 @@ ITEM_ALIASES.update({
     "세척당근/수입(10kg)": ["당근 수입"],
     "깐쪽파": ["깐쪽파"],
 })
+
+# 사용자가 별도 가격관리를 지정한 품목은 가락시장 시세에 자동 연결하지 않습니다.
+MANUAL_PRICE_ITEMS = {
+    "적로메인 (2kg)",
+    "쌈샐러리 (2kg)",
+    "누드애호박",
+    "황소팽이(34개입)",
+    "총알 새송이 (2kg / 중간사이즈)",
+    "취나물 (4kg)",
+}
 
 # 판매 품목별 등급을 사용자가 지정한 경우 자동 대표등급 선택에 우선 적용합니다.
 ITEM_GRADE_OVERRIDES = {
@@ -1402,16 +1412,25 @@ PRICE_MULTIPLIERS = {
     "양상추 소분 (1통)": 1 / 12,
     "인큐 애호박 소분 (1개)": 1 / 20,
     "표고버섯 소분 (1kg)": 1 / 4,
-    "고구마 줄기, A급 (1kg)": 1 / 10,
-    "홍고추 소분 (1kg)": 1 / 10,
-    "청피망 소분 (1kg)": 1 / 10,
-    "청양 소분 (1kg)": 1 / 10,
-    "롱그린 1kg 소분": 1 / 10,
-    "아삭이 소분 (1kg)": 1 / 10,
+    "고구마 줄기, A급 (1kg)": 1 / 9,
+    "홍고추 소분 (1kg)": 1 / 9,
+    "청피망 소분 (1kg)": 1 / 9,
+    "청양 소분 (1kg)": 1 / 9,
+    "롱그린 1kg 소분": 1 / 9,
+    "아삭이 소분 (1kg)": 1 / 9,
     "꽈리 소분 (1kg)": 1 / 4,
-    "쥬키니 소분 (1kg)": 1 / 10,
+    "쥬키니 소분 (1kg)": 1 / 9,
     "꽃상추 소분 (보통잎 / 1kg / A급)": 1 / 4,
 }
+
+# 감자 10kg는 동일 품종·등급의 20kg 경매가를 기준으로 환산합니다.
+POTATO_10KG_ITEMS = {
+    "감자 (왕왕) (10kg)",
+    "감자 (왕특) (10kg)",
+    "조림 감자 (10kg)",
+}
+POTATO_20KG_UNIT = "20키로상자"
+PREFERRED_UNITS.update({item: [POTATO_20KG_UNIT] for item in POTATO_10KG_ITEMS})
 
 # 판매 규격과 API 규격이 다르거나 단위 구분이 중요한 품목은 임의 대체를 금지합니다.
 STRICT_UNIT_ITEMS = {"깻바라 (박스)", "가지 (상)", "가지 (특)", "꽃상추 소분 (보통잎 / 1kg / A급)", "쥬키니 소분 (1kg)", "알배기, 특 (국산 / 12개입)", "알배기, 상 (12개입)", "양상추 ( 수입 / 12개입 )", "슬팽이 (34개입)", "감자 (왕왕) (10kg)", "감자 (왕왕) (20kg)", "감자 (왕특) (10kg)", "감자 (왕특) (20kg)", "조림 감자 (10kg)", "조림 감자 (20kg)"}
@@ -1420,6 +1439,9 @@ STRICT_UNIT_ITEMS = {"깻바라 (박스)", "가지 (상)", "가지 (특)", "꽃�
 REFERENCE_ONLY_ITEMS = {"알배기, 특 (국산 / 12개입)", "알배기, 상 (12개입)", "양상추 ( 수입 / 12개입 )", "슬팽이 (34개입)", "봄동 (10kg)"}
 
 DISPLAY_UNITS = {
+    "감자 (왕왕) (10kg)": "10kg",
+    "감자 (왕특) (10kg)": "10kg",
+    "조림 감자 (10kg)": "10kg",
     "백오이 소분 (1개)": "1개",
     "청오이 소분 (1개)": "1개",
     "로메인 상추 (4kg)": "4kg",
@@ -2353,6 +2375,8 @@ def normalize_unit(value):
 
 
 def actual_item_names(display_item):
+    if display_item in MANUAL_PRICE_ITEMS:
+        return []
     names = [display_item]
     names.extend(ITEM_ALIASES.get(display_item, []))
     return names
@@ -2803,6 +2827,10 @@ def get_price_info(display_item, grade, unit):
     )
     result = result.dropna(subset=["avg_price"])
 
+    # 감자 10kg = 동일 품종·등급 20kg 가격 ÷ 2 + 2,000원
+    if display_item in POTATO_10KG_ITEMS:
+        result["avg_price"] = result["avg_price"] / 2 + 2000
+
     # 같은 날짜의 여러 경락행을 하루 대표가격 1개로 통합
     daily = (
         result.groupby("date", as_index=False)["avg_price"]
@@ -2930,7 +2958,10 @@ def get_market_price_for_purchase_date(display_item, grade, unit, purchase_date)
     daily_rows = candidates[candidates["date"] == auction_date]
 
     market_price = float(daily_rows["avg_price"].mean())
-    market_price *= PRICE_MULTIPLIERS.get(display_item, 1.0)
+    if display_item in POTATO_10KG_ITEMS:
+        market_price = market_price / 2 + 2000
+    else:
+        market_price *= PRICE_MULTIPLIERS.get(display_item, 1.0)
 
     return {
         "market_price": market_price,
