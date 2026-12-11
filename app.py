@@ -5478,9 +5478,15 @@ with st.container(key="produce_section"):
         import re
         name = str(item_name or "").strip()
         compact = re.sub(r"\s+", "", name)
+        # 반홍 청양은 일반 청양과 사진 색상이 달라 홍고추 사진을 사용합니다.
+        if "청양" in compact and "반홍" in compact:
+            return PRODUCE_PHOTOS.get("red_chili", "")
         compact = re.sub(r"\([^)]*\)", "", compact)
         compact = re.sub(r"\[[^]]*\]", "", compact)
-        compact = re.sub(r"(특품|특상|상|중|하)$", "", compact)
+        compact = re.sub(r"\d+(?:\.\d+)?(?:kg|g|개입|개|봉지|봉|단)", "", compact, flags=re.I)
+        compact = re.sub(r"(?:/|-)?(공장용|식당용|국산|수입|A급|B급|특품|특상|특|상|중|하|박스|소분|잔단|망)$", "", compact)
+        compact = compact.replace("/", "").replace(",", "").replace("+", "")
+        compact = re.sub(r"^(국산|수입|박스|봉지|팩|인큐)", "", compact)
         aliases = {
             "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
             "감자": "potato", "수미감자": "potato", "햇감자": "potato",
@@ -5533,7 +5539,20 @@ with st.container(key="produce_section"):
             "공심채": "water_spinach", "오크리프": "oakleaf",
             "적겨자": "mustard_greens", "청겨자": "mustard_greens",
             "케일": "kale",
-            "고수": "coriander", "라디치오": "radicchio"
+            "고수": "coriander", "라디치오": "radicchio",
+            # Supabase 전품목 카탈로그의 상품명·포장명 표기를 기존 실사 사진에 연결합니다.
+            "흙당근": "carrot", "조림감자": "potato",
+            "꽈리": "shishito_pepper", "마늘쫑": "garlic_scape",
+            "파지마늘": "garlic", "깐생강": "ginger", "흙생강": "ginger",
+            "꽃쫑상추": "lettuce", "청쫑상추": "lettuce",
+            "참참이깻잎": "perilla", "깻순": "perilla",
+            "알배기": "napa_cabbage", "얼무": "young_radish",
+            "브로컬리": "broccoli", "깐양배추": "cabbage",
+            "백오이": "cucumber", "청오이": "cucumber",
+            "쥬키니호박": "zucchini", "통로메인": "lettuce",
+            "햇무": "radish", "박스얼갈이": "young_greens",
+            "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
+            "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage"
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
