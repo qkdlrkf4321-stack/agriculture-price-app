@@ -4667,32 +4667,11 @@ with st.sidebar:
         st.rerun()
 
 
-# 검색과 카테고리는 첫 화면에서 바로 사용할 수 있도록 최상단에 배치합니다.
-with st.container(key="search_category_section"):
-    st.markdown('<div class="section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-sub">품목명을 검색하거나 왼쪽 카테고리에서 분류를 선택하세요.</div>', unsafe_allow_html=True)
-    if "home_search_query" not in st.session_state:
-        st.session_state.home_search_query = ""
-
-    with st.form("home_search_form", clear_on_submit=False):
-        _search_col, _submit_col = st.columns([8, 1])
-        with _search_col:
-            search_input = st.text_input(
-                "품목 검색",
-                value=st.session_state.home_search_query,
-                placeholder="양파, 대파, 오이 등을 검색해보세요.",
-                key="home_search_input",
-            )
-        with _submit_col:
-            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-            search_submitted = st.form_submit_button("검색", use_container_width=True)
-
-    if search_submitted:
-        st.session_state.home_search_query = search_input.strip()
-        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
-        st.session_state.home_category_filter = "전체"
-
-    search_text = st.session_state.home_search_query
+# 검색창은 좌측 카테고리 바로 아래에 배치하고, 중앙 본문은 시세 정보에 집중합니다.
+if "home_search_query" not in st.session_state:
+    st.session_state.home_search_query = ""
+if "home_search_input" not in st.session_state:
+    st.session_state.home_search_input = st.session_state.home_search_query
 
     catalog_items = [x for x in load_catalog() if x.get("active", True)]
     catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
@@ -4705,11 +4684,20 @@ with st.container(key="search_category_section"):
     with st.sidebar:
         st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
         category_filter = st.radio(
-            "품목 카테고리",
+            "",
             CATEGORY_OPTIONS,
             key="home_category_filter",
             label_visibility="collapsed",
         )
+        st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
+        search_input = st.text_input(
+            "품목 검색",
+            key="home_search_input",
+            placeholder="품목명을 입력하세요",
+            label_visibility="collapsed",
+        )
+        st.session_state.home_search_query = (search_input or "").strip()
+        search_text = st.session_state.home_search_query
 
 
     with st.sidebar:
