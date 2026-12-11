@@ -98,3 +98,12 @@ NHN_ALIMTALK_TEMPLATE_ID = "카카오 승인 견적 템플릿 ID"
 ## Supabase 데이터 보호
 
 `supabase/schema.sql`은 구매기록 테이블의 Row Level Security를 활성화하고 `service_role`에만 테이블 권한을 부여합니다. Supabase Secret key는 앱 서버의 Secrets에서만 읽고 브라우저나 공개 코드에 노출하지 않습니다.
+
+## 고객 회원 및 1:1 문의 포털
+
+- 고객용 화면: `static/customer.html` (Streamlit 정적 파일 경로 `/app/static/customer.html`)
+- `.streamlit/config.toml`에서 `server.enableStaticServing = true`를 사용합니다.
+- Supabase Auth의 Kakao Provider를 활성화하고 Redirect URL에 고객 포털 주소를 등록해야 카카오 로그인이 작동합니다.
+- 고객 프로필, 대화방, 메시지는 `customer_profiles`, `customer_conversations`, `customer_messages`에 저장됩니다.
+- 고객용 Data API는 publishable key와 RLS로 본인 데이터만 접근합니다. Streamlit의 Supabase Secret Key는 서버에만 보관합니다.
+- 고객 알림톡은 별도 승인 템플릿 ID와 고객의 선택 동의가 확인된 뒤 연결합니다. 기존 견적 알림톡 템플릿을 임의로 재사용하지 않습니다.
