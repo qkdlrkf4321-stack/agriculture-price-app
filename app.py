@@ -1969,6 +1969,56 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-price { font-size:20px; font-weight:950; color:#0b1220; white-space:nowrap; }
 .mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-date { display:block; margin-top:2px; color:#64748b; font-size:10px; line-height:1.2; font-weight:750; text-align:right; }
+
+/* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
+.st-key-produce_section .mobile-produce-card {
+    height:132px !important;
+    min-height:132px !important;
+    max-height:132px !important;
+    align-items:center !important;
+}
+.st-key-produce_section .mobile-produce-info {
+    height:108px;
+    min-height:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    overflow:hidden;
+}
+.st-key-produce_section .mobile-produce-name {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    min-height:2.4em;
+}
+.st-key-produce_section .mobile-produce-category,
+.st-key-produce_section .mobile-produce-spec {
+    max-height:2.2em;
+    overflow:hidden;
+}
+.st-key-produce_section .mobile-produce-pricebox {
+    height:108px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:flex-end;
+    overflow:hidden;
+}
+.st-key-produce_section .mobile-produce-change {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    min-height:2.5em;
+}
+.st-key-produce_section [class*="st-key-product_actions_"] {
+    margin-top:0 !important;
+}
+.st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
+    min-height:42px;
+}
+
 .mobile-produce-detail { font-size:12px; color:#14532d; font-weight:900; white-space:nowrap; padding-left:3px; }
 /* Streamlit 상세 버튼도 낮고 진하게 */
 div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-bottom:3px; font-size:13px; font-weight:800; }
