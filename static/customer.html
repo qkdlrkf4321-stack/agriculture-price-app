@@ -95,7 +95,9 @@ async function loadProfile(){
 $("profileForm").onsubmit=async e=>{
  e.preventDefault();if(!currentUser)return;
  const consent=$("notifyConsent").checked;
- const payload={id:currentUser.id,company_name:$("company").value.trim(),contact_name:$("contact").value.trim(),phone:$("phone").value.trim(),delivery_address:$("address").value.trim(),business_number:$("business").value.trim(),email:$("email").value.trim(),kakao_nickname:(currentUser.user_metadata?.nickname||currentUser.user_metadata?.name||""),notification_kakao_enabled:consent,notification_consent_at:consent?new Date().toISOString():null,notification_notice_version:"customer-message-alert-v1",updated_at:new Date().toISOString()};
+ const privacyConsent=$("privacyConsent").checked;
+ if(!privacyConsent){status("profileStatus","필수 개인정보 수집·이용 동의가 필요합니다.");return}
+ const payload={id:currentUser.id,privacy_consent:true,privacy_consent_at:new Date().toISOString(),privacy_notice_version:"customer-privacy-v1",company_name:$("company").value.trim(),contact_name:$("contact").value.trim(),phone:$("phone").value.trim(),delivery_address:$("address").value.trim(),business_number:$("business").value.trim(),email:$("email").value.trim(),kakao_nickname:(currentUser.user_metadata?.nickname||currentUser.user_metadata?.name||""),notification_kakao_enabled:consent,notification_consent_at:consent?new Date().toISOString():null,notification_notice_version:"customer-message-alert-v1",updated_at:new Date().toISOString()};
  const {error}=await sb.from("customer_profiles").upsert(payload,{onConflict:"id"});
  if(error){status("profileStatus","저장 실패: "+error.message);return}
  status("profileStatus","회원정보를 저장했습니다.");
