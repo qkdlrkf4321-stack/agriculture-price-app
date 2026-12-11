@@ -4954,6 +4954,13 @@ with st.sidebar:
         f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
         unsafe_allow_html=True,
     )
+    st.markdown(
+        '<a href="app/static/customer.html" target="_blank" rel="noopener" '
+        'style="display:block;text-align:center;margin:10px 0;padding:12px 14px;'
+        'border-radius:12px;background:#1769d2;color:white;font-weight:800;text-decoration:none">'
+        '👤 고객 회원가입 · 1:1 문의</a>',
+        unsafe_allow_html=True,
+    )
     st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
