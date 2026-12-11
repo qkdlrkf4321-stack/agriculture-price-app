@@ -5196,20 +5196,29 @@ with st.container(key="produce_section"):
         "broccoli": "broccoli.webp",
         "garlic": "garlic.webp",
         "peeled_garlic": "peeled_garlic.webp",
+        "garlic_scape": "garlic_scape.webp",
         "ginger": "ginger.webp",
         "scallion": "scallion.webp",
+        "spring_onion": "spring_onion.webp",
         "sweet_potato": "sweet_potato.webp",
         "wood_ear": "wood_ear.webp",
         "beet": "beet.webp",
+        "green_chili": "green_chili.webp",
+        "long_green_chili": "long_green_chili.webp",
+        "red_chili": "red_chili.webp",
+        "shishito_pepper": "shishito_pepper.webp",
+        "lotus_root": "lotus_root.webp",
+        "young_greens": "young_greens.webp",
+        "young_radish": "young_radish.webp",
     }
 
     def resolve_produce_photo(item_name):
-        # 규격만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
+        # 품목 고유명만 연결합니다. 별도관리 품목과 비슷한 이름은 임의 매칭하지 않습니다.
         import re
         name = str(item_name or "").strip()
-        compact = re.sub(r"\s+", "", name)
-        compact = re.sub(r"\([^)]*\)", "", compact)
-        compact = re.sub(r"\[[^]]*\]", "", compact)
+        compact = re.sub(r"\\s+", "", name)
+        compact = re.sub(r"\\([^)]*\\)", "", compact)
+        compact = re.sub(r"\\[[^]]*\\]", "", compact)
         compact = re.sub(r"(특품|특상|상|중|하)$", "", compact)
         aliases = {
             "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
@@ -5217,8 +5226,8 @@ with st.container(key="produce_section"):
             "양파": "onion", "깐양파": "onion",
             "당근": "carrot", "세척당근": "carrot",
             "시금치": "spinach", "포항초": "spinach",
-            "상추": "lettuce", "청상추": "lettuce",
-            "적상추": "lettuce", "로메인": "lettuce", "로메인상추": "lettuce",
+            "상추": "lettuce", "청상추": "lettuce", "적상추": "lettuce",
+            "로메인": "lettuce", "로메인상추": "lettuce",
             "오이": "cucumber", "백다다기오이": "cucumber",
             "가지": "eggplant",
             "양송이": "button_mushroom", "양송이버섯": "button_mushroom",
@@ -5228,16 +5237,19 @@ with st.container(key="produce_section"):
             "표고": "shiitake_mushroom", "표고버섯": "shiitake_mushroom",
             "배추": "napa_cabbage", "알배기배추": "napa_cabbage",
             "양배추": "cabbage", "무": "radish", "무우": "radish",
-            "애호박": "zucchini", "주키니": "zucchini",
-            "단호박": "kabocha", "파프리카": "paprika",
-            "피망": "bell_pepper", "깻잎": "perilla",
-            "셀러리": "celery", "샐러리": "celery",
-            "부추": "chives", "쑥갓": "crown_daisy",
-            "브로콜리": "broccoli", "마늘": "garlic",
-            "깐마늘": "peeled_garlic", "생강": "ginger",
-            "대파": "scallion", "쪽파": "scallion",
+            "애호박": "zucchini", "주키니": "zucchini", "단호박": "kabocha",
+            "파프리카": "paprika", "피망": "bell_pepper", "깻잎": "perilla",
+            "셀러리": "celery", "샐러리": "celery", "부추": "chives",
+            "쑥갓": "crown_daisy", "브로콜리": "broccoli",
+            "마늘": "garlic", "깐마늘": "peeled_garlic", "생강": "ginger",
+            "대파": "scallion", "쪽파": "spring_onion",
             "고구마": "sweet_potato", "목이버섯": "wood_ear",
             "비트": "beet", "아스파라거스": "asparagus",
+            "연근": "lotus_root", "홍고추": "red_chili",
+            "청고추": "green_chili", "풋고추": "green_chili",
+            "꽈리고추": "shishito_pepper",
+            "얼갈이": "young_greens", "얼갈이배추": "young_greens",
+            "열무": "young_radish",
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
