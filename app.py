@@ -4684,24 +4684,26 @@ with st.container(key="search_category_section"):
         )
 
 
-    st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
-        '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
-        '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
-        '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
-    st.markdown(
-        f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
-        f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
-        unsafe_allow_html=True,
-    )
+    with st.sidebar:
+        st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
+            f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
+            '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
+            '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
+            '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
+            unsafe_allow_html=True,
+        )
+
 
 with st.sidebar:
     # 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
