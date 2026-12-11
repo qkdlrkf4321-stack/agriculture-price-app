@@ -5217,6 +5217,9 @@ with st.container(key="produce_section"):
         "aook": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/20140302Malva_verticillata.jpg/1280px-20140302Malva_verticillata.jpg",
         "bokchoy": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Bok_Choy.JPG/1280px-Bok_Choy.JPG",
         "bireum": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Leaves_of_Amaranthus_tricolor.jpg/1280px-Leaves_of_Amaranthus_tricolor.jpg",
+        "chwinamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Aster_scaber_01.JPG/1024px-Aster_scaber_01.JPG",
+        "sebalnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Sebalnamul_(Spergularia_marina).jpg",
+        "tot": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Hijiki2.JPG/960px-Hijiki2.JPG",
     }
 
     def resolve_produce_photo(item_name):
@@ -5261,6 +5264,9 @@ with st.container(key="produce_section"):
             "방풍나물": "bangpung", "방풍": "bangpung",
             "미나리": "minari", "아욱": "aook",
             "청경채": "bokchoy", "비름나물": "bireum", "비름": "bireum",
+            "취나물": "chwinamul", "취": "chwinamul",
+            "세발나물": "sebalnamul",
+            "톳": "tot", "톳나물": "tot",
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
