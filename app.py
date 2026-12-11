@@ -5210,6 +5210,13 @@ with st.container(key="produce_section"):
         "lotus_root": "lotus_root.webp",
         "young_greens": "young_greens.webp",
         "young_radish": "young_radish.webp",
+        # Wikimedia Commons에서 품목을 확인한 추가 실사 사진
+        "dolnamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Sedum_sarmentosum_Foliage.jpg/1280px-Sedum_sarmentosum_Foliage.jpg",
+        "bangpung": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg/1280px-Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg",
+        "minari": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Oenanthe_javanica.JPG/1280px-Oenanthe_javanica.JPG",
+        "aook": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/20140302Malva_verticillata.jpg/1280px-20140302Malva_verticillata.jpg",
+        "bokchoy": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Bok_Choy.JPG/1280px-Bok_Choy.JPG",
+        "bireum": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Leaves_of_Amaranthus_tricolor.jpg/1280px-Leaves_of_Amaranthus_tricolor.jpg",
     }
 
     def resolve_produce_photo(item_name):
@@ -5250,6 +5257,10 @@ with st.container(key="produce_section"):
             "꽈리고추": "shishito_pepper",
             "얼갈이": "young_greens", "얼갈이배추": "young_greens",
             "열무": "young_radish",
+            "돌나물": "dolnamul", "돈나물": "dolnamul",
+            "방풍나물": "bangpung", "방풍": "bangpung",
+            "미나리": "minari", "아욱": "aook",
+            "청경채": "bokchoy", "비름나물": "bireum", "비름": "bireum",
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
@@ -5259,6 +5270,8 @@ with st.container(key="produce_section"):
         # 저장소에 포함된 정적 WebP 파일을 HTTPS 원본 주소로 제공합니다.
         if not photo_file:
             return ""
+        if str(photo_file).startswith(("https://", "http://")):
+            return photo_file
         return (
             "https://raw.githubusercontent.com/"
             "qkdlrkf4321-stack/agriculture-price-app/main/"
