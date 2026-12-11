@@ -5173,11 +5173,16 @@ with st.container(key="produce_section"):
         "carrot": "https://commons.wikimedia.org/wiki/Special:FilePath/CARROT.jpg?width=320",
         "spinach": "https://commons.wikimedia.org/wiki/Special:FilePath/Spinach.jpg?width=320",
         "cauliflower": "https://commons.wikimedia.org/wiki/Special:FilePath/19%20-%20cauliflower.jpg?width=320",
+        "bokchoy": "https://commons.wikimedia.org/wiki/Special:FilePath/Bokchoy.jpg?width=320",
+        "lettuce": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20lettuce.jpg?width=320",
+        "cucumber": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20cucumber.jpg?width=320",
+        "eggplant": "https://commons.wikimedia.org/wiki/Special:FilePath/Fresh%20eggplant.jpg?width=320",
+        "mushroom": "https://commons.wikimedia.org/wiki/Special:FilePath/Mushroom%20image.jpg?width=320",
     }
     # 출처: Tomato—Renee Comet/National Cancer Institute(Public domain);
     # Potato—Gaurav Dhwaj Khadka(CC BY 4.0); Onion—Rfc1394(Public domain);
     # Carrot—Ranjithkumar Murugesan(CC0 1.0); Spinach—Krish Dulal(CC BY-SA 3.0);
-    # Cauliflower—Susan Slater(CC BY-SA 4.0).
+    # Cauliflower—Susan Slater(CC BY-SA 4.0); Bok choy—Benjwong(Public domain);\n    # Lettuce—Hajia Hijjah(CC BY); Cucumber—Beeyah15(CC BY-SA 4.0);\n    # Eggplant—Wiki Loves Africa contributor(CC BY-SA 4.0); Mushroom—Kanimozhi Vennila(CC BY-SA).
 
     def resolve_produce_photo(item_name):
         # 규격 표기만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
@@ -5194,6 +5199,9 @@ with st.container(key="produce_section"):
             "당근": "carrot", "세척당근": "carrot",
             "시금치": "spinach", "포항초": "spinach",
             "콜리플라워": "cauliflower", "꽃양배추": "cauliflower",
+        "청경채": "bokchoy", "상추": "lettuce", "청상추": "lettuce", "적상추": "lettuce",
+        "로메인": "lettuce", "로메인상추": "lettuce", "오이": "cucumber", "백다다기오이": "cucumber",
+        "가지": "eggplant", "양송이": "mushroom", "양송이버섯": "mushroom",
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
