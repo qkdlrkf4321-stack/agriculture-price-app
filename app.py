@@ -3457,6 +3457,112 @@ if ADMIN_MODE:
             st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
 
 
+# 회원 고객 전용 1:1 상담함 — 관리자 서버에서만 Secret Key로 조회/답변합니다.
+if ADMIN_MODE:
+    with st.expander("💬 회원 고객 1:1 상담", expanded=False):
+        try:
+            _customer_conversations = supabase_request(
+                "GET", "customer_conversations",
+                params={"select": "*", "order": "last_message_at.desc", "limit": "100"},
+            )
+            _customer_profiles = supabase_request(
+                "GET", "customer_profiles",
+                params={"select": "id,company_name,contact_name,phone,notification_kakao_enabled", "limit": "500"},
+            )
+            _customer_messages_recent = supabase_request(
+                "GET", "customer_messages",
+                params={"select": "conversation_id,sender_type,body,created_at,read_at",
+                        "order": "created_at.desc", "limit": "500"},
+            )
+            _profile_by_user = {str(x.get("id")): x for x in (_customer_profiles or [])}
+            _latest_message_by_conversation = {}
+            _unread_by_conversation = {}
+            for _msg in (_customer_messages_recent or []):
+                _cid = str(_msg.get("conversation_id"))
+                _latest_message_by_conversation.setdefault(_cid, _msg)
+                if _msg.get("sender_type") == "customer" and not _msg.get("read_at"):
+                    _unread_by_conversation[_cid] = _unread_by_conversation.get(_cid, 0) + 1
+            if not _customer_conversations:
+                st.info("아직 회원 고객의 1:1 문의가 없습니다.")
+            else:
+                _conversation_ids = [str(x.get("id")) for x in _customer_conversations]
+                def _conversation_label(_cid):
+                    _conv = next((x for x in _customer_conversations if str(x.get("id")) == _cid), {})
+                    _profile = _profile_by_user.get(str(_conv.get("customer_id")), {})
+                    _latest = _latest_message_by_conversation.get(_cid, {})
+                    _company = _profile.get("company_name") or "업체명 미등록"
+                    _contact = _profile.get("contact_name") or "담당자 미등록"
+                    _unread = _unread_by_conversation.get(_cid, 0)
+                    _preview = str(_latest.get("body") or "대화 시작 전").replace("\\n", " ")[:36]
+                    return f"{'🔴 ' if _unread else ''}{_company} · {_contact} · {_preview}"
+                _selected_customer_conversation = st.selectbox(
+                    "고객 대화 선택",
+                    _conversation_ids,
+                    format_func=_conversation_label,
+                    key="admin_customer_conversation_select",
+                )
+                _selected_conv = next(x for x in _customer_conversations
+                                      if str(x.get("id")) == _selected_customer_conversation)
+                _selected_profile = _profile_by_user.get(str(_selected_conv.get("customer_id")), {})
+                st.caption(
+                    f"연락처: {_selected_profile.get('phone') or '미등록'} · "
+                    f"카카오 알림 동의: {'동의' if _selected_profile.get('notification_kakao_enabled') else '미동의'}"
+                )
+                _thread_messages = supabase_request(
+                    "GET", "customer_messages",
+                    params={"select": "*", "conversation_id": f"eq.{_selected_customer_conversation}",
+                            "order": "created_at.asc", "limit": "300"},
+                )
+                for _thread_msg in (_thread_messages or []):
+                    _who = "고객" if _thread_msg.get("sender_type") == "customer" else "풍경농산"
+                    _stamp = str(_thread_msg.get("created_at") or "")[:16].replace("T", " ")
+                    with st.chat_message("user" if _who == "고객" else "assistant"):
+                        st.caption(f"{_who} · {_stamp}")
+                        st.write(_thread_msg.get("body") or "")
+                _unread_customer_ids = [
+                    str(x.get("id")) for x in (_thread_messages or [])
+                    if x.get("sender_type") == "customer" and not x.get("read_at")
+                ]
+                if _unread_customer_ids:
+                    supabase_request(
+                        "PATCH", "customer_messages",
+                        params={"id": "in.(" + ",".join(_unread_customer_ids) + ")"},
+                        payload={"read_at": dt.datetime.now(dt.timezone.utc).isoformat()},
+                        prefer="return=minimal",
+                    )
+                with st.form("admin_customer_reply_form", clear_on_submit=True):
+                    _admin_customer_reply = st.text_area(
+                        "답변 작성", max_chars=5000,
+                        placeholder="고객에게 전달할 답변을 입력하세요.",
+                        key="admin_customer_reply_text",
+                    )
+                    _send_customer_reply = st.form_submit_button("답변 보내기", type="primary", use_container_width=True)
+                if _send_customer_reply:
+                    if not _admin_customer_reply.strip():
+                        st.warning("답변 내용을 입력해 주세요.")
+                    else:
+                        _reply_time = dt.datetime.now(dt.timezone.utc).isoformat()
+                        supabase_request(
+                            "POST", "customer_messages",
+                            payload={"conversation_id": _selected_customer_conversation,
+                                     "sender_type": "admin", "body": _admin_customer_reply.strip()},
+                            prefer="return=minimal",
+                        )
+                        supabase_request(
+                            "PATCH", "customer_conversations",
+                            params={"id": f"eq.{_selected_customer_conversation}"},
+                            payload={"status": "waiting_customer", "last_message_at": _reply_time,
+                                     "updated_at": _reply_time},
+                            prefer="return=minimal",
+                        )
+                        st.success("답변을 저장했습니다. 고객 홈페이지 대화방에 표시됩니다.")
+                        if _selected_profile.get("notification_kakao_enabled") and _selected_profile.get("phone"):
+                            st.info("고객이 카카오 알림을 선택 동의했습니다. 알림톡은 승인된 고객 답변 전용 템플릿을 연결한 뒤 발송됩니다.")
+                        st.rerun()
+        except Exception as _customer_inbox_error:
+            st.error(f"회원 고객 상담함을 불러오지 못했습니다: {_customer_inbox_error}")
+
+
 # 플로팅 장바구니는 고객 화면에서만 표시하고, 관리자 로그인 상태에서는 숨깁니다.
 if not st.session_state.show_quote_cart and not ADMIN_MODE:
     render_floating_quote_cart()
