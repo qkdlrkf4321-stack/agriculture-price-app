@@ -4673,52 +4673,52 @@ if "home_search_query" not in st.session_state:
 if "home_search_input" not in st.session_state:
     st.session_state.home_search_input = st.session_state.home_search_query
 
-    catalog_items = [x for x in load_catalog() if x.get("active", True)]
-    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
-    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-    # 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
-    if "home_category_filter" not in st.session_state:
-        st.session_state.home_category_filter = "전체"
+catalog_items = [x for x in load_catalog() if x.get("active", True)]
+catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
+manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
+display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
+# 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
+if "home_category_filter" not in st.session_state:
+    st.session_state.home_category_filter = "전체"
 
-    with st.sidebar:
-        st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
-        category_filter = st.radio(
-            "",
-            CATEGORY_OPTIONS,
-            key="home_category_filter",
-            label_visibility="collapsed",
-        )
-        st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
-        search_input = st.text_input(
-            "품목 검색",
-            key="home_search_input",
-            placeholder="품목명을 입력하세요",
-            label_visibility="collapsed",
-        )
-        st.session_state.home_search_query = (search_input or "").strip()
-        search_text = st.session_state.home_search_query
+with st.sidebar:
+    st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
+    category_filter = st.radio(
+        "",
+        CATEGORY_OPTIONS,
+        key="home_category_filter",
+        label_visibility="collapsed",
+    )
+    st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
+    search_input = st.text_input(
+        "품목 검색",
+        key="home_search_input",
+        placeholder="품목명을 입력하세요",
+        label_visibility="collapsed",
+    )
+    st.session_state.home_search_query = (search_input or "").strip()
+    search_text = st.session_state.home_search_query
 
 
-    with st.sidebar:
-        st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
-            f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
-            unsafe_allow_html=True,
-        )
-        st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
-            '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
-            '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
-            '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
-            unsafe_allow_html=True,
-        )
+with st.sidebar:
+    st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
+        f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
+        '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
+        '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
+        '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
+        unsafe_allow_html=True,
+    )
 
 
 with st.sidebar:
