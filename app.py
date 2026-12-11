@@ -5507,7 +5507,7 @@ with st.container(key="produce_section"):
                     )
                     # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
                     _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
-                    _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item)
+                    _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
                     with st.container(key=f"product_actions_{_action_key}"):
                         _action_cols = st.columns(2, gap="small")
                         with _action_cols[0]:
