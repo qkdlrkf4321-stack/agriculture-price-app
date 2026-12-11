@@ -138,6 +138,7 @@ $("messageForm").onsubmit=async e=>{
  const {error}=await sb.from("customer_messages").insert({conversation_id:conversation.id,sender_id:currentUser.id,sender_type:"customer",body});
  $("messageInput").disabled=false;
  if(error){status("chatStatus","전송 실패: "+error.message);return}
+ await sb.from("customer_conversations").update({last_message_at:new Date().toISOString()}).eq("id",conversation.id);
  $("messageInput").value="";status("chatStatus","메시지를 보냈습니다.");
  await loadMessages();
 };
