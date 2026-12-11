@@ -102,9 +102,16 @@ create policy "Customers send messages in own conversations" on public.customer_
     )
   );
 
+revoke all on table public.customer_profiles, public.customer_conversations, public.customer_messages from anon, authenticated, public;
 grant select, insert, update on public.customer_profiles to authenticated;
 grant select, insert on public.customer_conversations to authenticated;
+grant select, insert, update (last_message_at) on public.customer_conversations to authenticated;
 grant select, insert on public.customer_messages to authenticated;
+
+drop policy if exists "Customers update own conversation activity" on public.customer_conversations;
+create policy "Customers update own conversation activity" on public.customer_conversations
+  for update to authenticated using ((select auth.uid()) = customer_id)
+  with check ((select auth.uid()) = customer_id);
 
 do $$
 begin
