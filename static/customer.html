@@ -51,7 +51,7 @@ textarea{min-height:92px;resize:vertical}.field{margin:13px 0}.field label{displ
 <div class="field"><label>사업자등록번호</label><input id="business" maxlength="30" placeholder="선택 입력"></div>
 <div class="field"><label>이메일</label><input id="email" maxlength="254" type="email" placeholder="선택 입력"></div>
 </div>
-<label class="check"><input id="notifyConsent" type="checkbox"><span>홈페이지에 새 답변이 등록되면 카카오톡 알림톡을 받겠습니다. (선택 동의, 동의하지 않아도 홈페이지 문의 기능을 이용할 수 있습니다.)</span></label>
+<label class="check"><input id="privacyConsent" type="checkbox" required><span>회원 관리와 1:1 문의 답변을 위한 개인정보 수집·이용에 동의합니다. (필수: 업체명, 담당자명, 휴대전화, 배송지·사업자번호·이메일은 선택 입력)</span></label><div class="notice" style="margin:10px 0 13px">수집 목적: 회원 식별, 문의 응대 및 거래 관련 안내. 보유 기간: 회원 탈퇴 또는 수집 목적 달성 시까지(관계 법령상 보관 의무가 있는 경우 해당 기간). 동의하지 않으면 회원 전용 기능을 이용할 수 없습니다.</div>\n<label class="check"><input id="notifyConsent" type="checkbox"><span>홈페이지에 새 답변이 등록되면 카카오톡 알림톡을 받겠습니다. (선택 동의, 동의하지 않아도 홈페이지 문의 기능을 이용할 수 있습니다.)</span></label>
 <div class="notice" style="margin-top:12px">알림톡은 별도의 승인된 안내 템플릿과 발송 설정이 완료된 뒤 제공됩니다. 광고성 메시지 동의와는 별개입니다.</div>
 <button class="primary" style="margin-top:15px" type="submit">내 정보 저장</button>
 </form><div id="profileStatus" class="status"></div>
@@ -90,7 +90,7 @@ async function loadProfile(){
  $("email").value=data?.email||currentUser.email||"";
  $("notifyConsent").checked=!!data?.notification_kakao_enabled;
  show("profilePanel",true);
- if(data?.company_name&&data?.contact_name&&data?.phone){show("chatPanel",true);await loadConversation()}
+ if(data?.company_name&&data?.contact_name&&data?.phone&&data?.privacy_consent){$("privacyConsent").checked=true;show("chatPanel",true);await loadConversation()}
 }
 $("profileForm").onsubmit=async e=>{
  e.preventDefault();if(!currentUser)return;
