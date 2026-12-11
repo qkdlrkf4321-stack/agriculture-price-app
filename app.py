@@ -5377,9 +5377,9 @@ with st.container(key="produce_section"):
             f'<small>{len(_group_items)}개 품목</small></div>',
             unsafe_allow_html=True,
         )
-        for row_start in range(0, len(display_items), 3):
+        for row_start in range(0, len(_group_items), 3):
             cols = st.columns(3)
-            pair = display_items[row_start:row_start + 3]
+            pair = _group_items[row_start:row_start + 3]
     
             for col, item in zip(cols, pair):
                 with col:
