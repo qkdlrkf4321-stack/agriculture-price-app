@@ -5182,8 +5182,9 @@ with st.container(key="produce_section"):
     # 출처: Tomato—Renee Comet/National Cancer Institute(Public domain);
     # Potato—Gaurav Dhwaj Khadka(CC BY 4.0); Onion—Rfc1394(Public domain);
     # Carrot—Ranjithkumar Murugesan(CC0 1.0); Spinach—Krish Dulal(CC BY-SA 3.0);
-    # Cauliflower—Susan Slater(CC BY-SA 4.0); Bok choy—Benjwong(Public domain);\n    # Lettuce—Hajia Hijjah(CC BY); Cucumber—Beeyah15(CC BY-SA 4.0);\n    # Eggplant—Wiki Loves Africa contributor(CC BY-SA 4.0); Mushroom—Kanimozhi Vennila(CC BY-SA).
-
+    # Cauliflower—Susan Slater(CC BY-SA 4.0); Bok choy—Benjwong(Public domain);
+    # Lettuce—Hajia Hijjah(CC BY); Cucumber—Beeyah15(CC BY-SA 4.0);
+    # Eggplant—Wiki Loves Africa contributor(CC BY-SA 4.0); Mushroom—Kanimozhi Vennila(CC BY-SA).
     def resolve_produce_photo(item_name):
         # 규격 표기만 제거하고, 별도 품목을 유사어로 임의 연결하지 않습니다.
         import re
