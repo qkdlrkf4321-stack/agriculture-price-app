@@ -5460,7 +5460,7 @@ with st.container(key="produce_section"):
         "bangpung": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg/1280px-Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg",
         "minari": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Oenanthe_javanica.JPG/1280px-Oenanthe_javanica.JPG",
         "aook": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/20140302Malva_verticillata.jpg/1280px-20140302Malva_verticillata.jpg",
-        "bokchoy": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/58/Bok_Choy.JPG/1280px-Bok_Choy.JPG",
+        "bokchoy": "bokchoy_user.webp",
         "bireum": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Leaves_of_Amaranthus_tricolor.jpg/1280px-Leaves_of_Amaranthus_tricolor.jpg",
         "chwinamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Aster_scaber_01.JPG/682px-Aster_scaber_01.JPG",
         "sebalnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Sebalnamul_(Spergularia_marina).jpg",
