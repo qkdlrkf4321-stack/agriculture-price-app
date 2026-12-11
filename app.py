@@ -1577,7 +1577,7 @@ def _migrate_missing_rows(table, local_rows):
         )
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def load_catalog():
     local_rows = _ensure_catalog_ids(_load_local_json_list(CATALOG_FILE))
     if not local_rows and CATALOG_FILE.exists():
