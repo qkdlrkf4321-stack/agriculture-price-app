@@ -5220,6 +5220,8 @@ with st.container(key="produce_section"):
         "chwinamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Aster_scaber_01.JPG/682px-Aster_scaber_01.JPG",
         "sebalnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Sebalnamul_(Spergularia_marina).jpg",
         "tot": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Hijiki2.JPG/960px-Hijiki2.JPG",
+        "swiss_chard": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/SwissChard.jpg/1024px-SwissChard.jpg",
+        "chamnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Chamnamul_flower_(Pimpinella_brachycarpa).jpg",
     }
 
     def resolve_produce_photo(item_name):
@@ -5267,6 +5269,18 @@ with st.container(key="produce_section"):
             "취나물": "chwinamul", "취": "chwinamul",
             "세발나물": "sebalnamul",
             "톳": "tot", "톳나물": "tot",
+            "근대": "swiss_chard", "적근대": "swiss_chard",
+            "참나물": "chamnamul",
+            "단미나리": "minari", "단 미나리": "minari", "박스미나리": "minari",
+            "꽃상추": "lettuce", "쫑상추": "lettuce",
+            "깻순": "perilla", "깻바라": "perilla",
+            "노랑파프리카": "paprika", "홍파프리카": "paprika",
+            "봉지파프리카": "paprika", "청피망": "bell_pepper", "홍피망": "bell_pepper",
+            "롱그린": "long_green_chili", "아삭이": "long_green_chili",
+            "청양": "green_chili", "청양반홍": "red_chili",
+            "깐쪽파": "spring_onion", "흙쪽파": "spring_onion",
+            "깐대파": "scallion", "실파": "spring_onion",
+            "봄동": "napa_cabbage", "배추우거지": "napa_cabbage"
         }
         key = aliases.get(compact)
         return PRODUCE_PHOTOS.get(key, "") if key else ""
