@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f8fc">
+<title>풍경농산 고객센터</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<style>
+:root{font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172235;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.brand{font-size:20px;font-weight:850;letter-spacing:-.6px}.sub{color:#68778b;font-size:13px;margin-top:5px}
+.panel{background:#fff;border:1px solid #e2e9f1;border-radius:18px;padding:22px;box-shadow:0 8px 28px #1d35570c;margin-bottom:15px}
+h1{font-size:23px;margin:0 0 8px;letter-spacing:-.7px}h2{font-size:17px;margin:0 0 14px}
+.muted{color:#6c7b90;font-size:13px;line-height:1.55}
+button{border:0;border-radius:12px;padding:13px 16px;font-weight:750;font-size:15px;cursor:pointer}
+.primary{background:#1769d2;color:white;width:100%}.kakao{background:#fee500;color:#191919;width:100%}.ghost{background:#eef3f8;color:#25354a}.small{padding:8px 11px;font-size:13px}
+input,textarea{width:100%;border:1px solid #d9e2ec;border-radius:10px;padding:12px;font:inherit;font-size:14px;background:#fff;color:#172235}
+textarea{min-height:92px;resize:vertical}.field{margin:13px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;color:#425269}.check input{width:auto;margin-top:3px}
+.hidden{display:none!important}.pill{display:inline-block;border-radius:99px;background:#eaf3ff;color:#1769d2;padding:5px 9px;font-size:12px;font-weight:750}
+#messages{height:390px;overflow:auto;background:#f6f8fb;border-radius:13px;padding:13px;margin:12px 0}
+.msg{max-width:86%;padding:11px 13px;border-radius:14px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.mine{background:#dcecff;margin-left:auto;border-bottom-right-radius:4px}.theirs{background:#fff;border:1px solid #e5ebf2;border-bottom-left-radius:4px}
+.msgtime{font-size:10px;color:#8190a4;margin-top:4px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.notice{padding:11px 13px;border-radius:11px;background:#f1f6fc;color:#4e6077;font-size:12px;line-height:1.5}
+.status{font-size:13px;color:#52708e;margin-top:10px;min-height:18px}
+@media(max-width:560px){.wrap{padding:16px 12px 40px}.panel{padding:17px}.grid{grid-template-columns:1fr}h1{font-size:21px}#messages{height:55vh}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><div class="brand">풍경농산 <span style="color:#1769d2">고객센터</span></div><div class="sub">문의부터 견적 답변까지, 홈페이지에서 편하게 확인하세요.</div></div><span class="pill">1:1 고객 공간</span></header>
+<section id="loginPanel" class="panel">
+<h1>고객 전용 공간</h1><p class="muted">카카오 계정으로 로그인하면 문의와 답변을 안전하게 확인할 수 있습니다.</p>
+<button id="loginBtn" class="kakao">카카오로 로그인 / 회원가입</button>
+<div class="status" id="loginStatus"></div>
+</section>
+<section id="profilePanel" class="panel hidden">
+<div class="row"><h2>내 고객 정보</h2><button id="logoutBtn" class="ghost small">로그아웃</button></div>
+<p class="muted">처음 로그인한 고객은 업체 정보를 등록해 주세요. 입력한 정보는 본인과 풍경농산 관리자만 확인할 수 있습니다.</p>
+<form id="profileForm">
+<div class="field"><label>업체명 *</label><input id="company" maxlength="120" required placeholder="업체명을 입력하세요"></div>
+<div class="grid">
+<div class="field"><label>담당자명 *</label><input id="contact" maxlength="80" required placeholder="담당자명"></div>
+<div class="field"><label>휴대전화 *</label><input id="phone" maxlength="20" required inputmode="tel" placeholder="010-0000-0000"></div>
+</div>
+<div class="field"><label>배송지</label><input id="address" maxlength="500" placeholder="기본 배송지 (선택)"></div>
+<div class="grid">
+<div class="field"><label>사업자등록번호</label><input id="business" maxlength="30" placeholder="선택 입력"></div>
+<div class="field"><label>이메일</label><input id="email" maxlength="254" type="email" placeholder="선택 입력"></div>
+</div>
+<label class="check"><input id="notifyConsent" type="checkbox"><span>홈페이지에 새 답변이 등록되면 카카오톡 알림톡을 받겠습니다. (선택 동의, 동의하지 않아도 홈페이지 문의 기능을 이용할 수 있습니다.)</span></label>
+<div class="notice" style="margin-top:12px">알림톡은 별도의 승인된 안내 템플릿과 발송 설정이 완료된 뒤 제공됩니다. 광고성 메시지 동의와는 별개입니다.</div>
+<button class="primary" style="margin-top:15px" type="submit">내 정보 저장</button>
+</form><div id="profileStatus" class="status"></div>
+</section>
+<section id="chatPanel" class="panel hidden">
+<div class="row"><div><h2 style="margin-bottom:4px">1:1 문의</h2><div class="muted">풍경농산 담당자와 홈페이지에서 대화할 수 있습니다.</div></div><span class="pill" id="chatState">문의 전</span></div>
+<div id="noConversation" class="notice">아직 문의 대화방이 없습니다. 아래 버튼을 눌러 새 문의를 시작하세요.</div>
+<button id="startChatBtn" class="primary" style="margin-top:12px">새 문의 시작하기</button>
+<div id="chatArea" class="hidden">
+<div id="messages" aria-live="polite"></div>
+<form id="messageForm"><div class="field"><label for="messageInput">메시지</label><textarea id="messageInput" maxlength="5000" required placeholder="문의 내용을 입력하세요."></textarea></div><button class="primary" type="submit">메시지 보내기</button></form>
+</div><div id="chatStatus" class="status"></div>
+</section>
+<section class="notice">개인정보는 회원 확인, 문의 답변 및 선택한 알림 제공을 위해 사용됩니다. 타 고객에게 공개되지 않으며, 필요한 정보만 입력해 주세요.</section>
+</div>
+<script>
+const SUPABASE_URL = "https://rkgkyrmtkklvmqkkghnr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Hji9JbvYG5Vvb9qdG-5Yow_EhiwJB2B";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser=null, conversation=null, channel=null;
+const $=id=>document.getElementById(id);
+function status(id,msg){$(id).textContent=msg||""}
+function show(id,on){$(id).classList.toggle("hidden",!on)}
+function escapeText(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+$("loginBtn").onclick=async()=>{status("loginStatus","카카오 로그인으로 이동합니다.");const {error}=await sb.auth.signInWithOAuth({provider:"kakao",options:{redirectTo:location.href,scopes:"profile_nickname profile_image"}});if(error)status("loginStatus",error.message)};
+$("logoutBtn").onclick=async()=>{if(channel)await sb.removeChannel(channel);await sb.auth.signOut();location.reload()};
+async function loadProfile(){
+ const {data,error}=await sb.from("customer_profiles").select("*").eq("id",currentUser.id).maybeSingle();
+ if(error){status("profileStatus","회원정보를 불러오지 못했습니다: "+error.message);return}
+ const meta=currentUser.user_metadata||{};
+ $("company").value=data?.company_name||"";
+ $("contact").value=data?.contact_name||meta.full_name||meta.name||meta.nickname||"";
+ $("phone").value=data?.phone||"";
+ $("address").value=data?.delivery_address||"";
+ $("business").value=data?.business_number||"";
+ $("email").value=data?.email||currentUser.email||"";
+ $("notifyConsent").checked=!!data?.notification_kakao_enabled;
+ show("profilePanel",true);
+ if(data?.company_name&&data?.contact_name&&data?.phone){show("chatPanel",true);await loadConversation()}
+}
+$("profileForm").onsubmit=async e=>{
+ e.preventDefault();if(!currentUser)return;
+ const consent=$("notifyConsent").checked;
+ const payload={id:currentUser.id,company_name:$("company").value.trim(),contact_name:$("contact").value.trim(),phone:$("phone").value.trim(),delivery_address:$("address").value.trim(),business_number:$("business").value.trim(),email:$("email").value.trim(),kakao_nickname:(currentUser.user_metadata?.nickname||currentUser.user_metadata?.name||""),notification_kakao_enabled:consent,notification_consent_at:consent?new Date().toISOString():null,notification_notice_version:"customer-message-alert-v1",updated_at:new Date().toISOString()};
+ const {error}=await sb.from("customer_profiles").upsert(payload,{onConflict:"id"});
+ if(error){status("profileStatus","저장 실패: "+error.message);return}
+ status("profileStatus","회원정보를 저장했습니다.");
+ show("chatPanel",true);await loadConversation();
+};
+async function loadConversation(){
+ const {data,error}=await sb.from("customer_conversations").select("*").eq("customer_id",currentUser.id).order("last_message_at",{ascending:false}).limit(1);
+ if(error){status("chatStatus","문의 목록 오류: "+error.message);return}
+ conversation=data?.[0]||null;
+ show("noConversation",!conversation);show("startChatBtn",!conversation);show("chatArea",!!conversation);
+ $("chatState").textContent=conversation?({open:"문의 접수",waiting_admin:"답변 대기",waiting_customer:"고객 확인",closed:"종료"}[conversation.status]||"문의 중"):"문의 전";
+ if(conversation)await loadMessages();
+}
+$("startChatBtn").onclick=async()=>{
+ const {data,error}=await sb.from("customer_conversations").insert({customer_id:currentUser.id,subject:"1:1 문의"}).select().single();
+ if(error){status("chatStatus","대화방 생성 실패: "+error.message);return}
+ conversation=data;show("noConversation",false);show("startChatBtn",false);show("chatArea",true);await loadMessages();subscribeMessages();
+};
+async function loadMessages(){
+ if(!conversation)return;
+ const {data,error}=await sb.from("customer_messages").select("id,sender_type,body,created_at,read_at").eq("conversation_id",conversation.id).order("created_at",{ascending:true}).limit(300);
+ if(error){status("chatStatus","메시지 조회 실패: "+error.message);return}
+ renderMessages(data||[]);subscribeMessages();
+}
+function renderMessages(rows){
+ const box=$("messages");box.innerHTML="";
+ for(const m of rows){const wrap=document.createElement("div");wrap.className="msg "+(m.sender_type==="customer"?"mine":"theirs");const body=document.createElement("div");body.textContent=m.body;const time=document.createElement("div");time.className="msgtime";time.textContent=new Date(m.created_at).toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});wrap.append(body,time);box.append(wrap)}
+ box.scrollTop=box.scrollHeight;
+}
+function subscribeMessages(){
+ if(!conversation||channel)return;
+ channel=sb.channel("customer-chat-"+conversation.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"customer_messages",filter:"conversation_id=eq."+conversation.id},()=>loadMessages()).subscribe();
+}
+$("messageForm").onsubmit=async e=>{
+ e.preventDefault();if(!conversation||!currentUser)return;
+ const body=$("messageInput").value.trim();if(!body)return;
+ $("messageInput").disabled=true;
+ const {error}=await sb.from("customer_messages").insert({conversation_id:conversation.id,sender_id:currentUser.id,sender_type:"customer",body});
+ $("messageInput").disabled=false;
+ if(error){status("chatStatus","전송 실패: "+error.message);return}
+ $("messageInput").value="";status("chatStatus","메시지를 보냈습니다.");
+ await loadMessages();
+};
+async function init(){
+ const {data:{session}}=await sb.auth.getSession();
+ currentUser=session?.user||null;
+ if(!currentUser){show("loginPanel",true);return}
+ show("loginPanel",false);await loadProfile();
+}
+sb.auth.onAuthStateChange((_event,session)=>{if(session?.user){currentUser=session.user;show("loginPanel",false);loadProfile()}else{currentUser=null;show("loginPanel",true);show("profilePanel",false);show("chatPanel",false)}});
+init();
+</script>
+</body>
+</html>
