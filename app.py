@@ -5218,7 +5218,7 @@ with st.container(key="produce_section"):
         name = str(item_name or "").strip()
         compact = re.sub(r"\s+", "", name)
         compact = re.sub(r"\([^)]*\)", "", compact)
-        compact = re.sub(r"\[[^]]*\)", "", compact)
+        compact = re.sub(r"\[[^]]*\]", "", compact)
         compact = re.sub(r"(특품|특상|상|중|하)$", "", compact)
         aliases = {
             "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
