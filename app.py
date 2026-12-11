@@ -334,10 +334,9 @@ if "admin_authenticated" not in st.session_state:
     st.session_state.admin_authenticated = False
 
 configured_admin_password = get_admin_password()
-# 관리자 메뉴는 우측 상단의 작은 팝오버에 배치해 화면 공간을 최소화합니다.
-_admin_left, _admin_right = st.columns([12, 1])
-with _admin_right:
-    with st.popover("🔐", help="관리자 로그인", use_container_width=True):
+# 관리자 로그인은 화면 우측 상단에 고정해 스크롤해도 바로 찾을 수 있게 합니다.
+with st.container(key="admin_topbar"):
+    with st.popover("🔐 관리자 로그인", help="관리자 로그인", use_container_width=False):
         if not configured_admin_password:
             st.warning("관리자 비밀번호가 설정되지 않았습니다. 편집 기능이 잠겨 있습니다.")
         elif st.session_state.admin_authenticated:
@@ -4332,6 +4331,33 @@ st.markdown("""<style>
   section[data-testid="stSidebar"] { min-width:320px !important; max-width:320px !important; border-right:1px solid #e5e7eb; }
   section[data-testid="stSidebar"] > div { padding-top:1rem; }
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
+}
+/* 관리자 로그인 버튼을 브라우저 화면 우측 상단에 고정 */
+.st-key-admin_topbar {
+  position:fixed !important;
+  top:8px !important;
+  right:18px !important;
+  z-index:99999 !important;
+  width:auto !important;
+  margin:0 !important;
+  padding:0 !important;
+}
+.st-key-admin_topbar [data-testid="stPopover"] > button {
+  min-height:40px !important;
+  padding:7px 15px !important;
+  border:1.5px solid #b9c9be !important;
+  border-radius:10px !important;
+  background:#ffffff !important;
+  color:#183b28 !important;
+  font-size:14px !important;
+  font-weight:850 !important;
+  box-shadow:0 2px 9px rgba(15,35,23,.12) !important;
+}
+@media (max-width:768px) {
+  .st-key-admin_topbar { top:5px !important; right:8px !important; }
+  .st-key-admin_topbar [data-testid="stPopover"] > button {
+    min-height:36px !important; padding:5px 9px !important; font-size:12px !important;
+  }
 }
 .sidebar-brand { display:flex; align-items:center; justify-content:space-between; width:100%; box-sizing:border-box; min-height:82px; font-size:52px; line-height:1.05; font-weight:1000; color:#102b20; letter-spacing:.4px; padding:7px 3px 17px; text-shadow:0 0 .8px currentColor; border-bottom:3px solid #d5e5da; margin-bottom:14px; white-space:nowrap; }
 .sidebar-section-title { font-size:22px; font-weight:1000; color:#263b30; margin:19px 0 10px; letter-spacing:-.2px; }
