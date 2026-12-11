@@ -4341,11 +4341,39 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button {
   min-height:58px !important; width:100% !important; font-size:20px !important; font-weight:950 !important;
   border-radius:12px !important; padding:13px 12px !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] label {
-  font-size:19px !important; font-weight:900 !important; line-height:1.5 !important;
-  padding-top:7px !important; padding-bottom:7px !important;
+/* 카테고리 선택지: 고령 사용자도 쉽게 읽고 누를 수 있도록 크게·진하게 */
+section[data-testid="stSidebar"] [data-testid="stRadio"] {
+  width:100% !important;
 }
-section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:7px !important; }
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+  min-height:52px !important; box-sizing:border-box !important;
+  display:flex !important; align-items:center !important;
+  padding:10px 12px !important; margin:5px 0 !important;
+  border:2px solid #c7d5cb !important; border-radius:12px !important;
+  background:#f7faf8 !important;
+  color:#14291d !important; font-size:23px !important;
+  font-weight:1000 !important; line-height:1.35 !important;
+  opacity:1 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p,
+section[data-testid="stSidebar"] [data-testid="stRadio"] label span,
+section[data-testid="stSidebar"] [data-testid="stRadio"] label div {
+  color:#14291d !important; font-size:23px !important;
+  font-weight:1000 !important; opacity:1 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:8px !important; }
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+  background:#e1f1e5 !important; border:3px solid #176b37 !important;
+  color:#0b3b1e !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p,
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) span {
+  color:#0b3b1e !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] input {
+  width:22px !important; height:22px !important;
+  accent-color:#176b37 !important;
+}
 section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
 
 @media (max-width:768px) {
