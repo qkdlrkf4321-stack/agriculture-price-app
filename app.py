@@ -2228,7 +2228,7 @@ div[data-testid="stPopoverBody"] [data-testid="stCaptionContainer"] {
         grid-auto-flow:row !important;
         align-items:center !important;
         flex-wrap:nowrap !important;
-        gap:7px !important;
+        gap:10px !important;
         width:100% !important;
     }
     div[data-testid="stPopoverBody"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
@@ -4329,27 +4329,27 @@ KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"
 st.markdown("""<style>
 /* 좌측 탐색 패널 + 중앙 시세 집중 레이아웃 */
 @media (min-width: 769px) {
-  section[data-testid="stSidebar"] { min-width:300px !important; max-width:300px !important; border-right:1px solid #e5e7eb; }
+  section[data-testid="stSidebar"] { min-width:320px !important; max-width:320px !important; border-right:1px solid #e5e7eb; }
   section[data-testid="stSidebar"] > div { padding-top:1rem; }
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
-.sidebar-brand { display:flex; align-items:center; width:100%; box-sizing:border-box; min-height:66px; font-size:38px; line-height:1.15; font-weight:1000; color:#102b20; letter-spacing:-1.1px; padding:7px 8px 17px; text-shadow:0 0 .7px currentColor; border-bottom:2px solid #e5eee8; margin-bottom:10px; white-space:nowrap; }
-.sidebar-section-title { font-size:18px; font-weight:900; color:#64748b; margin:15px 0 7px; letter-spacing:.2px; }
-.sidebar-note { font-size:14px; line-height:1.65; color:#596579; background:#f7f9fc; border:1px solid #e7ebf0; border-radius:10px; padding:10px; margin:8px 0; }
-.sidebar-contact a { display:block; text-decoration:none !important; font-size:16px; font-weight:850; padding:9px 11px; margin:6px 0; border-radius:9px; background:#fff3eb; color:#c2410c !important; border:1px solid #fed7aa; }
+.sidebar-brand { display:flex; align-items:center; justify-content:space-between; width:100%; box-sizing:border-box; min-height:82px; font-size:52px; line-height:1.05; font-weight:1000; color:#102b20; letter-spacing:.4px; padding:7px 3px 17px; text-shadow:0 0 .8px currentColor; border-bottom:3px solid #d5e5da; margin-bottom:14px; white-space:nowrap; }
+.sidebar-section-title { font-size:22px; font-weight:1000; color:#263b30; margin:19px 0 10px; letter-spacing:-.2px; }
+.sidebar-note { font-size:16px; font-weight:650; line-height:1.7; color:#263548; background:#f5f8f6; border:1px solid #dce8df; border-radius:12px; padding:13px; margin:10px 0; }
+.sidebar-contact a { display:block; text-decoration:none !important; font-size:19px; font-weight:950; padding:13px 12px; margin:9px 0; border-radius:11px; background:#fff3eb; color:#a93608 !important; border:1px solid #fed7aa; }
 section[data-testid="stSidebar"] [data-testid="stButton"] button {
-  min-height:48px !important; font-size:17px !important; font-weight:850 !important;
-  border-radius:11px !important; padding:10px 12px !important;
+  min-height:58px !important; width:100% !important; font-size:20px !important; font-weight:950 !important;
+  border-radius:12px !important; padding:13px 12px !important;
 }
 section[data-testid="stSidebar"] [data-testid="stRadio"] label {
-  font-size:16px !important; font-weight:750 !important; line-height:1.4 !important;
-  padding-top:4px !important; padding-bottom:4px !important;
+  font-size:19px !important; font-weight:900 !important; line-height:1.5 !important;
+  padding-top:7px !important; padding-bottom:7px !important;
 }
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:7px !important; }
-section[data-testid="stSidebar"] hr { margin:15px 0 !important; }
+section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
 
 @media (max-width:768px) {
-  section[data-testid="stSidebar"] { min-width: min(85vw, 300px) !important; }
+  section[data-testid="stSidebar"] { min-width: min(88vw, 320px) !important; }
   .main .block-container { padding-top:1rem; }
 }
 .market-hero { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:5px 2px 15px 2px; }
