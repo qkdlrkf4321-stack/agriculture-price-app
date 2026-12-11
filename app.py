@@ -4333,7 +4333,7 @@ st.markdown("""<style>
   section[data-testid="stSidebar"] > div { padding-top:1rem; }
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
-.sidebar-brand { font-size:29px; font-weight:950; color:#17212b; letter-spacing:-.6px; padding:4px 3px 14px; }
+.sidebar-brand { display:flex; align-items:center; width:100%; box-sizing:border-box; min-height:66px; font-size:38px; line-height:1.15; font-weight:1000; color:#102b20; letter-spacing:-1.1px; padding:7px 8px 17px; text-shadow:0 0 .7px currentColor; border-bottom:2px solid #e5eee8; margin-bottom:10px; white-space:nowrap; }
 .sidebar-section-title { font-size:18px; font-weight:900; color:#64748b; margin:15px 0 7px; letter-spacing:.2px; }
 .sidebar-note { font-size:14px; line-height:1.65; color:#596579; background:#f7f9fc; border:1px solid #e7ebf0; border-radius:10px; padding:10px; margin:8px 0; }
 .sidebar-contact a { display:block; text-decoration:none !important; font-size:16px; font-weight:850; padding:9px 11px; margin:6px 0; border-radius:9px; background:#fff3eb; color:#c2410c !important; border:1px solid #fed7aa; }
