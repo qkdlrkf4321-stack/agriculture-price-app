@@ -4333,29 +4333,53 @@ st.markdown("""<style>
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
 
-/* 데스크톱: 사이드바/상단은 고정하고 본문 영역만 독립 스크롤 */
+/* PC: 앱 바깥은 고정하고 본문과 사이드바를 각각 독립 스크롤 */
 @media (min-width: 769px) {
+  html, body, [data-testid="stAppViewContainer"], .stApp {
+    height:100vh !important;
+    max-height:100vh !important;
+    overflow:hidden !important;
+  }
+  [data-testid="stAppViewContainer"] {
+    display:flex !important;
+    flex-direction:row !important;
+    min-height:0 !important;
+  }
   section[data-testid="stMain"] {
     height:100vh !important;
     max-height:100vh !important;
-    overflow-y:auto !important;
-    overscroll-behavior:contain !important;
+    min-height:0 !important;
+    flex:1 1 auto !important;
+    overflow-x:hidden !important;
+    overflow-y:scroll !important;
+    overscroll-behavior-y:contain !important;
     scrollbar-gutter:stable;
   }
-  section[data-testid="stMain"] > div {
+  section[data-testid="stMain"] > div[data-testid="stMainBlockContainer"],
+  section[data-testid="stMain"] [data-testid="stAppViewBlockContainer"] {
     min-height:0 !important;
   }
   section[data-testid="stSidebar"] {
+    position:relative !important;
     height:100vh !important;
     max-height:100vh !important;
+    min-height:0 !important;
+    overflow-x:hidden !important;
     overflow-y:auto !important;
+    flex:0 0 auto !important;
   }
 }
-/* 모바일은 중첩 스크롤을 피하고 자연스러운 전체 페이지 스크롤 유지 */
+/* 모바일은 내부 스크롤을 사용하지 않고 자연스러운 전체 페이지 스크롤 */
 @media (max-width:768px) {
+  html, body, [data-testid="stAppViewContainer"], .stApp {
+    height:auto !important;
+    max-height:none !important;
+    overflow:visible !important;
+  }
   section[data-testid="stMain"] {
     height:auto !important;
     max-height:none !important;
+    min-height:0 !important;
     overflow:visible !important;
   }
   section[data-testid="stSidebar"] {
@@ -5183,23 +5207,7 @@ with st.container(key="produce_section"):
         if _lag_days >= 3:
             price_quality_alerts.append({"item": _check_item, "kind": "stale", "message": f"최신 전체 경매일보다 {_lag_days}일 오래된 데이터", "date": _check_info["date"].strftime("%Y-%m-%d")})
 
-    if price_quality_alerts:
-        anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
-        stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
-        st.markdown(
-            '<div class="price-quality-alert">'
-            '<span class="alert-title">⚠️ 가격 / 데이터 확인 알림</span>'
-            f'이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목<br>'
-            '아래 품목별 상세 내용을 확인해 주세요.'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-        with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
-            for alert in price_quality_alerts:
-                icon = "📈" if alert["kind"] == "anomaly" else "🕒"
-                st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
-    elif display_items:
-        st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
+    # 이상 변동·데이터 지연은 품목 카드에서 개별 표시하므로 상단 알림 영역은 생략합니다.
 
     # 직접관리 가격 이력은 한 번만 읽고 품목별 최신 가격을 재사용합니다.
     _manual_latest_by_item = {}
