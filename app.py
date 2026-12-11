@@ -4332,31 +4332,48 @@ st.markdown("""<style>
   section[data-testid="stSidebar"] > div { padding-top:1rem; }
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
-/* 관리자 로그인 버튼을 브라우저 화면 우측 상단에 고정 */
+/* 관리자 로그인 버튼: Streamlit 상단 툴바 아래 우측에 확실히 노출 */
 .st-key-admin_topbar {
   position:fixed !important;
-  top:8px !important;
-  right:18px !important;
-  z-index:99999 !important;
+  top:3.7rem !important;
+  right:1.4rem !important;
+  z-index:1000000 !important;
+  display:block !important;
   width:auto !important;
+  min-width:0 !important;
   margin:0 !important;
   padding:0 !important;
+  visibility:visible !important;
+  opacity:1 !important;
 }
-.st-key-admin_topbar [data-testid="stPopover"] > button {
-  min-height:40px !important;
-  padding:7px 15px !important;
-  border:1.5px solid #b9c9be !important;
-  border-radius:10px !important;
-  background:#ffffff !important;
-  color:#183b28 !important;
-  font-size:14px !important;
-  font-weight:850 !important;
-  box-shadow:0 2px 9px rgba(15,35,23,.12) !important;
+.st-key-admin_topbar [data-testid="stPopover"],
+.st-key-admin_topbar [data-testid="stPopover"] > div {
+  width:auto !important;
+}
+.st-key-admin_topbar button {
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  min-height:44px !important;
+  padding:8px 16px !important;
+  border:2px solid #176b3a !important;
+  border-radius:11px !important;
+  background:#176b3a !important;
+  color:#ffffff !important;
+  font-size:15px !important;
+  font-weight:900 !important;
+  box-shadow:0 3px 12px rgba(15,35,23,.22) !important;
+}
+.st-key-admin_topbar button p,
+.st-key-admin_topbar button span {
+  color:#ffffff !important;
+  font-size:15px !important;
+  font-weight:900 !important;
 }
 @media (max-width:768px) {
-  .st-key-admin_topbar { top:5px !important; right:8px !important; }
-  .st-key-admin_topbar [data-testid="stPopover"] > button {
-    min-height:36px !important; padding:5px 9px !important; font-size:12px !important;
+  .st-key-admin_topbar { top:3.3rem !important; right:8px !important; }
+  .st-key-admin_topbar button {
+    min-height:40px !important; padding:6px 10px !important; font-size:13px !important;
   }
 }
 .sidebar-brand { display:flex; align-items:center; justify-content:space-between; width:100%; box-sizing:border-box; min-height:82px; font-size:52px; line-height:1.05; font-weight:1000; color:#102b20; letter-spacing:.4px; padding:7px 3px 17px; text-shadow:0 0 .8px currentColor; border-bottom:3px solid #d5e5da; margin-bottom:14px; white-space:nowrap; }
