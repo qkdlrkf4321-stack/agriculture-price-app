@@ -4451,6 +4451,28 @@ section[data-testid="stSidebar"] hr { margin:19px 0 !important; }
 }
 .sidebar-sales-date-label { color:#496353; font-size:13px; font-weight:850; }
 .sidebar-sales-date-value { margin-top:3px; color:#145b2c; font-size:22px; font-weight:1000; letter-spacing:.2px; }
+/* 시장 한눈에 보기: 위쪽 여백을 줄이고 제목을 더 또렷하게 */
+.st-key-market_section {
+  margin-top:-12px !important;
+}
+.st-key-market_section .market-section-heading {
+  margin-top:0 !important;
+  margin-bottom:8px !important;
+}
+.st-key-market_section .market-section-heading .section-title {
+  color:#14251c !important;
+  font-size:29px !important;
+  font-weight:1000 !important;
+  line-height:1.2 !important;
+  letter-spacing:-.6px !important;
+  text-shadow:0 0 .5px currentColor !important;
+}
+@media (max-width:700px) {
+  .st-key-market_section { margin-top:-8px !important; }
+  .st-key-market_section .market-section-heading .section-title {
+    font-size:23px !important;
+  }
+}
 .market-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 4px; }
 .market-auction-badge { flex:0 0 auto; padding:7px 13px; border-radius:999px; background:#eaf3ff; border:1px solid #c7dcf7; color:#174f86; font-size:13px; font-weight:900; white-space:nowrap; }
 .market-rank-panel { height:100%; padding:15px; border:1.5px solid #d8e1e8; border-radius:16px; background:#fff; box-shadow:0 3px 12px rgba(25,45,65,.06); }
@@ -5046,229 +5068,7 @@ with st.container(key="market_section"):
             _render_market_ranking("📉 가장 많이 내린 품목 BEST 1·2·3", _down_df, "down")
 
 
-# ============================================================
-# 주요 농산물
-# ============================================================
-
-with st.container(key="produce_section"):
-    st.markdown(
-        '<div class="section-title">🔥 오늘의 주요 농산물</div>',
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        '<div class="section-sub">'
-        '대표 규격 기준 · 전 경매 대비 변동 · 최근 7회 평균과 비교합니다.'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-    # 실제 농산물 사진 매핑 (assets/produce 폴더의 WebP 이미지 사용)
-    PRODUCE_PHOTOS = {
-        # 기본 농산물
-        "양파":"onion", "대파":"scallion", "쪽파":"scallion", "실파":"spring_onion",
-        "감자":"potato", "당근":"carrot", "알배기배추":"napa_cabbage", "배추":"napa_cabbage",
-        "봄동":"napa_cabbage", "무":"radish", "양배추":"cabbage", "오이":"cucumber",
-        "애호박":"zucchini", "시금치":"spinach", "상추":"lettuce", "깻잎":"perilla",
-        "부추":"chives", "열무":"young_radish", "얼갈이":"young_radish", "브로콜리":"broccoli",
-        "미나리":"crown_daisy",
-        # 고추·과채류
-        "피망":"bell_pepper", "파프리카":"paprika", "토마토":"tomato", "방울토마토":"tomato",
-        "청양고추":"green_chili", "풋고추":"long_green_chili", "꽈리고추":"shishito_pepper", "홍고추":"red_chili",
-        "가지":"zucchini", "풋호박":"zucchini", "단호박":"potato", "주키니호박":"zucchini",
-        # 마늘·생강
-        "마늘":"garlic", "깐마늘":"peeled_garlic", "생강":"ginger", "마늘쫑":"garlic_scape",
-        # 버섯류
-        "느타리버섯":"oyster_mushroom", "팽이버섯":"enoki_mushroom", "새송이버섯":"king_oyster_mushroom",
-        "표고버섯":"shiitake_mushroom", "양송이버섯":"shiitake_mushroom", "목이버섯":"shiitake_mushroom",
-        "만가닥버섯":"oyster_mushroom", "노루궁뎅이버섯":"oyster_mushroom",
-        # 잎채소·나물류: 가장 가까운 실제 잎채소 사진을 사용
-        "청상추":"lettuce", "적상추":"lettuce", "로메인상추":"lettuce", "치커리":"crown_daisy",
-        "깻잎순":"perilla", "쑥갓":"crown_daisy", "근대":"spinach", "아욱":"spinach",
-        "냉이":"spinach", "달래":"chives", "고사리":"spinach", "취나물":"crown_daisy",
-        "참나물":"crown_daisy", "청경채":"napa_cabbage", "유채나물":"spinach",
-        # 뿌리·특수채소
-        "고구마":"potato", "연근":"radish", "콜라비":"cabbage", "비트":"radish",
-        "적채":"cabbage", "케일":"spinach", "셀러리":"chives", "아스파라거스":"chives",
-        "방울양배추":"cabbage",
-    }
-
-    @st.cache_data(show_spinner=False)
-    def produce_photo_data_uri(photo_name):
-        photo_path = Path(__file__).parent / "assets" / "produce" / f"{photo_name}.webp"
-        if not photo_path.exists():
-            return ""
-        encoded = base64.b64encode(photo_path.read_bytes()).decode("ascii")
-        return f"data:image/webp;base64,{encoded}"
-
-    # ============================================================
-    # 품목별 이상 가격 / 데이터 지연 사전 점검
-    # ============================================================
-
-    price_quality_alerts = []
-    _home_representative_by_item = {}
-    _home_price_info_by_item = {}
-    for _check_item in display_items:
-        _check_custom = catalog_by_name.get(_check_item)
-        # 직접 판매가격만 쓰는 품목은 시장 가격 조회에서 제외합니다.
-        if _check_custom and _check_custom.get("price_mode") == "manual":
-            _home_representative_by_item[_check_item] = None
-            _home_price_info_by_item[_check_item] = None
-            continue
-        _check_rep = choose_representative_spec(_check_item)
-        _home_representative_by_item[_check_item] = _check_rep
-        if not _check_rep:
-            _home_price_info_by_item[_check_item] = None
-            continue
-        _check_info = get_price_info(_check_item, _check_rep["grade"], _check_rep["unit"])
-        _home_price_info_by_item[_check_item] = _check_info
-        if not _check_info:
-            continue
-        _lag_days = max(0, (latest_auction_date.date() - _check_info["date"].date()).days)
-        if _check_info.get("anomaly"):
-            price_quality_alerts.append({"item": _check_item, "kind": "anomaly", "message": _check_info.get("anomaly_reason", "가격 변동 확인 필요"), "date": _check_info["date"].strftime("%Y-%m-%d")})
-        if _lag_days >= 3:
-            price_quality_alerts.append({"item": _check_item, "kind": "stale", "message": f"최신 전체 경매일보다 {_lag_days}일 오래된 데이터", "date": _check_info["date"].strftime("%Y-%m-%d")})
-
-    if price_quality_alerts:
-        anomaly_count = sum(x["kind"] == "anomaly" for x in price_quality_alerts)
-        stale_count = sum(x["kind"] == "stale" for x in price_quality_alerts)
-        st.markdown(
-            '<div class="price-quality-alert">'
-            '<span class="alert-title">⚠️ 가격 / 데이터 확인 알림</span>'
-            f'이상 변동 {anomaly_count}개 품목 · 데이터 지연 {stale_count}개 품목<br>'
-            '아래 품목별 상세 내용을 확인해 주세요.'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-        with st.expander("⚠️ 가격 이상·오래된 데이터 상세 보기", expanded=False):
-            for alert in price_quality_alerts:
-                icon = "📈" if alert["kind"] == "anomaly" else "🕒"
-                st.write(f"{icon} **{alert['item']}** — {alert['message']} (기준일 {alert['date']})")
-    elif display_items:
-        st.caption("✅ 표시 대상 품목에서 큰 폭의 이상 변동이나 데이터 지연이 발견되지 않았습니다.")
-
-    # 직접관리 가격 이력은 한 번만 읽고 품목별 최신 가격을 재사용합니다.
-    _manual_latest_by_item = {}
-    if any(x.get("price_mode") in ("manual", "mixed") for x in catalog_items):
-        _manual_rows = load_manual_price_history()
-        for _row in _manual_rows:
-            _name = _row.get("item", "")
-            _price = price_to_int(_row.get("price"))
-            if not _name or _price is None:
-                continue
-            _old = _manual_latest_by_item.get(_name)
-            _sort_key = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
-            if _old is None or _sort_key >= _old[0]:
-                _manual_latest_by_item[_name] = (_sort_key, _row)
-    _manual_latest_by_item = {name: pair[1] for name, pair in _manual_latest_by_item.items()}
-
-    # ============================================================
-    # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
-    for row_start in range(0, len(display_items), 3):
-        cols = st.columns(3)
-        pair = display_items[row_start:row_start + 3]
-
-        for col, item in zip(cols, pair):
-            with col:
-                custom_item = catalog_by_name.get(item)
-                if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
-                    custom_item = None
-                _price_mode = custom_item.get("price_mode") if custom_item else "market"
-                _manual_only = _price_mode == "manual"
-                # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
-                representative = _home_representative_by_item.get(item)
-                info = _home_price_info_by_item.get(item)
-                current_manual = _manual_latest_by_item.get(item) if _manual_only else None
-                photo_key = PRODUCE_PHOTOS.get(item)
-                photo_uri = produce_photo_data_uri(photo_key) if photo_key else ""
-                photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
-                item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
-                item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                if _manual_only:
-                    price_value = current_manual.get("price") if current_manual else None
-                    change_text = "✍️ 직접 판매가격"
-                    spec_label = custom_item.get("unit", "규격 미입력")
-                else:
-                    # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
-                    price_value = info.get("current_price") if info else None
-                    change = info.get("previous_change") if info else None
-                    if change is None:
-                        change_text = "변동 정보 없음"
-                    elif change > 0:
-                        change_text = f"🔴 +{change:.1f}%"
-                    elif change < 0:
-                        change_text = f"🔵 {change:.1f}%"
-                    else:
-                        change_text = "⚪ 보합"
-                    if info and info.get("anomaly"):
-                        # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
-                        change_text = "⚠ 이상 변동 · 상세 확인"
-                    item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
-                    if item_lag_days is not None and item_lag_days >= 3:
-                        change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
-                    spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
-
-                # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
-                price_label = format_price(price_value) if price_value else "시세 미제공"
-                reference_badge = (
-                    '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
-                    if item in REFERENCE_ONLY_ITEMS else
-                    '<div class="market-reference-badge">시장 참고 시세</div>'
-                    if not _manual_only else ''
-                )
-                auction_date_label = (
-                    f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
-                    if (not _manual_only and info) else ''
-                )
-                st.markdown(
-                    f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
-                    f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
-                    f'<div class="mobile-produce-category">{item_category}</div>'
-                    f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                    f'<div class="mobile-produce-pricebox">{reference_badge}'
-                    f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
-                    f'<div class="mobile-produce-change">{change_text}</div></div></div>',
-                    unsafe_allow_html=True,
-                )
-                _cart_grade = (
-                    "" if _manual_only else
-                    (representative.get("grade", "") if representative else "")
-                )
-                _cart_unit = (
-                    str(custom_item.get("unit", "") or "") if _manual_only else
-                    (representative.get("unit", "") if representative else "")
-                )
-                _cart_reference_date = (
-                    current_manual.get("effective_date", "")
-                    if _manual_only and current_manual else
-                    (info["date"].strftime("%Y-%m-%d") if info else "")
-                )
-                # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
-                _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
-                _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item)
-                with st.container(key=f"product_actions_{_action_key}"):
-                    _action_cols = st.columns(2, gap="small")
-                    with _action_cols[0]:
-                        st.button(
-                            "🛒 장바구니 담기",
-                            key=f"quote_add_{_action_key}",
-                            use_container_width=True,
-                            on_click=add_quote_cart_from_callback,
-                            args=(
-                                item,
-                                _cart_grade,
-                                _cart_unit,
-                                price_value,
-                                _cart_reference_date,
-                                _cart_reference_type,
-                            ),
-                        )
-                    with _action_cols[1]:
-                        if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
-                            st.session_state.selected_item = item
-                            st.rerun()
-
+# 홈 화면에서는 주요 농산물 카드/데이터 알림 영역을 표시하지 않습니다.
 
 # ============================================================
 # 통합 품목 관리 (기본 품목 + 직접 등록 품목)
