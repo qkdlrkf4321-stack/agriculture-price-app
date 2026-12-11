@@ -2000,7 +2000,7 @@ div[data-testid="stTextInput"] label {
 .home-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 12px; padding:11px 15px; border-left:5px solid #3b9b68; border-radius:9px; background:linear-gradient(90deg,#edf8f0 0%,#f8fbf8 100%); color:#183b2a; font-size:19px; font-weight:950; letter-spacing:-.3px; }
 .home-category-heading small { color:#64806e; font-size:13px; font-weight:800; }
 .mobile-produce-card { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
-.mobile-produce-photo { flex:0 0 84px; width:84px; min-width:0; height:84px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
+.mobile-produce-photo { flex:0 0 108px; width:108px; min-width:0; height:108px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
 .mobile-produce-photo img { width:100%; height:100%; object-fit:cover; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
@@ -2168,7 +2168,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
   .mobile-produce-card { gap:3px; padding:7px 8px; min-height:70px; }
-  .mobile-produce-photo { flex:0 0 76px; width:76px; min-width:0; height:76px; }
+  .mobile-produce-photo { flex:0 0 96px; width:96px; min-width:0; height:96px; }
   .mobile-produce-info { min-width:0; }
   .mobile-produce-pricebox { flex-basis:88px; width:88px; min-width:0; max-width:38%; }
   .mobile-produce-change { font-size:11px; }
