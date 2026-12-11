@@ -5484,7 +5484,8 @@ with st.container(key="produce_section"):
         compact = re.sub(r"\([^)]*\)", "", compact)
         compact = re.sub(r"\[[^]]*\]", "", compact)
         compact = re.sub(r"\d+(?:\.\d+)?(?:kg|g|개입|개|봉지|봉|단)", "", compact, flags=re.I)
-        compact = re.sub(r"(?:/|-)?(공장용|식당용|국산|수입|A급|B급|특품|특상|특|상|중|하|박스|소분|잔단|망)$", "", compact)
+        compact = re.sub(r"/망$", "", compact)
+        compact = re.sub(r"(?:/|-)?(공장용|식당용|국산|수입|A급|B급|특품|특상|특|상|중|하|박스|소분|잔단)$", "", compact)
         compact = compact.replace("/", "").replace(",", "").replace("+", "")
         compact = re.sub(r"^(국산|수입|박스|봉지|팩|인큐)", "", compact)
         aliases = {
@@ -5549,7 +5550,7 @@ with st.container(key="produce_section"):
             "알배기": "napa_cabbage", "얼무": "young_radish",
             "브로컬리": "broccoli", "깐양배추": "cabbage",
             "백오이": "cucumber", "청오이": "cucumber",
-            "쥬키니호박": "zucchini", "통로메인": "lettuce",
+            "쥬키니": "zucchini", "쥬키니호박": "zucchini", "통로메인": "lettuce",
             "햇무": "radish", "박스얼갈이": "young_greens",
             "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
             "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage"
