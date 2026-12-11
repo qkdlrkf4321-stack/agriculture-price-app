@@ -1158,6 +1158,12 @@ PREFERRED_UNITS = {
 # API에서 아직 최근 거래가 확인되지 않은 품목은 정확한 표준명으로만 연결해 두며,
 # 비슷한 품목으로 임의 대체하지 않습니다.
 ITEM_ALIASES.update({
+    "감자 (왕왕) (10kg)": ["감자"],
+    "감자 (왕왕) (20kg)": ["감자"],
+    "감자 (왕특) (10kg)": ["감자"],
+    "감자 (왕특) (20kg)": ["감자"],
+    "조림 감자 (10kg)": ["감자"],
+    "조림 감자 (20kg)": ["감자"],
     "취나물 (4kg)": ["취나물"],
     "참나물 (4kg)": ["참나물"],
     "박스 미나리 (4kg)": ["돌미나리"],
@@ -1430,7 +1436,12 @@ POTATO_10KG_ITEMS = {
     "조림 감자 (10kg)",
 }
 POTATO_20KG_UNIT = "20키로상자"
-PREFERRED_UNITS.update({item: [POTATO_20KG_UNIT] for item in POTATO_10KG_ITEMS})
+POTATO_MARKET_ITEMS = POTATO_10KG_ITEMS | {
+    "감자 (왕왕) (20kg)",
+    "감자 (왕특) (20kg)",
+    "조림 감자 (20kg)",
+}
+PREFERRED_UNITS.update({item: [POTATO_20KG_UNIT] for item in POTATO_MARKET_ITEMS})
 
 # 판매 규격과 API 규격이 다르거나 단위 구분이 중요한 품목은 임의 대체를 금지합니다.
 STRICT_UNIT_ITEMS = {"깻바라 (박스)", "가지 (상)", "가지 (특)", "꽃상추 소분 (보통잎 / 1kg / A급)", "쥬키니 소분 (1kg)", "알배기, 특 (국산 / 12개입)", "알배기, 상 (12개입)", "양상추 ( 수입 / 12개입 )", "슬팽이 (34개입)", "감자 (왕왕) (10kg)", "감자 (왕왕) (20kg)", "감자 (왕특) (10kg)", "감자 (왕특) (20kg)", "조림 감자 (10kg)", "조림 감자 (20kg)"}
