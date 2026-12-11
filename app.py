@@ -4329,14 +4329,25 @@ KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"
 st.markdown("""<style>
 /* 좌측 탐색 패널 + 중앙 시세 집중 레이아웃 */
 @media (min-width: 769px) {
-  section[data-testid="stSidebar"] { min-width:255px !important; max-width:255px !important; border-right:1px solid #e5e7eb; }
+  section[data-testid="stSidebar"] { min-width:300px !important; max-width:300px !important; border-right:1px solid #e5e7eb; }
   section[data-testid="stSidebar"] > div { padding-top:1rem; }
   .main .block-container { max-width:1500px; padding-top:1.2rem; }
 }
-.sidebar-brand { font-size:23px; font-weight:950; color:#17212b; letter-spacing:-.6px; padding:4px 3px 14px; }
-.sidebar-section-title { font-size:13px; font-weight:900; color:#64748b; margin:15px 0 7px; letter-spacing:.2px; }
-.sidebar-note { font-size:12px; line-height:1.55; color:#596579; background:#f7f9fc; border:1px solid #e7ebf0; border-radius:10px; padding:10px; margin:8px 0; }
-.sidebar-contact a { display:block; text-decoration:none !important; font-size:13px; font-weight:850; padding:9px 11px; margin:6px 0; border-radius:9px; background:#fff3eb; color:#c2410c !important; border:1px solid #fed7aa; }
+.sidebar-brand { font-size:29px; font-weight:950; color:#17212b; letter-spacing:-.6px; padding:4px 3px 14px; }
+.sidebar-section-title { font-size:18px; font-weight:900; color:#64748b; margin:15px 0 7px; letter-spacing:.2px; }
+.sidebar-note { font-size:14px; line-height:1.65; color:#596579; background:#f7f9fc; border:1px solid #e7ebf0; border-radius:10px; padding:10px; margin:8px 0; }
+.sidebar-contact a { display:block; text-decoration:none !important; font-size:16px; font-weight:850; padding:9px 11px; margin:6px 0; border-radius:9px; background:#fff3eb; color:#c2410c !important; border:1px solid #fed7aa; }
+section[data-testid="stSidebar"] [data-testid="stButton"] button {
+  min-height:48px !important; font-size:17px !important; font-weight:850 !important;
+  border-radius:11px !important; padding:10px 12px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+  font-size:16px !important; font-weight:750 !important; line-height:1.4 !important;
+  padding-top:4px !important; padding-bottom:4px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] { gap:7px !important; }
+section[data-testid="stSidebar"] hr { margin:15px 0 !important; }
+
 @media (max-width:768px) {
   section[data-testid="stSidebar"] { min-width: min(85vw, 300px) !important; }
   .main .block-container { padding-top:1rem; }
@@ -4596,8 +4607,8 @@ if _current_theme_type == "light":
 st.markdown(
     f'<div class="market-hero">'
     f'<div class="market-brand"><div class="market-brand-icon">🌱</div>'
-    f'<div><div class="market-title">오늘의 농산물 시세</div>'
-    f'<div class="market-tagline">가락시장 경매 기준 농산물 가격 정보</div></div></div>'
+    f'<div><div class="market-title">오늘장</div>'
+    f'<div class="market-tagline">농산물 시세부터 구매·주문까지</div></div></div>'
     f'<div class="market-date"><div class="market-date-main">📅 {sales_date_text}</div>'
     f'<div class="market-date-sub">가락시장 경매 기준</div></div></div>',
     unsafe_allow_html=True,
@@ -4609,7 +4620,7 @@ else:
     kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
 
 with st.sidebar:
-    st.markdown('<div class="sidebar-brand">🌱 모두의시장</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-brand">🌱 오늘장</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-section-title">메뉴</div>', unsafe_allow_html=True)
     if st.button("🏠 홈", key="sidebar_home", use_container_width=True):
         st.session_state.show_purchase_dashboard = False
@@ -4626,7 +4637,53 @@ with st.sidebar:
         st.session_state.selected_item = None
         st.session_state.show_quote_cart = False
         st.rerun()
-    st.divider()
+
+
+# 검색과 카테고리는 첫 화면에서 바로 사용할 수 있도록 최상단에 배치합니다.
+with st.container(key="search_category_section"):
+    st.markdown('<div class="section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-sub">품목명을 검색하거나 왼쪽 카테고리에서 분류를 선택하세요.</div>', unsafe_allow_html=True)
+    if "home_search_query" not in st.session_state:
+        st.session_state.home_search_query = ""
+
+    with st.form("home_search_form", clear_on_submit=False):
+        _search_col, _submit_col = st.columns([8, 1])
+        with _search_col:
+            search_input = st.text_input(
+                "품목 검색",
+                value=st.session_state.home_search_query,
+                placeholder="양파, 대파, 오이 등을 검색해보세요.",
+                key="home_search_input",
+            )
+        with _submit_col:
+            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+            search_submitted = st.form_submit_button("검색", use_container_width=True)
+
+    if search_submitted:
+        st.session_state.home_search_query = search_input.strip()
+        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
+        st.session_state.home_category_filter = "전체"
+
+    search_text = st.session_state.home_search_query
+
+    catalog_items = [x for x in load_catalog() if x.get("active", True)]
+    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
+    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
+    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
+    # 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
+    if "home_category_filter" not in st.session_state:
+        st.session_state.home_category_filter = "전체"
+
+    with st.sidebar:
+        st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
+        category_filter = st.radio(
+            "품목 카테고리",
+            CATEGORY_OPTIONS,
+            key="home_category_filter",
+            label_visibility="collapsed",
+        )
+
+
     st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
     st.markdown(
         '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
@@ -4645,7 +4702,6 @@ with st.sidebar:
         f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
         unsafe_allow_html=True,
     )
-
 
 with st.sidebar:
     # 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
@@ -4695,50 +4751,6 @@ with st.sidebar:
         f'</div>',
         unsafe_allow_html=True,
     )
-
-# 검색과 카테고리는 첫 화면에서 바로 사용할 수 있도록 최상단에 배치합니다.
-with st.container(key="search_category_section"):
-    st.markdown('<div class="section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
-    st.markdown('<div class="section-sub">품목명을 검색하거나 왼쪽 카테고리에서 분류를 선택하세요.</div>', unsafe_allow_html=True)
-    if "home_search_query" not in st.session_state:
-        st.session_state.home_search_query = ""
-
-    with st.form("home_search_form", clear_on_submit=False):
-        _search_col, _submit_col = st.columns([8, 1])
-        with _search_col:
-            search_input = st.text_input(
-                "품목 검색",
-                value=st.session_state.home_search_query,
-                placeholder="양파, 대파, 오이 등을 검색해보세요.",
-                key="home_search_input",
-            )
-        with _submit_col:
-            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-            search_submitted = st.form_submit_button("검색", use_container_width=True)
-
-    if search_submitted:
-        st.session_state.home_search_query = search_input.strip()
-        # 검색 실행 시 PC/모바일 공통으로 카테고리 필터를 전체로 초기화
-        st.session_state.home_category_filter = "전체"
-
-    search_text = st.session_state.home_search_query
-
-    catalog_items = [x for x in load_catalog() if x.get("active", True)]
-    catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
-    manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
-    display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-    # 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
-    if "home_category_filter" not in st.session_state:
-        st.session_state.home_category_filter = "전체"
-
-    with st.sidebar:
-        st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
-        category_filter = st.radio(
-            "품목 카테고리",
-            CATEGORY_OPTIONS,
-            key="home_category_filter",
-            label_visibility="collapsed",
-        )
 
     if category_filter != "전체":
         display_items = [
