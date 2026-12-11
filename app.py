@@ -4611,9 +4611,21 @@ else:
 with st.sidebar:
     st.markdown('<div class="sidebar-brand">🌱 모두의시장</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-section-title">메뉴</div>', unsafe_allow_html=True)
-    st.markdown("🏠 홈")
-    st.markdown("📈 **시세**")
-    st.markdown("📒 내 구매 현황")
+    if st.button("🏠 홈", key="sidebar_home", use_container_width=True):
+        st.session_state.show_purchase_dashboard = False
+        st.session_state.selected_item = None
+        st.session_state.show_quote_cart = False
+        st.rerun()
+    if st.button("📈 시세", key="sidebar_market", type="primary", use_container_width=True):
+        st.session_state.show_purchase_dashboard = False
+        st.session_state.selected_item = None
+        st.session_state.show_quote_cart = False
+        st.rerun()
+    if st.button("📒 내 구매 현황", key="sidebar_purchase", use_container_width=True):
+        st.session_state.show_purchase_dashboard = True
+        st.session_state.selected_item = None
+        st.session_state.show_quote_cart = False
+        st.rerun()
     st.divider()
     st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
     st.markdown(
