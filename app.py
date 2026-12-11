@@ -5357,7 +5357,7 @@ with st.container(key="produce_section"):
     _manual_latest_by_item = {name: pair[1] for name, pair in _manual_latest_by_item.items()}
 
     # ============================================================
-    # 압축형 카드 출력: PC 3열, 모바일에서는 사진 포함 간결한 카드
+    # 가독성을 우선해 PC·태블릿·모바일 모두 한 줄 2열 카드로 출력
     # 전체 보기에서는 상품을 등록 카테고리별로 묶어 섹션 제목을 표시합니다.
     _category_groups = []
     if category_filter == "전체":
@@ -5377,9 +5377,9 @@ with st.container(key="produce_section"):
             f'<small>{len(_group_items)}개 품목</small></div>',
             unsafe_allow_html=True,
         )
-        for row_start in range(0, len(_group_items), 3):
-            cols = st.columns(3)
-            pair = _group_items[row_start:row_start + 3]
+        for row_start in range(0, len(_group_items), 2):
+            cols = st.columns(2)
+            pair = _group_items[row_start:row_start + 2]
     
             for col, item in zip(cols, pair):
                 with col:
