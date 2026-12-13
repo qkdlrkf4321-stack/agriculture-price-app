@@ -5286,41 +5286,15 @@ for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
 
 if st.session_state.site_page == "brand":
     st.markdown("""
-    <div class="todayjang-hero">
-      <div class="todayjang-kicker">TODAYJANG · 오늘장</div>
-      <h1>식당의 장보기를<br>더 똑똑하고 편리하게.</h1>
-      <p>오늘장은 식당 사장님들이 매일 필요한 농산물을 더 쉽게 살펴보고,
-      시장 가격을 확인한 뒤 자신 있게 주문할 수 있도록 돕는 농산물 파트너입니다.</p>
-    </div>
-    <div class="todayjang-section">
-      <h3>오늘장은 왜 존재할까요?</h3>
-      <p>농산물 가격은 매일 달라지고, 품목과 규격도 다양합니다.
-      바쁜 식당 운영 중에 필요한 상품을 찾고 가격을 비교하고 주문하는 일은 적지 않은 시간과 노력이 듭니다.
-      오늘장은 흩어져 있던 농산물 정보와 주문 과정을 한곳에 모아 이 불편을 줄이기 위해 시작합니다.</p>
-    </div>
+    <div class="todayjang-hero" style="text-align:center"><div class="todayjang-kicker">TODAYJANG</div>
+    <h1>좋은 식재료,<br>더 나은 오늘.</h1><p style="margin:0 auto">식당의 장보기를 더 쉽고, 더 똑똑하게.</p></div>
+    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>시세는 투명하게</b><span>매일의 시장 흐름을 한눈에.</span></div>
+    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>구매는 간편하게</b><span>필요한 농산물을 빠르게 찾고 주문까지.</span></div>
+    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>운영은 든든하게</b><span>식당 사장님의 현명한 선택을 돕는 파트너.</span></div>
     """, unsafe_allow_html=True)
-    _benefit_cols = st.columns(3, gap="medium")
-    _benefits = [
-        ("📊 가격을 알고 구매", "가락시장 경매 참고 시세를 확인하고 구매 판단에 필요한 기준을 얻을 수 있습니다."),
-        ("⏱️ 장보는 시간 절약", "품목 검색과 카테고리 탐색으로 필요한 농산물을 빠르게 찾을 수 있습니다."),
-        ("🤝 주문 과정을 한곳에서", "필요한 품목을 담아 견적을 요청하고 주문 관련 내용을 확인할 수 있습니다."),
-    ]
-    for _col, (_title, _desc) in zip(_benefit_cols, _benefits):
-        with _col:
-            st.markdown(f'<div class="todayjang-benefit"><b>{_title}</b><span>{_desc}</span></div>', unsafe_allow_html=True)
-    st.markdown("""
-    <div class="todayjang-section">
-      <h3>식당 사장님께 기대하는 변화</h3>
-      <p>가격 정보를 확인하는 습관, 필요한 품목을 찾는 시간의 단축, 주문 내용의 명확한 정리.
-      오늘장은 식당 사장님이 재료 준비와 손님에게 더 집중할 수 있도록 돕는 것을 목표로 합니다.
-      시장 참고 시세는 실제 납품 확정가격이 아니며, 최종 공급가격은 품목·규격·품질·수량·배송 조건에 따라 안내됩니다.</p>
-    </div>
-    """, unsafe_allow_html=True)
-    if st.button("농산물 시세 확인하기 →", key="brand_to_market", type="primary", use_container_width=True):
-        st.session_state.site_page = "market"
-        st.rerun()
+    if st.button("오늘장 시작하기 →", key="brand_to_market", type="primary", use_container_width=True):
+        st.session_state.site_page = "market"; st.rerun()
     st.stop()
-
 if st.session_state.site_page == "order":
     st.markdown("""
     <div class="todayjang-hero">
@@ -5409,140 +5383,32 @@ if KAKAO_CHANNEL_URL:
 else:
     kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
 
-with st.container():
-    st.markdown(
-        f'<div class="sidebar-sales-date"><div class="sidebar-sales-date-label">📅 판매 기준일</div>'
-        f'<div class="sidebar-sales-date-value">{sales_date_text}</div></div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="sidebar-brand">🌱 오늘장 · 농산물 시세</div>', unsafe_allow_html=True)
-
-# 검색창은 좌측 카테고리 바로 아래에 배치하고, 중앙 본문은 시세 정보에 집중합니다.
-if "home_search_query" not in st.session_state:
-    st.session_state.home_search_query = ""
-if "home_search_input" not in st.session_state:
-    st.session_state.home_search_input = st.session_state.home_search_query
-
+# 시세 페이지: 카테고리를 최우선으로 배치하고 검색을 바로 연결
+if "home_search_query" not in st.session_state: st.session_state.home_search_query = ""
+if "home_search_input" not in st.session_state: st.session_state.home_search_input = st.session_state.home_search_query
 catalog_items = [x for x in load_catalog() if x.get("active", True)]
 catalog_by_name = {x.get("name", ""): x for x in catalog_items if x.get("name")}
 manual_names = [x.get("name", "") for x in catalog_items if x.get("name") and x.get("price_mode") == "manual"]
 display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if x.get("name")]))
-# 품목 분류는 좌측 패널에 고정해 중앙의 시세 목록을 넓게 사용합니다.
-if "home_category_filter" not in st.session_state:
-    st.session_state.home_category_filter = "전체"
-
-with st.container():
-    st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
-    search_input = st.text_input(
-        "품목 검색",
-        key="home_search_input",
-        placeholder="품목명을 입력하세요",
-        label_visibility="collapsed",
-    )
-    category_filter = st.session_state.get("home_category_filter", "전체")
+if "home_category_filter" not in st.session_state: st.session_state.home_category_filter = "전체"
+with st.container(key="home_category_nav"):
+    st.markdown('<div class="home-category-nav-head"><span class="home-category-nav-title">🥬 품목 카테고리</span><span class="home-category-nav-hint">원하는 품목군을 선택하세요</span></div>', unsafe_allow_html=True)
+    category_filter = st.radio("품목 카테고리", CATEGORY_OPTIONS, key="home_category_filter", horizontal=True, label_visibility="collapsed")
+    search_input = st.text_input("품목 검색", key="home_search_input", placeholder="🔎 품목명 검색")
     st.session_state.home_search_query = (search_input or "").strip()
     search_text = st.session_state.home_search_query
-
-
-with st.container():
-    st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
-    st.markdown(
-        f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
-        f'{kakao_html}<a href="{CONTACT_SMS}">✉️ 문자 문의　010-9819-8543</a></div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<a href="app/static/customer.html" target="_blank" rel="noopener" '
-        'style="display:block;text-align:center;margin:10px 0;padding:12px 14px;'
-        'border-radius:12px;background:#1769d2;color:white;font-weight:800;text-decoration:none">'
-        '👤 고객 회원가입 · 1:1 문의</a>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="sidebar-section-title">가격 안내</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="sidebar-note"><b>가락시장 경매 참고 시세</b><br>'
-        '표시 가격은 시장 참고 정보이며 실제 납품 확정가격이 아닙니다. '
-        '실제 공급가격은 품목·규격·품질·수량·배송 조건에 따라 달라질 수 있습니다.</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="sidebar-note">판매 기준일은 가장 최근에 완료된 가락시장 경매자료를 따릅니다. '
-        '휴장일에는 직전 실제 경매가격을 사용합니다.</div>',
-        unsafe_allow_html=True,
-    )
-
-
-with st.container():
-    # 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
-    def _parse_kst_status_time(value):
-        if not value:
-            return None
-        try:
-            parsed = dt.datetime.fromisoformat(str(value))
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=dt.timezone(dt.timedelta(hours=9)))
-            return parsed.astimezone(now_kst.tzinfo)
-        except (TypeError, ValueError):
-            return None
-    
-    _public_success_times = [
-        _parse_kst_status_time(update_status.get("last_success")),
-        _parse_kst_status_time(update_status.get("official_report_last_success")),
-    ]
-    _public_success_times = [value for value in _public_success_times if value is not None]
-    _public_last_success = max(_public_success_times) if _public_success_times else None
-    _public_last_attempt = _parse_kst_status_time(update_status.get("last_attempt"))
-    _public_failed_days = int(update_status.get("failed_query_days", 0) or 0)
-    _public_age_hours = (
-        max(0, (now_kst - _public_last_success).total_seconds() / 3600)
-        if _public_last_success else None
-    )
-    if _public_last_success is None:
-        _public_update_label, _public_update_class = "갱신 시각 확인 중", "warn"
-    elif _public_failed_days > 0 or (
-        _public_last_attempt and _public_last_attempt > _public_last_success + dt.timedelta(minutes=1)
-    ):
-        _public_update_label, _public_update_class = "최근 갱신 확인 필요", "warn"
-    elif _public_age_hours <= 30:
-        _public_update_label, _public_update_class = "정상 반영", "ok"
-    elif _public_age_hours <= 48:
-        _public_update_label, _public_update_class = "갱신 지연 확인", "warn"
-    else:
-        _public_update_label, _public_update_class = "업데이트 지연", "error"
-    _public_update_text = _public_last_success.strftime("%Y.%m.%d %H:%M") if _public_last_success else "확인 중"
-    _public_auction_text = latest_auction_date.strftime("%Y.%m.%d")
-    st.markdown(
-        f'<div class="transparency-strip">'
-        f'<div class="transparency-item"><span class="transparency-label">가격 출처</span><span class="transparency-value">가락시장 경락자료</span></div>'
-        f'<div class="transparency-item"><span class="transparency-label">최신 실제 경매일</span><span class="transparency-value">{_public_auction_text}</span></div>'
-        f'<div class="transparency-item"><span class="transparency-label">가격 데이터 반영 시각</span><span class="transparency-value">{_public_update_text}</span></div>'
-        f'<div class="transparency-status {_public_update_class}">{_public_update_label}</div>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
-
-    if category_filter != "전체":
-        display_items = [
-            item for item in display_items
-            if (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타")) == category_filter
-        ]
-
-    if search_text:
-        keyword = clean_text(search_text)
-        # 품목/별칭 문자열만 검사하며 시세 DataFrame에는 접근하지 않습니다.
-        filtered_items = []
-        for item in display_items:
-            searchable_names = [item, *ITEM_ALIASES.get(item, [])]
-            if any(keyword in clean_text(name) for name in searchable_names):
-                filtered_items.append(item)
-        display_items = filtered_items
-
-    st.caption(f"표시 품목 {len(display_items):,}개")
-    if not display_items:
-        st.info("조건에 맞는 품목이 없습니다. 검색어를 바꾸거나 다른 카테고리를 선택해 주세요.")
-
-
-
+st.markdown('<div class="home-category-fixed-spacer" aria-hidden="true"></div>', unsafe_allow_html=True)
+if category_filter != "전체":
+    display_items = [item for item in display_items if (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타")) == category_filter]
+if search_text:
+    keyword = clean_text(search_text)
+    filtered_items = []
+    for item in display_items:
+        searchable_names = [item, *ITEM_ALIASES.get(item, [])]
+        if any(keyword in clean_text(name) for name in searchable_names): filtered_items.append(item)
+    display_items = filtered_items
+st.caption(f"표시 품목 {len(display_items):,}개")
+if not display_items: st.info("조건에 맞는 품목이 없습니다. 검색어를 바꾸거나 다른 카테고리를 선택해 주세요.")
 # 개인 구매 데이터는 관리자 로그인 상태에서만 요약 카드로 표시합니다.
 if ADMIN_MODE:
     with st.container(key="purchase_section"):
@@ -5708,25 +5574,6 @@ with st.container(key="market_section"):
 # 주요 농산물
 # ============================================================
 
-# 품목 카테고리는 상품 목록과 분리된 독립 영역으로 두어 스크롤 고정이 끊기지 않게 합니다.
-with st.container(key="home_category_nav"):
-    st.markdown(
-        '<div class="home-category-nav-head">'
-        '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
-        '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    category_filter = st.radio(
-        "품목 카테고리",
-        CATEGORY_OPTIONS,
-        key="home_category_filter",
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-
-# 카테고리 바는 뷰포트에 고정되므로 상품 목록 위에 공간을 확보합니다.
-st.markdown('<div class="home-category-fixed-spacer" aria-hidden="true"></div>', unsafe_allow_html=True)
 with st.container(key="produce_section"):
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
