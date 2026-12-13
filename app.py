@@ -1762,6 +1762,18 @@ ensure_starter_catalog()
 st.markdown(
     """
 <style>
+/* 왼쪽 사이드바 제거: 기존 메뉴와 정보는 메인 화면으로 이동 */
+section[data-testid="stSidebar"],
+[data-testid="collapsedControl"] {
+    display: none !important;
+}
+.stAppViewContainer .main .block-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: clamp(12px, 2.2vw, 32px) !important;
+    padding-right: clamp(12px, 2.2vw, 32px) !important;
+}
+
 .main-title {
     font-size: 34px;
     font-weight: 800;
@@ -5237,7 +5249,7 @@ if KAKAO_CHANNEL_URL:
 else:
     kakao_html = '<span class="contact-link kakao">💬 카카오톡 문의</span>'
 
-with st.sidebar:
+with st.container():
     st.markdown(
         f'<div class="sidebar-sales-date"><div class="sidebar-sales-date-label">📅 판매 기준일</div>'
         f'<div class="sidebar-sales-date-value">{sales_date_text}</div></div>',
@@ -5276,7 +5288,7 @@ display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if 
 if "home_category_filter" not in st.session_state:
     st.session_state.home_category_filter = "전체"
 
-with st.sidebar:
+with st.container():
     st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
     search_input = st.text_input(
         "품목 검색",
@@ -5289,7 +5301,7 @@ with st.sidebar:
     search_text = st.session_state.home_search_query
 
 
-with st.sidebar:
+with st.container():
     st.markdown('<div class="sidebar-section-title">문의하기</div>', unsafe_allow_html=True)
     st.markdown(
         f'<div class="sidebar-contact"><a href="{CONTACT_TEL}">📞 전화 문의　010-9819-8543</a>'
@@ -5317,7 +5329,7 @@ with st.sidebar:
     )
 
 
-with st.sidebar:
+with st.container():
     # 고객도 확인할 수 있는 가격 데이터 투명성 정보입니다. 내부 진단 상세는 관리자에게만 공개합니다.
     def _parse_kst_status_time(value):
         if not value:
