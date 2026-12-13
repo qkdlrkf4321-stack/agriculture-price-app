@@ -2031,6 +2031,7 @@ div[data-testid="stTextInput"] label {
     margin-bottom:0 !important;
 }
 .st-key-produce_section [class*="st-key-product_card_"] {
+    position:relative !important;
     border:1.5px solid #b8c5d3;
     border-radius:13px;
     padding:7px !important;
@@ -2048,10 +2049,14 @@ div[data-testid="stTextInput"] label {
     height:auto;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
-    margin-top:0 !important;
-}
-.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
-    margin-top:-2px !important;
+    position:absolute !important;
+    right:126px !important;
+    top:50% !important;
+    transform:translateY(-50%) !important;
+    width:68px !important;
+    margin:0 !important;
+    padding:0 !important;
+    z-index:3 !important;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
     min-height:26px !important;
@@ -2063,8 +2068,17 @@ div[data-testid="stTextInput"] label {
     line-height:1 !important;
     border-radius:8px !important;
 }
-.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="column"]:first-child {
-    flex:8 1 0% !important;
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
+    display:grid !important;
+    grid-template-columns:32px 32px !important;
+    gap:4px !important;
+    width:68px !important;
+}
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="column"] {
+    width:32px !important;
+    min-width:32px !important;
+    max-width:32px !important;
+    flex:none !important;
 }
 
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
@@ -2162,11 +2176,15 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     overflow:visible !important;
   }
   /* 모바일 상품 카드의 장바구니/상세 버튼은 항상 2열로 나란히 배치 */
+  .st-key-produce_section [class*="st-key-product_actions_"] {
+    right:100px !important;
+    width:68px !important;
+  }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
     display:grid !important;
-    grid-template-columns:minmax(0, 1fr) 32px 32px !important;
+    grid-template-columns:32px 32px !important;
     gap:4px !important;
-    width:100% !important;
+    width:68px !important;
   }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
     flex:none !important;
@@ -5895,7 +5913,7 @@ with st.container(key="produce_section"):
                         _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
                         with st.container(key=f"product_actions_{_action_key}"):
                             # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
-                            _spacer, _cart_col, _detail_col = st.columns([8, 1, 1], gap="small")
+                            _cart_col, _detail_col = st.columns([1, 1], gap="small")
                             with _cart_col:
                                 st.button(
                                     "🛒",
