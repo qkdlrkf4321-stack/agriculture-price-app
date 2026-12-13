@@ -3823,6 +3823,17 @@ def _produce_strip():
             cells += f'<figure><img alt="{label}" src="data:image/webp;base64,{data}"><figcaption>{label}</figcaption></figure>'
     return f'<div class="tj-strip">{cells}</div>'
 
+_TJ_LOGO_B64 = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNSIgZmlsbD0iIzBGM0YyQSIvPjxwYXRoIGQ9Ik0xNiA0N2ExNiAxNiAwIDAgMSAzMiAweiIgZmlsbD0iI0YyQjIwMCIvPjxwYXRoIGQ9Ik0zMiA0N1YyNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTMyIDMzQzIyIDMzIDE3IDI3IDE3IDE5YzggMCAxNSA0IDE1IDE0eiIgZmlsbD0iIzlCRTBCMiIvPjxwYXRoIGQ9Ik0zMiAyNmMwLTggNi0xMyAxNS0xMyAwIDgtNiAxMy0xNSAxM3oiIGZpbGw9IiNmZmYiLz48cmVjdCB4PSIxMSIgeT0iNDciIHdpZHRoPSI0MiIgaGVpZ2h0PSIzLjYiIHJ4PSIxLjgiIGZpbGw9IiNmZmYiLz48L3N2Zz4K"
+
+
+def _brandbar_html():
+    return (
+        '<div class="tj-brandbar"><img class="tj-logo" alt="" src="data:image/svg+xml;base64,'
+        + _TJ_LOGO_B64
+        + '"><b>오늘장</b><span>남촌 농산물도매시장</span></div>'
+    )
+
+
 def _apply_tj_design():
     st.markdown("<style>@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');</style>", unsafe_allow_html=True)
     st.markdown("""<style>
@@ -3837,7 +3848,8 @@ def _apply_tj_design():
 .stApp a:focus-visible,.stApp button:focus-visible,.stApp input:focus-visible,.stApp [role="radio"]:focus-visible{outline:3px solid #f2b200 !important;outline-offset:2px !important}
 
 /* 상단 브랜드 줄과 관리자 버튼 */
-.tj-brandbar{display:flex;align-items:baseline;gap:10px;min-height:44px;padding:4px 0 6px}
+.tj-brandbar{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 0 6px}
+.tj-logo{width:38px;height:38px;flex:none;display:block}
 .tj-brandbar b{font-size:26px;font-weight:900;letter-spacing:-.04em;color:var(--tj-deep)}
 .tj-brandbar span{font-size:14px;font-weight:600;color:var(--tj-mute)}
 .stApp .st-key-admin_topbar button{min-height:36px !important;padding:4px 12px !important;border:1px solid var(--tj-line) !important;border-radius:999px !important;background:#fff !important;box-shadow:none !important}
@@ -4002,7 +4014,7 @@ if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.
 
 if st.session_state.show_quote_cart:
     _apply_tj_design()
-    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
+    st.markdown(_brandbar_html(), unsafe_allow_html=True)
     st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
     st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
 
@@ -5444,7 +5456,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
+st.markdown(_brandbar_html(), unsafe_allow_html=True)
 _page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
 _nav_cols = st.columns(3, gap="small")
 for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
