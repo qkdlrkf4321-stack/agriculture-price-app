@@ -2010,8 +2010,9 @@ section.main .block-container,
   overflow:visible !important;
 }
 .st-key-home_category_nav {
-  position:relative !important;
-  align-self:flex-start !important;
+  position:sticky !important;
+  top:0 !important;
+  align-self:stretch !important;
   isolation:isolate !important;
   z-index:999 !important;
   box-sizing:border-box !important;
@@ -2026,7 +2027,7 @@ section.main .block-container,
   backdrop-filter:blur(12px);
 }
 .st-key-home_category_nav.is-fixed {
-  position:fixed !important;
+  position:sticky !important;
   top:0 !important;
   margin:0 !important;
   z-index:10000 !important;
@@ -2071,9 +2072,10 @@ section.main .block-container,
 @media (max-width:700px) {
   /* 모바일에서는 상단 고정 바를 화면 폭에 맞춰 유지 */
   .st-key-home_category_nav {
-    position:relative !important;
-    align-self:flex-start !important;
-    z-index:1000 !important;
+    position:sticky !important;
+    top:0 !important;
+    align-self:stretch !important;
+    z-index:10000 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
   }
@@ -5544,81 +5546,25 @@ with st.container(key="market_section"):
 # 주요 농산물
 # ============================================================
 
-with st.container(key="produce_section"):
-    # 카테고리 바를 상품 목록 전체를 감싸는 컨테이너 안에 배치해야
-    # sticky의 부모 영역이 상품 목록 끝까지 유지됩니다.
-    with st.container(key="home_category_nav"):
-        st.markdown(
-            '<div class="home-category-nav-head">'
-            '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
-            '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
-            '</div>',
-            unsafe_allow_html=True,
-        )
-        category_filter = st.radio(
-            "품목 카테고리",
-            CATEGORY_OPTIONS,
-            key="home_category_filter",
-            horizontal=True,
-            label_visibility="collapsed",
-        )
-    # Streamlit의 내부 스크롤 컨테이너에서도 확실히 고정되도록 스크롤 위치를 감지해 fixed 전환합니다.
-    st.html("""
-    <script>
-    (() => {
-      const install = () => {
-        const nav = parent.document.querySelector('.st-key-home_category_nav');
-        if (!nav || nav.dataset.stickyReady === '1') return;
-        nav.dataset.stickyReady = '1';
-        const doc = parent.document;
-        const spacer = doc.createElement('div');
-        spacer.setAttribute('data-category-nav-spacer', '1');
-        spacer.style.display = 'block';
-        spacer.style.height = '0px';
-        spacer.style.width = nav.offsetWidth + 'px';
-        nav.parentNode.insertBefore(spacer, nav);
+# 품목 카테고리는 상품 목록과 분리된 독립 영역으로 두어 스크롤 고정이 끊기지 않게 합니다.
+with st.container(key="home_category_nav"):
+    st.markdown(
+        '<div class="home-category-nav-head">'
+        '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
+        '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    category_filter = st.radio(
+        "품목 카테고리",
+        CATEGORY_OPTIONS,
+        key="home_category_filter",
+        horizontal=True,
+        label_visibility="collapsed",
+    )
 
-        const update = () => {
-          if (!nav.isConnected || !spacer.isConnected) return;
-          const rect = spacer.getBoundingClientRect();
-          const shouldFix = rect.top <= 0;
-          if (shouldFix && !nav.classList.contains('is-fixed')) {
-            spacer.style.display = 'block';
-            spacer.style.height = nav.offsetHeight + 'px';
-            spacer.style.width = nav.offsetWidth + 'px';
-            nav.classList.add('is-fixed');
-          } else if (!shouldFix && nav.classList.contains('is-fixed')) {
-            nav.classList.remove('is-fixed');
-            spacer.style.height = '0px';
-          }
-          if (nav.classList.contains('is-fixed')) {
-            const box = spacer.getBoundingClientRect();
-            nav.style.left = box.left + 'px';
-            nav.style.width = box.width + 'px';
-          }
-        };
-        parent.addEventListener('scroll', update, true);
-        parent.addEventListener('resize', update);
-        const observer = new MutationObserver(() => {
-          if (!nav.isConnected) {
-            observer.disconnect();
-            parent.removeEventListener('scroll', update, true);
-            parent.removeEventListener('resize', update);
-          } else {
-            update();
-          }
-        });
-        observer.observe(doc.body, {childList:true, subtree:true});
-        update();
-      };
-      install();
-      const timer = setInterval(() => {
-        if (parent.document.querySelector('.st-key-home_category_nav:not([data-sticky-ready="1"])')) install();
-      }, 500);
-      setTimeout(() => clearInterval(timer), 15000);
-    })();
-    </script>
-    """)
+# 상품 목록은 카테고리 내비게이션과 별도 컨테이너에서 렌더링합니다.
+with st.container(key="produce_section"):
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
         unsafe_allow_html=True,
