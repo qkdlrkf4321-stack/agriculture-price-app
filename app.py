@@ -5916,117 +5916,138 @@ with st.container(key="produce_section"):
     else:
         _category_groups = [(category_filter, display_items)] if display_items else []
 
-    for _group_category, _group_items in _category_groups:
-        st.markdown(
-            f'<div class="home-category-heading"><span>{_group_category}</span>'
-            f'<small>{len(_group_items)}개 품목</small></div>',
-            unsafe_allow_html=True,
+    # 카테고리 아코디언: 한 번에 한 카테고리만 펼쳐 모바일 스크롤을 줄입니다.
+    if "open_home_category" not in st.session_state:
+        st.session_state.open_home_category = (
+            category_filter if category_filter != "전체" else None
         )
-        # 모든 화면에서 한 줄에 상품 카드 1개씩 표시해 사진·정보·가격을 넉넉하게 배치
-        for item in _group_items:
-            cols = st.columns(1)
-            with cols[0]:
-                    custom_item = catalog_by_name.get(item)
-                    if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
-                        custom_item = None
-                    _price_mode = custom_item.get("price_mode") if custom_item else "market"
-                    _manual_only = _price_mode == "manual"
-                    # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
-                    representative = _home_representative_by_item.get(item)
-                    info = _home_price_info_by_item.get(item)
-                    current_manual = _manual_latest_by_item.get(item) if _manual_only else None
-                    photo_uri = produce_photo_data_uri(resolve_produce_photo(item))
-                    photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
-                    item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
-                    item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                    if _manual_only:
-                        price_value = current_manual.get("price") if current_manual else None
-                        change_text = "✍️ 직접 판매가격"
-                        spec_label = custom_item.get("unit", "규격 미입력")
-                    else:
-                        # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
-                        price_value = info.get("current_price") if info else None
-                        change = info.get("previous_change") if info else None
-                        if change is None:
-                            change_text = "변동 정보 없음"
-                        elif change > 0:
-                            change_text = f"🔴 +{change:.1f}%"
-                        elif change < 0:
-                            change_text = f"🔵 {change:.1f}%"
+    # 카테고리를 직접 선택한 경우 해당 카테고리를 자동으로 펼칩니다.
+    if category_filter != "전체":
+        st.session_state.open_home_category = category_filter
+    elif search_text and _category_groups:
+        # 검색 결과가 있는 첫 카테고리를 자동으로 펼쳐 결과를 바로 보여줍니다.
+        if st.session_state.open_home_category not in [x[0] for x in _category_groups]:
+            st.session_state.open_home_category = _category_groups[0][0]
+
+    for _group_category, _group_items in _category_groups:
+        _is_category_open = st.session_state.open_home_category == _group_category
+        _toggle_label = ("−" if _is_category_open else "+") + f"   {_group_category}   ·   {len(_group_items)}개 품목"
+        if st.button(
+            _toggle_label,
+            key="home_category_toggle_" + re.sub(r"[^0-9A-Za-z가-힣_-]", "_", _group_category),
+            type="primary" if _is_category_open else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.open_home_category = (
+                None if _is_category_open else _group_category
+            )
+            st.rerun()
+        if _is_category_open:
+            # 모든 화면에서 한 줄에 상품 카드 1개씩 표시해 사진·정보·가격을 넉넉하게 배치
+            for item in _group_items:
+                cols = st.columns(1)
+                with cols[0]:
+                        custom_item = catalog_by_name.get(item)
+                        if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
+                            custom_item = None
+                        _price_mode = custom_item.get("price_mode") if custom_item else "market"
+                        _manual_only = _price_mode == "manual"
+                        # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
+                        representative = _home_representative_by_item.get(item)
+                        info = _home_price_info_by_item.get(item)
+                        current_manual = _manual_latest_by_item.get(item) if _manual_only else None
+                        photo_uri = produce_photo_data_uri(resolve_produce_photo(item))
+                        photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
+                        item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
+                        item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        if _manual_only:
+                            price_value = current_manual.get("price") if current_manual else None
+                            change_text = "✍️ 직접 판매가격"
+                            spec_label = custom_item.get("unit", "규격 미입력")
                         else:
-                            change_text = "⚪ 보합"
-                        if info and info.get("anomaly"):
-                            # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
-                            change_text = "⚠ 이상 변동 · 상세 확인"
-                        item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
-                        if item_lag_days is not None and item_lag_days >= 3:
-                            change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
-                        spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
-    
-                    # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
-                    price_label = format_price(price_value) if price_value else "시세 미제공"
-                    reference_badge = (
-                        '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
-                        if item in REFERENCE_ONLY_ITEMS else
-                        '<div class="market-reference-badge">시장 참고 시세</div>'
-                        if not _manual_only else ''
-                    )
-                    auction_date_label = (
-                        f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
-                        if (not _manual_only and info) else ''
-                    )
-                    _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
-                    with st.container(key=f"product_card_{_action_key}"):
-                        st.markdown(
-                            f'<div class="mobile-produce-card"><div class="mobile-produce-photo-wrap"><div class="mobile-produce-photo">{photo_html}</div>{reference_badge}</div>'
-                            f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
-                            f'<div class="mobile-produce-category">{item_category}</div>'
-                            f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                            f'<div class="mobile-produce-pricebox">'
-                            f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
-                            f'<div class="mobile-produce-change">{change_text}</div></div></div>',
-                            unsafe_allow_html=True,
+                            # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
+                            price_value = info.get("current_price") if info else None
+                            change = info.get("previous_change") if info else None
+                            if change is None:
+                                change_text = "변동 정보 없음"
+                            elif change > 0:
+                                change_text = f"🔴 +{change:.1f}%"
+                            elif change < 0:
+                                change_text = f"🔵 {change:.1f}%"
+                            else:
+                                change_text = "⚪ 보합"
+                            if info and info.get("anomaly"):
+                                # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
+                                change_text = "⚠ 이상 변동 · 상세 확인"
+                            item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
+                            if item_lag_days is not None and item_lag_days >= 3:
+                                change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
+                            spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
+        
+                        # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
+                        price_label = format_price(price_value) if price_value else "시세 미제공"
+                        reference_badge = (
+                            '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
+                            if item in REFERENCE_ONLY_ITEMS else
+                            '<div class="market-reference-badge">시장 참고 시세</div>'
+                            if not _manual_only else ''
                         )
-                        _cart_grade = (
-                            "" if _manual_only else
-                            (representative.get("grade", "") if representative else "")
+                        auction_date_label = (
+                            f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
+                            if (not _manual_only and info) else ''
                         )
-                        _cart_unit = (
-                            str(custom_item.get("unit", "") or "") if _manual_only else
-                            (representative.get("unit", "") if representative else "")
-                        )
-                        _cart_reference_date = (
-                            current_manual.get("effective_date", "")
-                            if _manual_only and current_manual else
-                            (info["date"].strftime("%Y-%m-%d") if info else "")
-                        )
-                        # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
-                        _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
-                        with st.container(key=f"product_actions_{_action_key}"):
-                            # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
-                            _cart_col, _detail_col = st.columns([1, 1], gap="small")
-                            with _cart_col:
-                                st.button(
-                                    "🛒",
-                                    key=f"quote_add_{_action_key}",
-                                    help="장바구니 담기",
-                                    use_container_width=True,
-                                    on_click=add_quote_cart_from_callback,
-                                    args=(
-                                        item,
-                                        _cart_grade,
-                                        _cart_unit,
-                                        price_value,
-                                        _cart_reference_date,
-                                        _cart_reference_type,
-                                    ),
-                                )
-                            with _detail_col:
-                                if st.button("🔍", key=f"detail_{item}", help="상세보기", use_container_width=True):
-                                    st.session_state.selected_item = item
-                                    st.rerun()
-    
-    
+                        _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
+                        with st.container(key=f"product_card_{_action_key}"):
+                            st.markdown(
+                                f'<div class="mobile-produce-card"><div class="mobile-produce-photo-wrap"><div class="mobile-produce-photo">{photo_html}</div>{reference_badge}</div>'
+                                f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                                f'<div class="mobile-produce-category">{item_category}</div>'
+                                f'<div class="mobile-produce-spec">{spec_label}</div></div>'
+                                f'<div class="mobile-produce-pricebox">'
+                                f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
+                                f'<div class="mobile-produce-change">{change_text}</div></div></div>',
+                                unsafe_allow_html=True,
+                            )
+                            _cart_grade = (
+                                "" if _manual_only else
+                                (representative.get("grade", "") if representative else "")
+                            )
+                            _cart_unit = (
+                                str(custom_item.get("unit", "") or "") if _manual_only else
+                                (representative.get("unit", "") if representative else "")
+                            )
+                            _cart_reference_date = (
+                                current_manual.get("effective_date", "")
+                                if _manual_only and current_manual else
+                                (info["date"].strftime("%Y-%m-%d") if info else "")
+                            )
+                            # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
+                            _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
+                            with st.container(key=f"product_actions_{_action_key}"):
+                                # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
+                                _cart_col, _detail_col = st.columns([1, 1], gap="small")
+                                with _cart_col:
+                                    st.button(
+                                        "🛒",
+                                        key=f"quote_add_{_action_key}",
+                                        help="장바구니 담기",
+                                        use_container_width=True,
+                                        on_click=add_quote_cart_from_callback,
+                                        args=(
+                                            item,
+                                            _cart_grade,
+                                            _cart_unit,
+                                            price_value,
+                                            _cart_reference_date,
+                                            _cart_reference_type,
+                                        ),
+                                    )
+                                with _detail_col:
+                                    if st.button("🔍", key=f"detail_{item}", help="상세보기", use_container_width=True):
+                                        st.session_state.selected_item = item
+                                        st.rerun()
+        
+        
 
 
 
