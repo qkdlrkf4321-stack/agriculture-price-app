@@ -2025,6 +2025,12 @@ section.main .block-container,
   box-shadow:0 7px 20px rgba(20,65,45,.14) !important;
   backdrop-filter:blur(12px);
 }
+.st-key-home_category_nav.is-fixed {
+  position:fixed !important;
+  top:0 !important;
+  margin:0 !important;
+  z-index:10000 !important;
+}
 .home-category-nav-head {
   display:flex; align-items:center; justify-content:space-between; gap:10px;
   margin:0 2px 8px; color:#174a32;
