@@ -2009,12 +2009,17 @@ section.main .block-container,
 .st-key-produce_section [data-testid="stVerticalBlock"] {
   overflow:visible !important;
 }
+/* 화면 뷰포트에 직접 고정해 Streamlit의 내부 스크롤 래퍼 영향을 제거 */
 .st-key-home_category_nav {
-  position:sticky !important;
-  top:0 !important;
+  position:fixed !important;
+  top:3.25rem !important;
+  left:50% !important;
+  transform:translateX(-50%) !important;
+  width:min(calc(100vw - 2rem), 1200px) !important;
+  max-width:calc(100vw - 2rem) !important;
   align-self:stretch !important;
   isolation:isolate !important;
-  z-index:999 !important;
+  z-index:99999 !important;
   box-sizing:border-box !important;
   width:100% !important;
   padding:11px 14px 9px !important;
@@ -2026,11 +2031,9 @@ section.main .block-container,
   box-shadow:0 7px 20px rgba(20,65,45,.14) !important;
   backdrop-filter:blur(12px);
 }
-.st-key-home_category_nav.is-fixed {
-  position:sticky !important;
-  top:0 !important;
-  margin:0 !important;
-  z-index:10000 !important;
+.home-category-fixed-spacer { height:76px; width:100%; }
+@media (max-width:700px) {
+  .home-category-fixed-spacer { height:70px; }
 }
 .home-category-nav-head {
   display:flex; align-items:center; justify-content:space-between; gap:10px;
@@ -2072,10 +2075,14 @@ section.main .block-container,
 @media (max-width:700px) {
   /* 모바일에서는 상단 고정 바를 화면 폭에 맞춰 유지 */
   .st-key-home_category_nav {
-    position:sticky !important;
-    top:0 !important;
+    position:fixed !important;
+    top:3.1rem !important;
+    left:50% !important;
+    transform:translateX(-50%) !important;
+    width:calc(100vw - 12px) !important;
+    max-width:calc(100vw - 12px) !important;
     align-self:stretch !important;
-    z-index:10000 !important;
+    z-index:99999 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
   }
@@ -5563,7 +5570,8 @@ with st.container(key="home_category_nav"):
         label_visibility="collapsed",
     )
 
-# 상품 목록은 카테고리 내비게이션과 별도 컨테이너에서 렌더링합니다.
+# 카테고리 바는 뷰포트에 고정되므로 상품 목록 위에 공간을 확보합니다.
+st.markdown('<div class="home-category-fixed-spacer" aria-hidden="true"></div>', unsafe_allow_html=True)
 with st.container(key="produce_section"):
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
