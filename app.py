@@ -5244,6 +5244,103 @@ if _current_theme_type == "light":
         unsafe_allow_html=True,
     )
 
+# ============================================================
+# 오늘장 3개 페이지 내비게이션
+# ============================================================
+if "site_page" not in st.session_state:
+    st.session_state.site_page = "brand"
+
+st.markdown("""
+<style>
+.todayjang-nav {display:flex; gap:10px; margin:8px 0 22px; padding:9px; border:1px solid #dce8df; border-radius:16px; background:#f6faf7;}
+.todayjang-hero {padding:clamp(26px,5vw,58px); border-radius:24px; background:linear-gradient(125deg,#123e2b 0%,#176b43 58%,#2b9560 100%); color:#fff; margin:8px 0 22px;}
+.todayjang-kicker {font-size:13px; font-weight:900; letter-spacing:2px; color:#c5efd4; margin-bottom:12px;}
+.todayjang-hero h1 {font-size:clamp(34px,6vw,58px); line-height:1.12; font-weight:950; color:#fff; margin:0 0 18px;}
+.todayjang-hero p {font-size:clamp(16px,2vw,20px); line-height:1.7; color:#effaf2; max-width:820px; margin:0;}
+.todayjang-section {padding:22px; border:1px solid #e2e9e4; border-radius:18px; background:#fff; margin:12px 0;}
+.todayjang-section h3 {color:#173d2a; font-size:21px; font-weight:900; margin:0 0 10px;}
+.todayjang-section p {color:#475569; line-height:1.7; margin:0;}
+.todayjang-benefit {padding:18px; border-radius:15px; background:#f0f7f2; border:1px solid #dcebe0; min-height:138px;}
+.todayjang-benefit b {display:block; color:#176b43; font-size:18px; margin-bottom:8px;}
+.todayjang-step {padding:18px; border:1px solid #dfe8e2; border-radius:16px; background:#fff; margin:10px 0;}
+.todayjang-step strong {color:#176b43; font-size:18px;}
+@media(max-width:700px){.todayjang-nav{gap:5px;padding:6px}.todayjang-section{padding:17px}.todayjang-benefit{min-height:0}}
+</style>
+""", unsafe_allow_html=True)
+
+_page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
+_nav_cols = st.columns(3, gap="small")
+for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
+    with _col:
+        if st.button(
+            _page_label,
+            key=f"todayjang_nav_{_page_key}",
+            type="primary" if st.session_state.site_page == _page_key else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.site_page = _page_key
+            st.session_state.show_purchase_dashboard = False
+            st.session_state.selected_item = None
+            st.session_state.show_quote_cart = False
+            st.rerun()
+
+if st.session_state.site_page == "brand":
+    st.markdown("""
+    <div class="todayjang-hero">
+      <div class="todayjang-kicker">TODAYJANG · 오늘장</div>
+      <h1>식당의 장보기를<br>더 똑똑하고 편리하게.</h1>
+      <p>오늘장은 식당 사장님들이 매일 필요한 농산물을 더 쉽게 살펴보고,
+      시장 가격을 확인한 뒤 자신 있게 주문할 수 있도록 돕는 농산물 파트너입니다.</p>
+    </div>
+    <div class="todayjang-section">
+      <h3>오늘장은 왜 존재할까요?</h3>
+      <p>농산물 가격은 매일 달라지고, 품목과 규격도 다양합니다.
+      바쁜 식당 운영 중에 필요한 상품을 찾고 가격을 비교하고 주문하는 일은 적지 않은 시간과 노력이 듭니다.
+      오늘장은 흩어져 있던 농산물 정보와 주문 과정을 한곳에 모아 이 불편을 줄이기 위해 시작합니다.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    _benefit_cols = st.columns(3, gap="medium")
+    _benefits = [
+        ("📊 가격을 알고 구매", "가락시장 경매 참고 시세를 확인하고 구매 판단에 필요한 기준을 얻을 수 있습니다."),
+        ("⏱️ 장보는 시간 절약", "품목 검색과 카테고리 탐색으로 필요한 농산물을 빠르게 찾을 수 있습니다."),
+        ("🤝 주문 과정을 한곳에서", "필요한 품목을 담아 견적을 요청하고 주문 관련 내용을 확인할 수 있습니다."),
+    ]
+    for _col, (_title, _desc) in zip(_benefit_cols, _benefits):
+        with _col:
+            st.markdown(f'<div class="todayjang-benefit"><b>{_title}</b><span>{_desc}</span></div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="todayjang-section">
+      <h3>식당 사장님께 기대하는 변화</h3>
+      <p>가격 정보를 확인하는 습관, 필요한 품목을 찾는 시간의 단축, 주문 내용의 명확한 정리.
+      오늘장은 식당 사장님이 재료 준비와 손님에게 더 집중할 수 있도록 돕는 것을 목표로 합니다.
+      시장 참고 시세는 실제 납품 확정가격이 아니며, 최종 공급가격은 품목·규격·품질·수량·배송 조건에 따라 안내됩니다.</p>
+    </div>
+    """, unsafe_allow_html=True)
+    if st.button("농산물 시세 확인하기 →", key="brand_to_market", type="primary", use_container_width=True):
+        st.session_state.site_page = "market"
+        st.rerun()
+    st.stop()
+
+if st.session_state.site_page == "order":
+    st.markdown("""
+    <div class="todayjang-hero">
+      <div class="todayjang-kicker">ORDER GUIDE</div>
+      <h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
+      <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p>
+    </div>
+    <div class="todayjang-step"><strong>01 · 품목 찾기</strong><p>농산물 시세 페이지에서 카테고리 또는 검색창으로 필요한 품목을 찾습니다.</p></div>
+    <div class="todayjang-step"><strong>02 · 장바구니에 담기</strong><p>원하는 품목과 규격을 확인하고 장바구니에 담습니다. 여러 품목을 한 번에 모아 요청할 수 있습니다.</p></div>
+    <div class="todayjang-step"><strong>03 · 견적 요청하기</strong><p>장바구니에서 주문 정보를 입력해 견적을 요청합니다. 품목·수량·배송 조건에 따라 최종 공급가격을 안내합니다.</p></div>
+    <div class="todayjang-step"><strong>04 · 견적 확인 및 상담</strong><p>접수 후 안내되는 견적 정보를 확인하고, 추가 문의가 있으면 오늘장 문의 채널로 상담해 주세요.</p></div>
+    <div class="todayjang-section"><h3>주문 전 확인해 주세요</h3><p>홈페이지에 표시되는 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량 및 배송 조건을 확인한 뒤 확정됩니다.</p></div>
+    """, unsafe_allow_html=True)
+    if KAKAO_CHANNEL_URL:
+        st.markdown(f'<a href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:14px;border-radius:12px;background:#fee500;color:#222;font-weight:900;text-decoration:none;margin:12px 0">💬 카카오톡으로 주문 문의하기</a>', unsafe_allow_html=True)
+    if st.button("품목을 선택하고 견적 요청하기 →", key="order_to_market", type="primary", use_container_width=True):
+        st.session_state.site_page = "market"
+        st.rerun()
+    st.stop()
+
 if KAKAO_CHANNEL_URL:
     kakao_html = f'<a class="contact-link kakao" href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener">💬 카카오톡 문의</a>'
 else:
@@ -5255,24 +5352,7 @@ with st.container():
         f'<div class="sidebar-sales-date-value">{sales_date_text}</div></div>',
         unsafe_allow_html=True,
     )
-    st.markdown('<div class="sidebar-brand">🌱 오늘장</div>', unsafe_allow_html=True)
-    st.markdown('<div class="sidebar-section-title">메뉴</div>', unsafe_allow_html=True)
-    if st.button("🏠 홈", key="sidebar_home", use_container_width=True):
-        st.session_state.show_purchase_dashboard = False
-        st.session_state.selected_item = None
-        st.session_state.show_quote_cart = False
-        st.rerun()
-    if st.button("📈 시세", key="sidebar_market", type="primary", use_container_width=True):
-        st.session_state.show_purchase_dashboard = False
-        st.session_state.selected_item = None
-        st.session_state.show_quote_cart = False
-        st.rerun()
-    if st.button("📒 내 구매 현황", key="sidebar_purchase", use_container_width=True):
-        st.session_state.show_purchase_dashboard = True
-        st.session_state.selected_item = None
-        st.session_state.show_quote_cart = False
-        st.rerun()
-
+    st.markdown('<div class="sidebar-brand">🌱 오늘장 · 농산물 시세</div>', unsafe_allow_html=True)
 
 # 검색창은 좌측 카테고리 바로 아래에 배치하고, 중앙 본문은 시세 정보에 집중합니다.
 if "home_search_query" not in st.session_state:
