@@ -2012,6 +2012,31 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-date { display:block; margin-top:2px; color:#64748b; font-size:10px; line-height:1.2; font-weight:750; text-align:right; }
 
+/* 상품 정보와 장바구니·상세보기 버튼을 하나의 카드로 묶습니다. */
+.st-key-produce_section [class*="st-key-product_card_"] {
+    border:1.5px solid #b8c5d3;
+    border-radius:13px;
+    padding:8px !important;
+    margin:0 0 9px 0;
+    background:#fff;
+    box-shadow:0 1px 3px rgba(20,30,40,.07);
+}
+.st-key-produce_section [class*="st-key-product_card_"] .mobile-produce-card {
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+    padding:0;
+    margin:0 0 7px 0;
+    min-height:108px;
+    height:auto;
+}
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
+    margin-top:0 !important;
+}
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
+    min-height:40px;
+}
+
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
 .st-key-produce_section .mobile-produce-card {
     height:132px !important;
@@ -5804,53 +5829,54 @@ with st.container(key="produce_section"):
                         f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
                         if (not _manual_only and info) else ''
                     )
-                    st.markdown(
-                        f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
-                        f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
-                        f'<div class="mobile-produce-category">{item_category}</div>'
-                        f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                        f'<div class="mobile-produce-pricebox">{reference_badge}'
-                        f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
-                        f'<div class="mobile-produce-change">{change_text}</div></div></div>',
-                        unsafe_allow_html=True,
-                    )
-                    _cart_grade = (
-                        "" if _manual_only else
-                        (representative.get("grade", "") if representative else "")
-                    )
-                    _cart_unit = (
-                        str(custom_item.get("unit", "") or "") if _manual_only else
-                        (representative.get("unit", "") if representative else "")
-                    )
-                    _cart_reference_date = (
-                        current_manual.get("effective_date", "")
-                        if _manual_only and current_manual else
-                        (info["date"].strftime("%Y-%m-%d") if info else "")
-                    )
-                    # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
-                    _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
                     _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
-                    with st.container(key=f"product_actions_{_action_key}"):
-                        _action_cols = st.columns(2, gap="small")
-                        with _action_cols[0]:
-                            st.button(
-                                "🛒 장바구니 담기",
-                                key=f"quote_add_{_action_key}",
-                                use_container_width=True,
-                                on_click=add_quote_cart_from_callback,
-                                args=(
-                                    item,
-                                    _cart_grade,
-                                    _cart_unit,
-                                    price_value,
-                                    _cart_reference_date,
-                                    _cart_reference_type,
-                                ),
-                            )
-                        with _action_cols[1]:
-                            if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
-                                st.session_state.selected_item = item
-                                st.rerun()
+                    with st.container(key=f"product_card_{_action_key}"):
+                        st.markdown(
+                            f'<div class="mobile-produce-card"><div class="mobile-produce-photo">{photo_html}</div>'
+                            f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                            f'<div class="mobile-produce-category">{item_category}</div>'
+                            f'<div class="mobile-produce-spec">{spec_label}</div></div>'
+                            f'<div class="mobile-produce-pricebox">{reference_badge}'
+                            f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
+                            f'<div class="mobile-produce-change">{change_text}</div></div></div>',
+                            unsafe_allow_html=True,
+                        )
+                        _cart_grade = (
+                            "" if _manual_only else
+                            (representative.get("grade", "") if representative else "")
+                        )
+                        _cart_unit = (
+                            str(custom_item.get("unit", "") or "") if _manual_only else
+                            (representative.get("unit", "") if representative else "")
+                        )
+                        _cart_reference_date = (
+                            current_manual.get("effective_date", "")
+                            if _manual_only and current_manual else
+                            (info["date"].strftime("%Y-%m-%d") if info else "")
+                        )
+                        # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
+                        _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
+                        with st.container(key=f"product_actions_{_action_key}"):
+                            _action_cols = st.columns(2, gap="small")
+                            with _action_cols[0]:
+                                st.button(
+                                    "🛒 장바구니 담기",
+                                    key=f"quote_add_{_action_key}",
+                                    use_container_width=True,
+                                    on_click=add_quote_cart_from_callback,
+                                    args=(
+                                        item,
+                                        _cart_grade,
+                                        _cart_unit,
+                                        price_value,
+                                        _cart_reference_date,
+                                        _cart_reference_type,
+                                    ),
+                                )
+                            with _action_cols[1]:
+                                if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
+                                    st.session_state.selected_item = item
+                                    st.rerun()
     
     
 
