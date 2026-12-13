@@ -2164,10 +2164,10 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     max-width:none !important;
   }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
-    min-height:29px !important;
-    height:29px !important;
-    width:34px !important;
-    min-width:34px !important;
+    min-height:26px !important;
+    height:26px !important;
+    width:32px !important;
+    min-width:32px !important;
     padding:0 !important;
     font-size:15px !important;
     white-space:nowrap !important;
