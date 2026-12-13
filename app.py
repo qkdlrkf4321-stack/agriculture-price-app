@@ -4157,6 +4157,32 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand)>div{min-wi
 .tj-strip figure{margin:0}
 .tj-strip img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tj-surface);border-radius:14px;display:block}
 .tj-strip figcaption{font-weight:800;text-align:center}
+.tj-home-h1{margin:16px 0 10px;font-size:clamp(34px,9.5vw,54px);line-height:1.13;font-weight:900;letter-spacing:-.045em;color:var(--tj-deep);word-break:keep-all}
+.tj-home-sub{margin:0 0 22px;font-size:18px;line-height:1.6;color:var(--tj-mute);word-break:keep-all}
+.tj-home-sub b{color:var(--tj-ink);font-weight:800}
+.tj-board{background:#0e2a1d;color:#f3f1e8;border-radius:16px;padding:4px 20px 16px;margin:0 0 18px}
+.tj-board-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:15px 0 12px;border-bottom:2px solid #f2b200}
+.tj-board-head b{font-size:18px;font-weight:900;letter-spacing:-.02em;color:#f3f1e8}
+.tj-board-head span{font-size:13px;font-weight:600;color:#b9cdbf}
+.tj-board-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px dashed rgba(243,241,232,.22)}
+.tj-board-row .n{display:block;font-size:19px;font-weight:800;color:#f3f1e8;letter-spacing:-.02em}
+.tj-board-row .u{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#a9c0b0}
+.tj-board-row .r{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.tj-board-row .p{font-size:23px;font-weight:900;color:#ffd35a;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tj-board-row .c{margin-top:2px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.tj-board-row .c.up{color:#ff9f90}.tj-board-row .c.down{color:#8fc5ff}.tj-board-row .c.flat{color:#a9c0b0}
+.tj-board-row:nth-last-child(2){border-bottom:0}
+.tj-board-foot{margin:16px 0 0;font-size:13px;line-height:1.55;color:#b9cdbf;word-break:keep-all}
+.tj-home-strip{margin:26px 0 6px;max-width:460px}
+.tj-home-strip .tj-strip figcaption{color:var(--tj-ink);font-size:15px;margin-top:6px}
+.tj-points{margin:22px 0 0}
+.tj-points .tj-point{border:0;border-left:4px solid var(--tj-green);padding:2px 0 2px 16px;margin:0 0 22px}
+.tj-ticket{margin:8px 0 10px;padding:6px 18px 10px;background:#fff;border:1.5px dashed #8fb09b;border-radius:8px}
+.tj-ticket-t{padding:12px 0 4px;font-size:15px;font-weight:900;color:var(--tj-deep)}
+.tj-ticket .row{display:flex;align-items:baseline;gap:8px;padding:11px 0}
+.tj-ticket .k{white-space:nowrap;font-size:16px;font-weight:800;color:var(--tj-deep)}
+.tj-ticket .d{flex:1;min-width:12px;border-bottom:2px dotted #b4c8ba;transform:translateY(-4px)}
+.tj-ticket .v{text-align:right;font-size:17px;font-weight:700;color:var(--tj-ink);line-height:1.4;word-break:keep-all}
 .tj-point{padding:18px 2px;border-bottom:1px solid var(--tj-line)}
 .tj-point b{display:block;font-size:21px;font-weight:900;color:var(--tj-deep);margin-bottom:5px;letter-spacing:-.03em}
 .tj-point span{font-size:17px;color:var(--tj-mute);line-height:1.6}
@@ -5741,27 +5767,82 @@ for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
 
 _apply_tj_design()
 
+def _home_board_html():
+    """첫 화면 시세판: 실제 가락시장 최근 경매 시세로 대표 품목 몇 개만 보여줍니다."""
+    prefixes = ["양파", "대파", "시금치", "애호박", "양송이", "깐쪽파", "가지", "청경채", "오이", "감자"]
+    try:
+        names = [str(x.get("name", "")) for x in load_catalog()
+                 if x.get("active", True) and x.get("price_mode", "market") == "market"]
+    except Exception:
+        return ""
+    rows, latest = "", None
+    used = 0
+    for prefix in prefixes:
+        if used >= 5:
+            break
+        name = next((n for n in names if n.startswith(prefix)), None)
+        if not name:
+            continue
+        try:
+            rep = choose_representative_spec(name)
+            info = get_price_info(name, rep["grade"], rep["unit"]) if rep else None
+        except Exception:
+            info = None
+        if not info or not info.get("current_price"):
+            continue
+        change = info.get("previous_change")
+        if change is None or abs(change) < 0.05:
+            ctext, cclass = "보합", "flat"
+        elif change > 0:
+            ctext, cclass = f"▲ {abs(change):.1f}%", "up"
+        else:
+            ctext, cclass = f"▼ {abs(change):.1f}%", "down"
+        title = re.sub(r"\s*[\(/].*$", "", name).strip() or name
+        spec = " · ".join(x for x in [str(rep.get("unit", "")).strip(), str(rep.get("grade", "")).strip()] if x)
+        date = info.get("date")
+        latest = date if (latest is None or date > latest) else latest
+        rows += (
+            f'<div class="tj-board-row"><div><span class="n">{title}</span><span class="u">{spec}</span></div>'
+            f'<div class="r"><span class="p">{format_price(info["current_price"])}</span>'
+            f'<span class="c {cclass}">{ctext}</span></div></div>'
+        )
+        used += 1
+    if not rows:
+        return ""
+    when = latest.strftime("%m.%d") if latest is not None else ""
+    return (
+        '<div class="tj-board"><div class="tj-board-head"><b>오늘의 시세판</b>'
+        f'<span>가락시장 {when} 경락 기준</span></div>{rows}'
+        '<p class="tj-board-foot">참고 시세입니다. 실제 공급가는 품목·수량·받는 방법에 따라 견적으로 안내해 드려요.</p></div>'
+    )
+
+
 if st.session_state.site_page == "brand":
     st.markdown(
-        '<div class="todayjang-hero tj-split"><div class="tj-hero-text"><h1>좋은 식재료,<br>더 나은 오늘.</h1>'
-        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p></div>'
-        + _produce_strip() + '</div>',
+        '<h1 class="tj-home-h1">좋은 식재료,<br>더 나은 오늘.</h1>'
+        '<p class="tj-home-sub">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>'
+        + _home_board_html(),
         unsafe_allow_html=True,
     )
-    st.markdown("""
-    <div class="tj-point"><b>시세는 투명하게</b><span>가격은 가락시장 경매 시세를 참고해 견적으로 안내해 드려요.</span></div>
-    <div class="tj-point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
-    <div class="tj-point"><b>받는 방법은 직접 선택</b><span>남촌 농산물도매시장에서 직접 픽업하거나, 협의 후 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
-    <div class="tj-info">
-      <div><span class="k">픽업 장소</span><span class="v">남촌 농산물도매시장</span></div>
-      <div><span class="k">픽업 시간</span><span class="v">오전 8시 이후</span></div>
-      <div><span class="k">배송</span><span class="v">협의 후 진행 (배송비 별도)</span></div>
-    </div>
-    <div style="height:18px"></div>
-    """, unsafe_allow_html=True)
     if st.button("오늘장 시작하기", key="brand_to_market", type="primary", use_container_width=True):
         st.session_state.site_page = "market"; st.rerun()
     st.link_button("카카오톡으로 주문 문의", KAKAO_CHANNEL_URL, use_container_width=True)
+    st.markdown(
+        '<div class="tj-home-strip">' + _produce_strip() + '</div>'
+        """
+    <div class="tj-points">
+    <div class="tj-point"><b>시세는 투명하게</b><span>가격은 가락시장 경매 시세를 참고해 견적으로 안내해 드려요.</span></div>
+    <div class="tj-point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
+    <div class="tj-point"><b>받는 방법은 직접 선택</b><span>남촌 농산물도매시장에서 직접 픽업하거나, 협의 후 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
+    </div>
+    <div class="tj-ticket"><div class="tj-ticket-t">받는 방법 안내</div>
+      <div class="row"><span class="k">픽업 장소</span><span class="d"></span><span class="v">남촌 농산물도매시장</span></div>
+      <div class="row"><span class="k">픽업 시간</span><span class="d"></span><span class="v">오전 8시 이후</span></div>
+      <div class="row"><span class="k">배송</span><span class="d"></span><span class="v">협의 후 진행 (배송비 별도)</span></div>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
     st.stop()
 if st.session_state.site_page == "order":
     st.markdown("""
