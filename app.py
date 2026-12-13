@@ -1997,9 +1997,19 @@ div[data-testid="stTextInput"] label {
 }
 
 /* 홈 전용 카테고리 내비게이션: 다른 화면과 구분되는 고정형 빠른 이동 바 */
+/* Streamlit 메인 콘텐츠의 중간 래퍼가 sticky 동작을 가로막지 않도록 허용 */
+.stAppViewBlockContainer,
+.stMainBlockContainer,
+section.main,
+section.main > div,
+section.main .block-container {
+  overflow:visible !important;
+}
 .st-key-home_category_nav {
+  position:-webkit-sticky !important;
   position:sticky !important;
   top:0 !important;
+  align-self:stretch !important;
   z-index:999 !important;
   box-sizing:border-box !important;
   width:100% !important;
@@ -2050,7 +2060,11 @@ div[data-testid="stTextInput"] label {
   color:#fff !important; -webkit-text-fill-color:#fff !important;
 }
 @media (max-width:700px) {
+  /* 모바일에서는 상단 고정 바를 화면 폭에 맞춰 유지 */
   .st-key-home_category_nav {
+    position:-webkit-sticky !important;
+    position:sticky !important;
+    top:0 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
   }
@@ -5870,7 +5884,7 @@ with st.container(key="produce_section"):
     _manual_latest_by_item = {name: pair[1] for name, pair in _manual_latest_by_item.items()}
 
     # ============================================================
-    # 가독성을 우선해 PC·태블릿·모바일 모두 한 줄 2열 카드로 출력
+    # PC·태블릿은 한 줄 2개 카드로 출력하고, 모바일은 가독성을 위해 1개씩 출력
     # 전체 보기에서는 상품을 등록 카테고리별로 묶어 섹션 제목을 표시합니다.
     _category_groups = []
     if category_filter == "전체":
@@ -5890,10 +5904,10 @@ with st.container(key="produce_section"):
             f'<small>{len(_group_items)}개 품목</small></div>',
             unsafe_allow_html=True,
         )
-        # 넓은 화면은 3열, 태블릿은 CSS로 2열, 휴대폰은 1열로 반응형 배치
-        for row_start in range(0, len(_group_items), 3):
-            cols = st.columns(3)
-            pair = _group_items[row_start:row_start + 3]
+        # PC·태블릿은 2열로 넉넉하게 배치하고, 모바일에서는 CSS로 1열 전환
+        for row_start in range(0, len(_group_items), 2):
+            cols = st.columns(2)
+            pair = _group_items[row_start:row_start + 2]
     
             for col, item in zip(cols, pair):
                 with col:
