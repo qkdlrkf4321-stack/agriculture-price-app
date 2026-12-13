@@ -1996,15 +1996,69 @@ div[data-testid="stTextInput"] label {
     font-size: 12px;
 }
 
-/* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
-.home-category-nav-label { margin:0 0 4px 2px; color:#526273; font-size:12px; font-weight:800; }
-.st-key-home_category_filter { width:100%; max-width:100%; overflow-x:auto !important; overflow-y:hidden !important; white-space:nowrap !important; scrollbar-width:thin; scrollbar-color:#aab7c5 #edf1f5; padding:5px 2px 8px; margin:0 0 14px; border-bottom:1px solid #e5eaf0; }
-.st-key-home_category_filter [role="radiogroup"] { display:flex !important; flex-wrap:nowrap !important; width:max-content !important; min-width:100%; gap:7px !important; }
-.st-key-home_category_filter [role="radio"] { flex:0 0 auto !important; white-space:nowrap !important; border:1px solid #d4dde7; border-radius:999px; padding:6px 13px !important; background:#fff; }
-.st-key-home_category_filter [role="radio"][aria-checked="true"] { border-color:#2e9962; background:#eaf6ee; color:#17613a; font-weight:900; }
+/* 홈 전용 카테고리 내비게이션: 다른 화면과 구분되는 고정형 빠른 이동 바 */
+.st-key-home_category_nav {
+  position:sticky !important;
+  top:0 !important;
+  z-index:999 !important;
+  box-sizing:border-box !important;
+  width:100% !important;
+  padding:11px 14px 9px !important;
+  margin:0 0 14px !important;
+  border:1px solid #b8d9c8 !important;
+  border-top:3px solid #238454 !important;
+  border-radius:0 0 17px 17px !important;
+  background:linear-gradient(115deg,rgba(235,248,240,.98),rgba(247,250,255,.98)) !important;
+  box-shadow:0 7px 20px rgba(20,65,45,.14) !important;
+  backdrop-filter:blur(12px);
+}
+.home-category-nav-head {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin:0 2px 8px; color:#174a32;
+}
+.home-category-nav-title { font-size:15px; font-weight:950; letter-spacing:-.3px; }
+.home-category-nav-hint {
+  flex:0 0 auto; padding:3px 8px; border-radius:999px;
+  background:#e1f1e8; color:#367252; font-size:10px; font-weight:850;
+}
+.st-key-home_category_nav .st-key-home_category_filter {
+  width:100% !important; max-width:100% !important;
+  overflow-x:auto !important; overflow-y:hidden !important;
+  white-space:nowrap !important; scrollbar-width:thin;
+  scrollbar-color:#82ad96 #e8f1eb;
+  padding:2px 1px 5px !important; margin:0 !important;
+}
+.st-key-home_category_nav .st-key-home_category_filter [role="radiogroup"] {
+  display:flex !important; flex-wrap:nowrap !important;
+  width:max-content !important; min-width:100%; gap:7px !important;
+}
+.st-key-home_category_nav .st-key-home_category_filter [role="radio"] {
+  flex:0 0 auto !important; white-space:nowrap !important;
+  min-height:36px !important; padding:7px 14px !important;
+  border:1px solid #c8d8cf !important; border-radius:11px !important;
+  background:linear-gradient(180deg,#fff,#f7faf8) !important;
+  color:#294638 !important; font-size:14px !important; font-weight:850 !important;
+  box-shadow:0 2px 4px rgba(25,70,45,.07) !important;
+}
+.st-key-home_category_nav .st-key-home_category_filter [role="radio"][aria-checked="true"] {
+  border:1.5px solid #176b43 !important;
+  background:linear-gradient(135deg,#176b43,#26965f) !important;
+  color:#fff !important; font-weight:950 !important;
+  box-shadow:0 3px 8px rgba(23,107,67,.24) !important;
+}
+.st-key-home_category_nav .st-key-home_category_filter [role="radio"][aria-checked="true"] * {
+  color:#fff !important; -webkit-text-fill-color:#fff !important;
+}
 @media (max-width:700px) {
-  .st-key-home_category_filter { margin-bottom:10px; padding-bottom:7px; }
-  .st-key-home_category_filter [role="radio"] { padding:6px 11px !important; font-size:13px !important; }
+  .st-key-home_category_nav {
+    padding:8px 9px 7px !important; margin-bottom:10px !important;
+    border-radius:0 0 13px 13px !important;
+  }
+  .home-category-nav-title { font-size:14px; }
+  .home-category-nav-hint { font-size:9px; padding:3px 6px; }
+  .st-key-home_category_nav .st-key-home_category_filter [role="radio"] {
+    min-height:34px !important; padding:6px 11px !important; font-size:13px !important;
+  }
 }
 .home-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 12px; padding:11px 15px; border-left:5px solid #3b9b68; border-radius:9px; background:linear-gradient(90deg,#edf8f0 0%,#f8fbf8 100%); color:#183b2a; font-size:19px; font-weight:950; letter-spacing:-.3px; }
 .home-category-heading small { color:#64806e; font-size:13px; font-weight:800; }
@@ -5467,14 +5521,21 @@ with st.container(key="market_section"):
 # 주요 농산물
 # ============================================================
 
-st.markdown('<div class="home-category-nav-label">카테고리</div>', unsafe_allow_html=True)
-category_filter = st.radio(
-    "품목 카테고리",
-    CATEGORY_OPTIONS,
-    key="home_category_filter",
-    horizontal=True,
-    label_visibility="collapsed",
-)
+with st.container(key="home_category_nav"):
+    st.markdown(
+        '<div class="home-category-nav-head">'
+        '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
+        '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    category_filter = st.radio(
+        "품목 카테고리",
+        CATEGORY_OPTIONS,
+        key="home_category_filter",
+        horizontal=True,
+        label_visibility="collapsed",
+    )
 with st.container(key="produce_section"):
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
