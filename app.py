@@ -5911,13 +5911,10 @@ with st.container(key="produce_section"):
             f'<small>{len(_group_items)}개 품목</small></div>',
             unsafe_allow_html=True,
         )
-        # PC·태블릿은 2열로 넉넉하게 배치하고, 모바일에서는 CSS로 1열 전환
-        for row_start in range(0, len(_group_items), 2):
-            cols = st.columns(2)
-            pair = _group_items[row_start:row_start + 2]
-    
-            for col, item in zip(cols, pair):
-                with col:
+        # 모든 화면에서 한 줄에 상품 카드 1개씩 표시해 사진·정보·가격을 넉넉하게 배치
+        for item in _group_items:
+            cols = st.columns(1)
+            with cols[0]:
                     custom_item = catalog_by_name.get(item)
                     if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
                         custom_item = None
