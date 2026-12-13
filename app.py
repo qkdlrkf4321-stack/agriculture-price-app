@@ -1997,22 +1997,23 @@ div[data-testid="stTextInput"] label {
 }
 
 /* 홈 전용 카테고리 내비게이션: 다른 화면과 구분되는 고정형 빠른 이동 바 */
-/* Streamlit 메인 콘텐츠의 중간 래퍼가 sticky 동작을 가로막지 않도록 허용 */
+/* sticky 상단 카테고리: Streamlit 중간 래퍼의 overflow가 고정을 막지 않도록 해제 */
 .stAppViewBlockContainer,
 .stMainBlockContainer,
 section.main,
 section.main > div,
-section.main .block-container {
-  overflow:visible !important;
-}
-.st-key-produce_section {
+section.main .block-container,
+.st-key-produce_section,
+.st-key-produce_section > div,
+.st-key-produce_section [data-testid="stVerticalBlockBorderWrapper"],
+.st-key-produce_section [data-testid="stVerticalBlock"] {
   overflow:visible !important;
 }
 .st-key-home_category_nav {
   position:-webkit-sticky !important;
   position:sticky !important;
   top:0 !important;
-  align-self:stretch !important;
+  align-self:flex-start !important;
   isolation:isolate !important;
   z-index:999 !important;
   box-sizing:border-box !important;
@@ -2069,6 +2070,7 @@ section.main .block-container {
     position:-webkit-sticky !important;
     position:sticky !important;
     top:0 !important;
+    align-self:flex-start !important;
     z-index:1000 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
