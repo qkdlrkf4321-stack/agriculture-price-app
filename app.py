@@ -5921,13 +5921,14 @@ with st.container(key="produce_section"):
         st.session_state.open_home_category = (
             category_filter if category_filter != "전체" else None
         )
-    # 카테고리를 직접 선택한 경우 해당 카테고리를 자동으로 펼칩니다.
-    if category_filter != "전체":
-        st.session_state.open_home_category = category_filter
-    elif search_text and _category_groups:
-        # 검색 결과가 있는 첫 카테고리를 자동으로 펼쳐 결과를 바로 보여줍니다.
-        if st.session_state.open_home_category not in [x[0] for x in _category_groups]:
-            st.session_state.open_home_category = _category_groups[0][0]
+    # 카테고리 필터를 새로 선택했을 때만 해당 카테고리를 펼칩니다.
+    if "_previous_home_category_filter" not in st.session_state:
+        st.session_state._previous_home_category_filter = category_filter
+    elif st.session_state._previous_home_category_filter != category_filter:
+        st.session_state.open_home_category = (
+            category_filter if category_filter != "전체" else None
+        )
+        st.session_state._previous_home_category_filter = category_filter
 
     for _group_category, _group_items in _category_groups:
         _is_category_open = st.session_state.open_home_category == _group_category
