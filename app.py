@@ -1997,6 +1997,15 @@ div[data-testid="stTextInput"] label {
 }
 
 /* 공통 품목 카드: 데스크톱에서도 사진과 진한 글씨가 보이도록 적용 */
+.home-category-nav-label { margin:0 0 4px 2px; color:#526273; font-size:12px; font-weight:800; }
+.st-key-home_category_filter { width:100%; max-width:100%; overflow-x:auto !important; overflow-y:hidden !important; white-space:nowrap !important; scrollbar-width:thin; scrollbar-color:#aab7c5 #edf1f5; padding:5px 2px 8px; margin:0 0 14px; border-bottom:1px solid #e5eaf0; }
+.st-key-home_category_filter [role="radiogroup"] { display:flex !important; flex-wrap:nowrap !important; width:max-content !important; min-width:100%; gap:7px !important; }
+.st-key-home_category_filter [role="radio"] { flex:0 0 auto !important; white-space:nowrap !important; border:1px solid #d4dde7; border-radius:999px; padding:6px 13px !important; background:#fff; }
+.st-key-home_category_filter [role="radio"][aria-checked="true"] { border-color:#2e9962; background:#eaf6ee; color:#17613a; font-weight:900; }
+@media (max-width:700px) {
+  .st-key-home_category_filter { margin-bottom:10px; padding-bottom:7px; }
+  .st-key-home_category_filter [role="radio"] { padding:6px 11px !important; font-size:13px !important; }
+}
 .home-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 12px; padding:11px 15px; border-left:5px solid #3b9b68; border-radius:9px; background:linear-gradient(90deg,#edf8f0 0%,#f8fbf8 100%); color:#183b2a; font-size:19px; font-weight:950; letter-spacing:-.3px; }
 .home-category-heading small { color:#64806e; font-size:13px; font-weight:800; }
 .mobile-produce-card { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
@@ -5163,7 +5172,6 @@ if "home_category_filter" not in st.session_state:
     st.session_state.home_category_filter = "전체"
 
 with st.sidebar:
-    st.markdown('<div class="sidebar-section-title">품목 카테고리</div>', unsafe_allow_html=True)
     st.markdown('<div class="sidebar-section-title">🔎 품목 검색</div>', unsafe_allow_html=True)
     search_input = st.text_input(
         "품목 검색",
@@ -5171,12 +5179,7 @@ with st.sidebar:
         placeholder="품목명을 입력하세요",
         label_visibility="collapsed",
     )
-    category_filter = st.radio(
-        "품목 카테고리",
-        CATEGORY_OPTIONS,
-        key="home_category_filter",
-        label_visibility="collapsed",
-    )
+    category_filter = st.session_state.get("home_category_filter", "전체")
     st.session_state.home_search_query = (search_input or "").strip()
     search_text = st.session_state.home_search_query
 
@@ -5445,6 +5448,14 @@ with st.container(key="market_section"):
 # 주요 농산물
 # ============================================================
 
+st.markdown('<div class="home-category-nav-label">카테고리</div>', unsafe_allow_html=True)
+category_filter = st.radio(
+    "품목 카테고리",
+    CATEGORY_OPTIONS,
+    key="home_category_filter",
+    horizontal=True,
+    label_visibility="collapsed",
+)
 with st.container(key="produce_section"):
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
