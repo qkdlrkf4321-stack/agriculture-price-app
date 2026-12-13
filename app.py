@@ -3811,6 +3811,180 @@ if ADMIN_MODE:
             st.error(f"회원 고객 상담함을 불러오지 못했습니다: {_customer_inbox_error}")
 
 
+# 오늘장 디자인 시스템: 기존 스타일 위에 덮어씁니다. (색·글자·간격을 여기서 한 번에 관리)
+def _produce_strip():
+    import base64
+    cells = ""
+    for name in ("06_청상추", "04_홍고추", "14_청경채"):
+        path = Path(__file__).parent / "assets" / "produce" / f"{name}.webp"
+        if path.exists():
+            data = base64.b64encode(path.read_bytes()).decode()
+            label = name[3:]
+            cells += f'<figure><img alt="{label}" src="data:image/webp;base64,{data}"><figcaption>{label}</figcaption></figure>'
+    return f'<div class="tj-strip">{cells}</div>'
+
+def _apply_tj_design():
+    st.markdown("<style>@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');</style>", unsafe_allow_html=True)
+    st.markdown("""<style>
+:root{--tj-deep:#0f3f2a;--tj-green:#17754a;--tj-soft:#eef5ef;--tj-surface:#f5f7f4;--tj-line:#d9e1db;--tj-ink:#14201a;--tj-mute:#4c5a52;--tj-up:#c42b2b;--tj-down:#1a5cc0;--tj-amber:#fff6dc}
+.stApp,.stApp p,.stApp label,.stApp input,.stApp textarea,.stApp button,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp [data-testid="stMarkdownContainer"]{font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif !important}
+.stApp{background:#fff;color:var(--tj-ink);font-variant-numeric:tabular-nums}
+.stApp p,.stApp label{letter-spacing:-.01em}
+.stApp [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"]>style:only-child){display:none !important}
+.block-container{padding-top:3.6rem !important;padding-bottom:110px !important;max-width:1100px !important}
+@media(max-width:640px){.block-container{padding-left:14px !important;padding-right:14px !important}}
+.stApp a:focus-visible,.stApp button:focus-visible,.stApp input:focus-visible,.stApp [role="radio"]:focus-visible{outline:3px solid #f2b200 !important;outline-offset:2px !important}
+
+/* 상단 브랜드 줄과 관리자 버튼 */
+.tj-brandbar{display:flex;align-items:baseline;gap:10px;min-height:44px;padding:4px 0 6px}
+.tj-brandbar b{font-size:26px;font-weight:900;letter-spacing:-.04em;color:var(--tj-deep)}
+.tj-brandbar span{font-size:14px;font-weight:600;color:var(--tj-mute)}
+.stApp .st-key-admin_topbar button{min-height:36px !important;padding:4px 12px !important;border:1px solid var(--tj-line) !important;border-radius:999px !important;background:#fff !important;box-shadow:none !important}
+.stApp .st-key-admin_topbar button p,.stApp .st-key-admin_topbar button span{color:var(--tj-mute) !important;font-size:13px !important;font-weight:700 !important}
+
+/* 페이지 이동 탭: 한 줄 유지, 지금 위치는 굵은 밑줄 */
+div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand){flex-wrap:nowrap !important;gap:0 !important;border-bottom:2px solid var(--tj-line);margin-bottom:20px}
+div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand)>div{min-width:0 !important;flex:1 1 0 !important;width:auto !important}
+.stApp [class*="st-key-todayjang_nav_"] button{background:transparent !important;border:0 !important;border-bottom:5px solid transparent !important;border-radius:0 !important;box-shadow:none !important;min-height:54px !important;margin-bottom:-2px}
+.stApp [class*="st-key-todayjang_nav_"] button p{color:var(--tj-mute) !important;font-size:18px !important;font-weight:700 !important}
+.stApp [class*="st-key-todayjang_nav_"] button[kind="primary"],.stApp [class*="st-key-todayjang_nav_"] [data-testid="stBaseButton-primary"]{border-bottom-color:var(--tj-green) !important}
+.stApp [class*="st-key-todayjang_nav_"] [data-testid="stBaseButton-primary"] p{color:var(--tj-deep) !important;font-weight:900 !important}
+@media(max-width:640px){.stApp [class*="st-key-todayjang_nav_"] button p{font-size:16px !important}}
+
+/* 버튼·입력 */
+.stApp [data-testid="stBaseButton-primary"],.stApp [data-testid="stBaseButton-primaryFormSubmit"]{background:var(--tj-green) !important;border:0 !important;border-radius:10px !important;min-height:54px !important;box-shadow:none !important}
+.stApp [data-testid="stBaseButton-primary"] p,.stApp [data-testid="stBaseButton-primaryFormSubmit"] p{color:#fff !important;font-size:18px !important;font-weight:800 !important}
+.stApp [data-testid="stBaseButton-primary"]:hover{background:var(--tj-deep) !important}
+.stApp [data-testid="stBaseButton-secondary"]{border:1.5px solid #b9c5bc !important;border-radius:10px !important;background:#fff !important;min-height:48px;box-shadow:none !important}
+.stApp [data-testid="stBaseButton-secondary"] p{font-size:16px !important;font-weight:700 !important;color:var(--tj-ink) !important}
+.stApp div[data-baseweb="input"],.stApp div[data-baseweb="base-input"],.stApp div[data-baseweb="select"]>div{border:1.5px solid #b9c5bc !important;border-radius:10px !important;background:#fff !important}
+.stApp div[data-baseweb="input"]:focus-within{border-color:var(--tj-green) !important;box-shadow:0 0 0 3px rgba(23,117,74,.2) !important}
+.stApp input,.stApp textarea{font-size:17px !important;min-height:50px;color:var(--tj-ink) !important}
+.stApp [data-testid="stWidgetLabel"] p{font-size:15px !important;font-weight:700 !important;color:var(--tj-mute) !important}
+.stApp [data-testid="stForm"]{border:1.5px solid var(--tj-line) !important;border-radius:16px !important;padding:20px !important;background:var(--tj-surface) !important}
+.stApp [data-testid="stLinkButton"] a[href*="pf.kakao.com"]{background:#fee500 !important;border:0 !important;border-radius:10px !important;min-height:54px !important;color:#191600 !important}
+.stApp [data-testid="stLinkButton"] a[href*="pf.kakao.com"] p{color:#191600 !important;font-size:18px !important;font-weight:800 !important}
+
+/* 소개 화면 */
+.todayjang-hero{background:var(--tj-deep) !important;border-radius:18px !important;box-shadow:none !important;text-align:left !important;padding:44px 30px 40px !important}
+.todayjang-hero h1{color:#fff !important;font-weight:900 !important;font-size:clamp(38px,9vw,68px) !important;line-height:1.16 !important;letter-spacing:-.04em !important;text-align:left !important;margin:0 0 18px !important;padding:0 !important}
+.todayjang-hero p{color:#dcebe1 !important;margin:0 !important;font-size:clamp(17px,4.4vw,21px) !important;line-height:1.65 !important;text-align:left !important}
+.todayjang-hero p b{color:#fff;font-weight:800}
+.todayjang-hero .todayjang-kicker{display:none}
+.tj-hero-sm{padding:30px 26px 28px !important}
+.tj-hero-sm h1{font-size:clamp(30px,7vw,46px) !important}
+.tj-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0}
+.tj-split{display:flex !important;flex-wrap:wrap;gap:28px;align-items:center}
+.tj-split .tj-hero-text{flex:1 1 340px;min-width:0}
+.tj-split .tj-strip{flex:1 1 300px;max-width:440px}
+.tj-split .tj-strip img{background:#fff}
+.tj-split .tj-strip figcaption{color:#fff;font-size:16px;margin-top:8px}
+.tj-strip figure{margin:0}
+.tj-strip img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tj-surface);border-radius:14px;display:block}
+.tj-strip figcaption{font-weight:800;text-align:center}
+.tj-point{padding:18px 2px;border-bottom:1px solid var(--tj-line)}
+.tj-point b{display:block;font-size:21px;font-weight:900;color:var(--tj-deep);margin-bottom:5px;letter-spacing:-.03em}
+.tj-point span{font-size:17px;color:var(--tj-mute);line-height:1.6}
+.tj-step{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid var(--tj-line)}
+.tj-step .tj-n{flex:0 0 36px;height:36px;border-radius:50%;background:var(--tj-deep);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900}
+.tj-step b{display:block;font-size:19px;font-weight:900;margin-bottom:4px}
+.tj-step p{margin:0;font-size:16px;line-height:1.6;color:var(--tj-mute)}
+.tj-notice{margin:20px 0 26px;padding:18px 20px;border:1.5px solid #e6d08a;border-radius:14px;background:var(--tj-amber)}
+.tj-notice b{display:block;font-size:19px;font-weight:900;margin-bottom:6px;color:#5c4300}
+.tj-notice p{margin:0;font-size:16px;line-height:1.65;color:#4a3a0e}
+
+/* 시세 화면: 카테고리 막대 */
+.stApp .st-key-home_category_nav{border:1px solid var(--tj-line) !important;border-top:1px solid var(--tj-line) !important;border-radius:0 0 16px 16px !important;background:rgba(255,255,255,.98) !important;box-shadow:0 8px 18px rgba(20,32,26,.08) !important}
+.home-category-nav-title{font-size:17px !important;font-weight:900 !important;color:var(--tj-deep) !important}
+.home-category-nav-hint{background:var(--tj-soft) !important;color:var(--tj-green) !important;font-size:12px !important}
+.stApp .st-key-home_category_nav .st-key-home_category_filter [role="radio"]{min-height:44px !important;padding:8px 16px !important;border:1.5px solid #b9c5bc !important;border-radius:999px !important;background:#fff !important;box-shadow:none !important;color:var(--tj-ink) !important;font-size:16px !important;font-weight:700 !important}
+.stApp .st-key-home_category_nav .st-key-home_category_filter [role="radio"][aria-checked="true"]{border-color:var(--tj-deep) !important;background:var(--tj-deep) !important;font-weight:900 !important}
+
+/* 시장 한눈에 보기: 초록 계열 */
+.stApp .st-key-market_section .market-section-heading .section-title{font-size:28px !important;font-weight:900 !important;color:var(--tj-deep) !important;text-shadow:none !important;letter-spacing:-.04em !important}
+.market-auction-badge{background:var(--tj-soft) !important;border:1px solid #c5dccb !important;color:var(--tj-deep) !important;font-size:14px !important}
+.section-sub{font-size:16px !important;color:var(--tj-mute) !important;line-height:1.6}
+.market-rank-panel{border:1.5px solid #c5dccb !important;border-radius:16px !important;background:#fff !important;box-shadow:none !important;padding:18px !important}
+.market-rank-title{font-size:19px !important;font-weight:900 !important;color:var(--tj-deep) !important}
+.market-rank-row{min-height:76px !important;gap:12px !important;border-top:1px solid #e3ebe5 !important}
+.market-rank-number{flex:0 0 38px !important;height:38px !important;border-radius:50% !important;background:var(--tj-soft) !important;color:var(--tj-deep) !important;font-size:18px !important}
+.market-rank-name{font-size:19px !important;font-weight:800 !important}
+.market-rank-meta{font-size:13px !important;color:var(--tj-mute) !important}
+.market-rank-change{font-size:19px !important;font-weight:900 !important;color:var(--tj-up) !important}
+.market-rank-panel.down .market-rank-change{color:var(--tj-down) !important}
+.market-rank-price{font-size:15px !important;font-weight:700 !important;color:var(--tj-ink) !important}
+@media(max-width:700px){
+ .stApp .st-key-market_section .market-section-heading .section-title{font-size:23px !important}
+ .market-auction-badge{font-size:12px !important;padding:5px 10px !important}
+ .market-rank-title{font-size:18px !important}.market-rank-panel{padding:14px !important}
+ .market-rank-name{font-size:18px !important}.market-rank-meta{font-size:13px !important}
+ .market-rank-change{font-size:18px !important}.market-rank-price{font-size:14px !important}
+ .market-rank-row{gap:10px !important;min-height:72px !important}
+ .st-key-market_section div[data-testid="stHorizontalBlock"]{flex-wrap:wrap !important}
+ .st-key-market_section div[data-testid="stHorizontalBlock"]>div{min-width:100% !important}
+}
+
+/* 품목 카드: 흰색, 가격은 크게, 등락은 색+화살표 */
+.home-category-heading{border-left:0 !important;border-bottom:2px solid var(--tj-deep);border-radius:0 !important;background:transparent !important;padding:10px 2px !important;font-size:21px !important;color:var(--tj-deep) !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"]{border:1px solid var(--tj-line) !important;border-radius:14px !important;box-shadow:none !important;background:#fff !important}
+.stApp .mobile-produce-card{border:0 !important;box-shadow:none !important}
+.mobile-produce-photo{border-radius:12px !important;background:var(--tj-surface) !important;border:0 !important}
+.mobile-produce-name{font-size:21px !important;font-weight:900 !important;color:var(--tj-ink) !important;letter-spacing:-.03em}
+.mobile-produce-category{background:var(--tj-soft) !important;border:1px solid #cfe0d3 !important;color:var(--tj-deep) !important;font-size:13px !important;font-weight:700 !important;padding:2px 8px !important}
+.mobile-produce-spec{font-size:15px !important;color:var(--tj-mute) !important;font-weight:700 !important;line-height:1.25 !important}
+.mobile-produce-price{font-size:24px !important;font-weight:900 !important;color:var(--tj-ink) !important;letter-spacing:-.03em}
+.mobile-produce-date{font-size:12px !important;color:var(--tj-mute) !important}
+.mobile-produce-change{display:inline-block !important;margin-top:5px !important;padding:3px 8px !important;border-radius:8px !important;font-size:14px !important;font-weight:800 !important}
+.chg-up{background:#fdeceb;color:#a82020 !important}.chg-down{background:#e8f0fc;color:#174fa8 !important}
+.chg-flat{background:var(--tj-surface);color:var(--tj-mute) !important}.chg-warn{background:var(--tj-amber);color:#6b4a00 !important}
+.mobile-produce-photo-wrap .market-reference-badge{font-size:11px !important;line-height:1.25 !important;white-space:normal !important;color:var(--tj-mute) !important;background:transparent !important;border:0 !important}
+
+/* 장바구니: 아래쪽에 고정된 초록 알약 */
+.stApp .st-key-floating_quote_dock{top:auto !important;bottom:18px !important;right:18px !important;width:auto !important;min-width:200px}
+.stApp .st-key-floating_quote_dock button{background:var(--tj-deep) !important;border:0 !important;border-radius:999px !important;min-height:56px !important;padding:0 22px !important;box-shadow:0 8px 22px rgba(15,63,42,.38) !important}
+.stApp .st-key-floating_quote_dock button *{color:#fff !important;font-size:17px !important;font-weight:800 !important}
+@media(max-width:768px){.stApp .st-key-floating_quote_dock{right:12px !important;bottom:14px !important;width:auto !important;min-width:176px}.stApp .st-key-floating_quote_dock button{min-height:54px !important}}
+
+/* 카테고리 펼침 줄, 탭 호버, 패널 정리 */
+.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] button{justify-content:flex-start !important;min-height:56px !important;padding:0 18px !important;border:1.5px solid #b9c5bc !important;border-radius:12px !important;background:#fff !important;box-shadow:none !important}
+.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] button p,.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] button span{color:var(--tj-ink) !important;-webkit-text-fill-color:var(--tj-ink) !important;font-size:18px !important;font-weight:800 !important;white-space:pre-wrap !important;text-align:left !important}
+.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] [data-testid="stBaseButton-primary"]{background:var(--tj-deep) !important;border-color:var(--tj-deep) !important}
+.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] [data-testid="stBaseButton-primary"] p,.stApp .st-key-produce_section [class*="st-key-home_category_toggle_"] [data-testid="stBaseButton-primary"] span{color:#fff !important;-webkit-text-fill-color:#fff !important}
+.stApp [class*="st-key-todayjang_nav_"] button:hover{background:var(--tj-soft) !important}
+.stApp [class*="st-key-todayjang_nav_"] [data-testid="stBaseButton-primary"]:hover p{color:var(--tj-deep) !important}
+.market-rank-panel{height:auto !important;margin-bottom:12px}
+.stApp .st-key-market_section{background:var(--tj-soft) !important;border:1px solid #c5dccb !important;border-radius:18px !important;box-shadow:none !important}
+.stApp .st-key-produce_section{border:1px solid var(--tj-line) !important;border-radius:18px !important;box-shadow:none !important;background:#fff !important}
+
+/* 카드 칸 높이를 글자 크기에 맞게 늘림 (버튼 위치 규칙은 그대로) */
+.stApp .st-key-produce_section .mobile-produce-card{min-height:112px !important}
+.stApp .st-key-produce_section .mobile-produce-info,.stApp .st-key-produce_section .mobile-produce-pricebox{height:auto !important;min-height:88px !important}
+.stApp .st-key-produce_section .mobile-produce-name{min-height:0 !important}
+.stApp .st-key-produce_section .mobile-produce-category{display:block !important;margin-top:6px !important;max-height:none !important}
+.stApp .st-key-produce_section .mobile-produce-spec{margin-top:6px !important;max-height:none !important}
+.stApp .st-key-produce_section .mobile-produce-change{min-height:0 !important;display:inline-block !important}
+@media(max-width:640px){.stApp .st-key-produce_section .mobile-produce-category{display:none !important}}
+
+/* 카테고리 라벨(알약 모양)과 카드 버튼 크기 */
+.stApp .st-key-home_category_filter label[data-testid="stRadioOption"]{min-height:44px;padding:8px 16px !important;border:1.5px solid #b9c5bc;border-radius:999px;background:#fff;margin:0 !important}
+.stApp .st-key-home_category_filter label[data-testid="stRadioOption"]>div>div:first-child{display:none !important}
+.stApp .st-key-home_category_filter label[data-testid="stRadioOption"] p{font-size:16px !important;font-weight:700 !important;color:var(--tj-ink) !important;white-space:nowrap}
+.stApp .st-key-home_category_filter label[data-testid="stRadioOption"][data-selected="true"]{background:var(--tj-deep);border-color:var(--tj-deep)}
+.stApp .st-key-home_category_filter label[data-testid="stRadioOption"][data-selected="true"] p{color:#fff !important;font-weight:900 !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"]{width:46px !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"]{grid-template-columns:46px !important;grid-auto-rows:46px !important;width:46px !important;gap:8px !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="stColumn"],.stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="column"]{width:46px !important;min-width:46px !important;max-width:46px !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button{width:46px !important;min-width:46px !important;height:46px !important;min-height:46px !important;font-size:20px !important;border-radius:12px !important}
+.stApp .st-key-produce_section [class*="st-key-product_actions_"] [class*="st-key-quote_add_"] [data-testid="stBaseButton-secondary"]{background:var(--tj-green) !important;border:0 !important}
+.stApp .st-key-produce_section .mobile-produce-info{padding-right:54px !important}
+.stApp .st-key-produce_section .mobile-produce-card{min-height:116px !important}
+
+/* 제목·안내 글 */
+.stApp h2,.stApp h3{font-size:24px !important;font-weight:900 !important;color:var(--tj-deep) !important;letter-spacing:-.03em}
+.stApp [data-testid="stCaptionContainer"]{font-size:15px !important;color:var(--tj-mute) !important}
+@media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+</style>""", unsafe_allow_html=True)
+
 # 플로팅 장바구니는 고객 화면에서만 표시하고, 관리자 로그인 상태에서는 숨깁니다.
 if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.get("site_page", "brand") != "brand":
     render_floating_quote_cart()
@@ -3821,6 +3995,8 @@ if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.
 # ============================================================
 
 if st.session_state.show_quote_cart:
+    _apply_tj_design()
+    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
     st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
 
@@ -5262,6 +5438,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
 _page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
 _nav_cols = st.columns(3, gap="small")
 for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
@@ -5278,62 +5455,34 @@ for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
             st.session_state.show_quote_cart = False
             st.rerun()
 
-# 오늘장 디자인 정리: 기존 스타일 위에 덮어씁니다.
-def _produce_strip():
-    import base64
-    cells = ""
-    for name in ("06_청상추", "04_홍고추", "14_청경채"):
-        path = Path(__file__).parent / "assets" / "produce" / f"{name}.webp"
-        if path.exists():
-            data = base64.b64encode(path.read_bytes()).decode()
-            cells += f'<img alt="{name[3:]}" src="data:image/webp;base64,{data}">'
-    return f'<div class="tj-strip">{cells}</div>'
-
-st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;900&display=swap');
-.stApp{background:#fff}
-.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp button,.stApp input,.todayjang-benefit{font-family:'Gothic A1',sans-serif}
-.block-container{padding-top:3.5rem !important}
-.stApp button[kind="primary"],.stApp [data-testid="stBaseButton-primary"]{background:#12452f !important;border-color:#12452f !important;color:#fff !important;border-radius:8px !important;min-height:48px}
-.stApp [data-testid="stBaseButton-primary"] p{color:#fff !important}
-.stApp [data-testid="stBaseButton-secondary"]{border-radius:8px !important;border-color:#dfe5e1 !important}
-.todayjang-hero{background:#12452f !important;border-radius:14px !important;box-shadow:none !important;text-align:left !important;padding:40px 28px !important}
-.todayjang-hero h1{color:#fff !important;font-weight:900;font-size:clamp(34px,7vw,56px) !important;line-height:1.22 !important;letter-spacing:-.02em;text-align:left !important;margin:0 0 14px !important;padding:0 !important}
-.todayjang-hero p{color:#e3efe8 !important;margin:0 !important;line-height:1.7}
-.todayjang-hero .todayjang-kicker{display:none}
-.tj-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 16px}
-.tj-strip img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px}
-.todayjang-benefit{background:#fff !important;border:0 !important;border-bottom:1px solid #e3e8e4 !important;border-radius:0 !important;box-shadow:none !important;text-align:left !important;padding:16px 2px !important;min-height:0 !important}
-.todayjang-benefit b{color:#12452f;font-weight:900;margin-bottom:4px !important}
-</style>""", unsafe_allow_html=True)
+_apply_tj_design()
 
 if st.session_state.site_page == "brand":
+    st.markdown(
+        '<div class="todayjang-hero tj-split"><div class="tj-hero-text"><h1>좋은 식재료,<br>더 나은 오늘.</h1>'
+        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>가락시장 직접 픽업 또는 배송</b></p></div>'
+        + _produce_strip() + '</div>',
+        unsafe_allow_html=True,
+    )
     st.markdown("""
-    <div class="todayjang-hero" style="text-align:center"><div class="todayjang-kicker">TODAYJANG</div>
-    <h1>좋은 식재료,<br>더 나은 오늘.</h1><p style="margin:0 auto">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>가락시장 직접 픽업 또는 배송</b></p></div>
+    <div class="tj-point"><b>시세는 투명하게</b><span>매일의 가락시장 경매 시세를 한눈에 확인하세요.</span></div>
+    <div class="tj-point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
+    <div class="tj-point"><b>받는 방법은 직접 선택</b><span>시장에서 직접 픽업하거나 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
+    <div style="height:18px"></div>
     """, unsafe_allow_html=True)
-    st.markdown(_produce_strip(), unsafe_allow_html=True)
-    st.markdown("""
-    <div class="todayjang-benefit"><b>1. 미리 주문</b><span>카카오톡으로 필요한 품목을 알려주세요.</span></div>
-    <div class="todayjang-benefit"><b>2. 받는 방법 선택</b><span>직접 픽업하거나 배송을 선택하세요. 배송비는 별도입니다.</span></div>
-    <div class="todayjang-benefit"><b>3. 확인하고 받기</b><span>가게 일정에 맞춰 물건을 받으세요.</span></div>
-    """, unsafe_allow_html=True)
-    st.link_button("카카오톡으로 주문 문의", KAKAO_CHANNEL_URL, use_container_width=True)
-    if st.button("오늘장 시작하기 →", key="brand_to_market", type="primary", use_container_width=True):
+    if st.button("오늘장 시작하기", key="brand_to_market", type="primary", use_container_width=True):
         st.session_state.site_page = "market"; st.rerun()
+    st.link_button("카카오톡으로 주문 문의", KAKAO_CHANNEL_URL, use_container_width=True)
     st.stop()
 if st.session_state.site_page == "order":
     st.markdown("""
-    <div class="todayjang-hero">
-      <div class="todayjang-kicker">ORDER GUIDE</div>
-      <h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
-      <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p>
-    </div>
-    <div class="todayjang-step"><strong>01 · 품목 찾기</strong><p>농산물 시세 페이지에서 카테고리 또는 검색창으로 필요한 품목을 찾습니다.</p></div>
-    <div class="todayjang-step"><strong>02 · 장바구니에 담기</strong><p>원하는 품목과 규격을 확인하고 장바구니에 담습니다. 여러 품목을 한 번에 모아 요청할 수 있습니다.</p></div>
-    <div class="todayjang-step"><strong>03 · 견적 요청하기</strong><p>장바구니에서 주문 정보를 입력해 견적을 요청합니다. 품목·수량·배송 조건에 따라 최종 공급가격을 안내합니다.</p></div>
-    <div class="todayjang-step"><strong>04 · 견적 확인 및 상담</strong><p>접수 후 안내되는 견적 정보를 확인하고, 추가 문의가 있으면 오늘장 문의 채널로 상담해 주세요.</p></div>
-    <div class="todayjang-section"><h3>주문 전 확인해 주세요</h3><p>홈페이지에 표시되는 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량 및 배송 조건을 확인한 뒤 확정됩니다.</p></div>
+    <div class="todayjang-hero tj-hero-sm"><h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
+    <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p></div>
+    <div class="tj-step"><span class="tj-n">1</span><div><b>품목 찾기</b><p>농산물 시세에서 카테고리나 검색으로 필요한 품목을 찾습니다.</p></div></div>
+    <div class="tj-step"><span class="tj-n">2</span><div><b>장바구니에 담기</b><p>품목과 규격을 확인해 담습니다. 여러 품목을 한 번에 모아 요청할 수 있어요.</p></div></div>
+    <div class="tj-step"><span class="tj-n">3</span><div><b>견적 요청하기</b><p>장바구니에서 주문 정보를 입력해 요청하면, 품목·수량·받는 방법에 따라 최종 공급가격을 안내해 드립니다.</p></div></div>
+    <div class="tj-step"><span class="tj-n">4</span><div><b>견적 확인과 상담</b><p>접수 후 안내되는 견적을 확인하고, 궁금한 점은 카카오톡으로 문의해 주세요.</p></div></div>
+    <div class="tj-notice"><b>주문 전에 확인해 주세요</b><p>홈페이지의 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량, 받는 방법(픽업·배송)을 확인한 뒤 확정됩니다.</p></div>
     """, unsafe_allow_html=True)
     st.markdown("### 이미 요청한 견적 확인")
     st.caption("견적 접수번호와 요청 당시 입력한 휴대전화 번호를 입력하면 진행 상태와 담당자 회신 내용을 확인할 수 있습니다.")
@@ -5996,7 +6145,7 @@ with st.container(key="produce_section"):
                         item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                         if _manual_only:
                             price_value = current_manual.get("price") if current_manual else None
-                            change_text = "✍️ 직접 판매가격"
+                            change_text = "직접 판매가"
                             spec_label = custom_item.get("unit", "규격 미입력")
                         else:
                             # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
@@ -6005,21 +6154,22 @@ with st.container(key="produce_section"):
                             if change is None:
                                 change_text = "변동 정보 없음"
                             elif change > 0:
-                                change_text = f"🔴 +{change:.1f}%"
+                                change_text = f"▲ {abs(change):.1f}%"
                             elif change < 0:
-                                change_text = f"🔵 {change:.1f}%"
+                                change_text = f"▼ {abs(change):.1f}%"
                             else:
-                                change_text = "⚪ 보합"
+                                change_text = "보합"
                             if info and info.get("anomaly"):
                                 # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
-                                change_text = "⚠ 이상 변동 · 상세 확인"
+                                change_text = "가격 변동 큼"
                             item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
                             if item_lag_days is not None and item_lag_days >= 3:
-                                change_text = f"🕒 데이터 지연 {item_lag_days}일 · 확인 필요"
+                                change_text = f"데이터 지연 {item_lag_days}일 · 확인 필요"
                             spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
         
                         # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
-                        price_label = format_price(price_value) if price_value else "시세 미제공"
+                        price_label = format_price(price_value) if price_value else "가격 문의"
+                        change_class = "up" if change_text.startswith("▲") else "down" if change_text.startswith("▼") else "warn" if change_text.startswith(("가격 변동", "데이터 지연")) else "flat"
                         reference_badge = (
                             '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
                             if item in REFERENCE_ONLY_ITEMS else
@@ -6039,7 +6189,7 @@ with st.container(key="produce_section"):
                                 f'<div class="mobile-produce-spec">{spec_label}</div></div>'
                                 f'<div class="mobile-produce-pricebox">'
                                 f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
-                                f'<div class="mobile-produce-change">{change_text}</div></div></div>',
+                                f'<div class="mobile-produce-change chg-{change_class}">{change_text}</div></div></div>',
                                 unsafe_allow_html=True,
                             )
                             _cart_grade = (
