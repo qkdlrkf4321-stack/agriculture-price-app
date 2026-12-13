@@ -3996,7 +3996,7 @@ if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.
 
 if st.session_state.show_quote_cart:
     _apply_tj_design()
-    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
     st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
 
@@ -5438,7 +5438,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
+st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
 _page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
 _nav_cols = st.columns(3, gap="small")
 for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
@@ -5460,12 +5460,12 @@ _apply_tj_design()
 if st.session_state.site_page == "brand":
     st.markdown(
         '<div class="todayjang-hero tj-split"><div class="tj-hero-text"><h1>좋은 식재료,<br>더 나은 오늘.</h1>'
-        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>가락시장 직접 픽업 또는 배송</b></p></div>'
+        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p></div>'
         + _produce_strip() + '</div>',
         unsafe_allow_html=True,
     )
     st.markdown("""
-    <div class="tj-point"><b>시세는 투명하게</b><span>매일의 가락시장 경매 시세를 한눈에 확인하세요.</span></div>
+    <div class="tj-point"><b>시세는 투명하게</b><span>가락시장 경매 시세를 참고용으로 매일 보여드립니다.</span></div>
     <div class="tj-point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
     <div class="tj-point"><b>받는 방법은 직접 선택</b><span>시장에서 직접 픽업하거나 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
     <div style="height:18px"></div>
