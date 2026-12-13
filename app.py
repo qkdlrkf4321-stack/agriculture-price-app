@@ -2008,8 +2008,7 @@ div[data-testid="stTextInput"] label {
     font-size: 12px;
 }
 
-/* 홈 전용 카테고리 내비게이션: 다른 화면과 구분되는 고정형 빠른 이동 바 */
-/* sticky 상단 카테고리: Streamlit 중간 래퍼의 overflow가 고정을 막지 않도록 해제 */
+/* 카테고리 바는 페이지 이동 메뉴 아래에서 자연스럽게 고정 */
 .stAppViewBlockContainer,
 .stMainBlockContainer,
 section.main,
@@ -2021,19 +2020,17 @@ section.main .block-container,
 .st-key-produce_section [data-testid="stVerticalBlock"] {
   overflow:visible !important;
 }
-/* 화면 뷰포트에 직접 고정해 Streamlit의 내부 스크롤 래퍼 영향을 제거 */
 .st-key-home_category_nav {
-  position:fixed !important;
+  position:sticky !important;
   top:3.25rem !important;
-  left:50% !important;
-  transform:translateX(-50%) !important;
-  width:min(calc(100vw - 2rem), 1200px) !important;
-  max-width:calc(100vw - 2rem) !important;
+  left:auto !important;
+  transform:none !important;
+  width:100% !important;
+  max-width:100% !important;
   align-self:stretch !important;
   isolation:isolate !important;
-  z-index:99999 !important;
+  z-index:50 !important;
   box-sizing:border-box !important;
-  width:100% !important;
   padding:11px 14px 9px !important;
   margin:0 0 14px !important;
   border:1px solid #b8d9c8 !important;
@@ -2043,10 +2040,7 @@ section.main .block-container,
   box-shadow:0 7px 20px rgba(20,65,45,.14) !important;
   backdrop-filter:blur(12px);
 }
-.home-category-fixed-spacer { height:76px; width:100%; }
-@media (max-width:700px) {
-  .home-category-fixed-spacer { height:70px; }
-}
+.home-category-fixed-spacer { display:none !important; height:0 !important; }
 .home-category-nav-head {
   display:flex; align-items:center; justify-content:space-between; gap:10px;
   margin:0 2px 8px; color:#174a32;
@@ -2085,17 +2079,17 @@ section.main .block-container,
   color:#fff !important; -webkit-text-fill-color:#fff !important;
 }
 @media (max-width:700px) {
-  /* 모바일에서는 상단 고정 바를 화면 폭에 맞춰 유지 */
   .st-key-home_category_nav {
-    position:fixed !important;
+    position:sticky !important;
     top:3.1rem !important;
-    left:50% !important;
-    transform:translateX(-50%) !important;
-    width:calc(100vw - 12px) !important;
-    max-width:calc(100vw - 12px) !important;
+    left:auto !important;
+    transform:none !important;
+    width:100% !important;
+    max-width:100% !important;
     align-self:stretch !important;
-    z-index:99999 !important;
-    padding:8px 9px 7px !important; margin-bottom:10px !important;
+    z-index:50 !important;
+    padding:8px 9px 7px !important;
+    margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
   }
   .home-category-nav-title { font-size:14px; }
