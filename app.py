@@ -2081,9 +2081,9 @@ section.main .block-container {
 }
 .home-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 12px; padding:11px 15px; border-left:5px solid #3b9b68; border-radius:9px; background:linear-gradient(90deg,#edf8f0 0%,#f8fbf8 100%); color:#183b2a; font-size:19px; font-weight:950; letter-spacing:-.3px; }
 .home-category-heading small { color:#64806e; font-size:13px; font-weight:800; }
-.mobile-produce-card { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
-.mobile-produce-photo-wrap { flex:0 0 88px; width:88px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
-.mobile-produce-photo { flex:0 0 78px; width:78px; min-width:0; height:78px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
+.mobile-produce-card { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 5px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
+.mobile-produce-photo-wrap { flex:0 0 78px; width:78px; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+.mobile-produce-photo { flex:0 0 68px; width:68px; min-width:0; height:68px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
 .mobile-produce-photo img { width:100%; height:100%; object-fit:cover; display:block; }
 .mobile-produce-photo-wrap .market-reference-badge { display:block; max-width:100%; margin:0; padding:1px 3px; overflow:hidden; text-overflow:ellipsis; font-size:8px; line-height:1.2; text-align:center; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
@@ -2107,8 +2107,8 @@ section.main .block-container {
     position:relative !important;
     border:1.5px solid #b8c5d3;
     border-radius:13px;
-    padding:7px !important;
-    margin:0 0 7px 0;
+    padding:4px !important;
+    margin:0 0 5px 0;
     background:#fff;
     box-shadow:0 1px 3px rgba(20,30,40,.07);
 }
@@ -2117,7 +2117,7 @@ section.main .block-container {
     border-radius:0;
     box-shadow:none;
     padding:0;
-    margin:0 0 7px 0;
+    margin:0 0 5px 0;
     min-height:90px;
     height:auto;
 }
@@ -2158,12 +2158,12 @@ section.main .block-container {
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
 .st-key-produce_section .mobile-produce-card {
     height:auto !important;
-    min-height:98px !important;
+    min-height:82px !important;
     max-height:none !important;
     align-items:center !important;
 }
 .st-key-produce_section .mobile-produce-info {
-    height:86px;
+    height:72px;
     min-height:0;
     display:flex;
     flex-direction:column;
@@ -2183,7 +2183,7 @@ section.main .block-container {
     overflow:hidden;
 }
 .st-key-produce_section .mobile-produce-pricebox {
-    height:86px;
+    height:72px;
     display:flex;
     flex-direction:column;
     justify-content:center;
@@ -2316,9 +2316,9 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   .section-title { font-size: 21px !important; margin-top: 8px !important; }
   .section-sub { font-size: 11px !important; margin-bottom: 8px !important; }
   div[data-testid="stTextInput"] input { min-height: 42px !important; font-size: 15px !important; }
-  .mobile-produce-card { gap:3px; padding:7px 8px; min-height:70px; }
-  .mobile-produce-photo-wrap { flex:0 0 106px; width:106px; }
-  .mobile-produce-photo { flex:0 0 96px; width:96px; min-width:0; height:96px; }
+  .mobile-produce-card { gap:3px; padding:4px 6px; min-height:78px; }
+  .mobile-produce-photo-wrap { flex:0 0 84px; width:84px; }
+  .mobile-produce-photo { flex:0 0 74px; width:74px; min-width:0; height:74px; }
   .mobile-produce-photo-wrap .market-reference-badge { font-size:8px; }
   .mobile-produce-info { min-width:0; }
   .mobile-produce-pricebox { flex-basis:88px; width:88px; min-width:0; max-width:38%; }
