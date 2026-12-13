@@ -3885,6 +3885,11 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand)>div{min-wi
 .tj-point{padding:18px 2px;border-bottom:1px solid var(--tj-line)}
 .tj-point b{display:block;font-size:21px;font-weight:900;color:var(--tj-deep);margin-bottom:5px;letter-spacing:-.03em}
 .tj-point span{font-size:17px;color:var(--tj-mute);line-height:1.6}
+.tj-info{margin:20px 0 8px;border:1.5px solid #c5dccb;border-radius:14px;background:var(--tj-soft);padding:4px 20px}
+.tj-info>div{display:flex;gap:16px;align-items:baseline;padding:14px 0;border-bottom:1px solid #d3e3d7}
+.tj-info>div:last-child{border-bottom:0}
+.tj-info .k{flex:0 0 88px;font-size:16px;font-weight:800;color:var(--tj-deep)}
+.tj-info .v{font-size:18px;font-weight:700;color:var(--tj-ink);line-height:1.45}
 .tj-step{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-bottom:1px solid var(--tj-line)}
 .tj-step .tj-n{flex:0 0 36px;height:36px;border-radius:50%;background:var(--tj-deep);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900}
 .tj-step b{display:block;font-size:19px;font-weight:900;margin-bottom:4px}
@@ -3996,7 +4001,7 @@ if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.
 
 if st.session_state.show_quote_cart:
     _apply_tj_design()
-    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
     st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
     st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
 
@@ -5438,7 +5443,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>가락시장 시세·주문</span></div>', unsafe_allow_html=True)
+st.markdown('<div class="tj-brandbar"><b>오늘장</b><span>남촌 농산물도매시장</span></div>', unsafe_allow_html=True)
 _page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
 _nav_cols = st.columns(3, gap="small")
 for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
@@ -5460,14 +5465,19 @@ _apply_tj_design()
 if st.session_state.site_page == "brand":
     st.markdown(
         '<div class="todayjang-hero tj-split"><div class="tj-hero-text"><h1>좋은 식재료,<br>더 나은 오늘.</h1>'
-        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>가락시장 직접 픽업 또는 배송</b></p></div>'
+        '<p>식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p></div>'
         + _produce_strip() + '</div>',
         unsafe_allow_html=True,
     )
     st.markdown("""
-    <div class="tj-point"><b>시세는 투명하게</b><span>매일의 가락시장 경매 시세를 한눈에 확인하세요.</span></div>
+    <div class="tj-point"><b>시세는 투명하게</b><span>가격은 가락시장 경매 시세를 참고해 견적으로 안내해 드려요.</span></div>
     <div class="tj-point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
-    <div class="tj-point"><b>받는 방법은 직접 선택</b><span>시장에서 직접 픽업하거나 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
+    <div class="tj-point"><b>받는 방법은 직접 선택</b><span>남촌 농산물도매시장에서 직접 픽업하거나, 협의 후 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
+    <div class="tj-info">
+      <div><span class="k">픽업 장소</span><span class="v">남촌 농산물도매시장</span></div>
+      <div><span class="k">픽업 시간</span><span class="v">오전 8시 이후</span></div>
+      <div><span class="k">배송</span><span class="v">협의 후 진행 (배송비 별도)</span></div>
+    </div>
     <div style="height:18px"></div>
     """, unsafe_allow_html=True)
     if st.button("오늘장 시작하기", key="brand_to_market", type="primary", use_container_width=True):
