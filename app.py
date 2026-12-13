@@ -2010,9 +2010,7 @@ section.main .block-container,
   overflow:visible !important;
 }
 .st-key-home_category_nav {
-  position:-webkit-sticky !important;
-  position:sticky !important;
-  top:0 !important;
+  position:relative !important;
   align-self:flex-start !important;
   isolation:isolate !important;
   z-index:999 !important;
@@ -2067,9 +2065,7 @@ section.main .block-container,
 @media (max-width:700px) {
   /* 모바일에서는 상단 고정 바를 화면 폭에 맞춰 유지 */
   .st-key-home_category_nav {
-    position:-webkit-sticky !important;
-    position:sticky !important;
-    top:0 !important;
+    position:relative !important;
     align-self:flex-start !important;
     z-index:1000 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
@@ -5560,6 +5556,61 @@ with st.container(key="produce_section"):
             horizontal=True,
             label_visibility="collapsed",
         )
+    # Streamlit의 내부 스크롤 컨테이너에서도 확실히 고정되도록 스크롤 위치를 감지해 fixed 전환합니다.
+    st.html("""
+    <script>
+    (() => {
+      const install = () => {
+        const nav = parent.document.querySelector('.st-key-home_category_nav');
+        if (!nav || nav.dataset.stickyReady === '1') return;
+        nav.dataset.stickyReady = '1';
+        const doc = parent.document;
+        const spacer = doc.createElement('div');
+        spacer.setAttribute('data-category-nav-spacer', '1');
+        spacer.style.display = 'none';
+        nav.parentNode.insertBefore(spacer, nav);
+
+        const update = () => {
+          if (!nav.isConnected || !spacer.isConnected) return;
+          const rect = spacer.getBoundingClientRect();
+          const shouldFix = rect.top <= 0;
+          if (shouldFix && !nav.classList.contains('is-fixed')) {
+            spacer.style.display = 'block';
+            spacer.style.height = nav.offsetHeight + 'px';
+            spacer.style.width = nav.offsetWidth + 'px';
+            nav.classList.add('is-fixed');
+          } else if (!shouldFix && nav.classList.contains('is-fixed')) {
+            nav.classList.remove('is-fixed');
+            spacer.style.display = 'none';
+          }
+          if (nav.classList.contains('is-fixed')) {
+            const box = spacer.getBoundingClientRect();
+            nav.style.left = box.left + 'px';
+            nav.style.width = box.width + 'px';
+          }
+        };
+        parent.addEventListener('scroll', update, true);
+        parent.addEventListener('resize', update);
+        const observer = new MutationObserver(() => {
+          if (!nav.isConnected) {
+            observer.disconnect();
+            parent.removeEventListener('scroll', update, true);
+            parent.removeEventListener('resize', update);
+          } else {
+            update();
+          }
+        });
+        observer.observe(doc.body, {childList:true, subtree:true});
+        update();
+      };
+      install();
+      const timer = setInterval(() => {
+        if (parent.document.querySelector('.st-key-home_category_nav:not([data-sticky-ready="1"])')) install();
+      }, 500);
+      setTimeout(() => clearInterval(timer), 15000);
+    })();
+    </script>
+    """)
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
         unsafe_allow_html=True,
