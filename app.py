@@ -2000,7 +2000,7 @@ div[data-testid="stTextInput"] label {
 .home-category-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 12px; padding:11px 15px; border-left:5px solid #3b9b68; border-radius:9px; background:linear-gradient(90deg,#edf8f0 0%,#f8fbf8 100%); color:#183b2a; font-size:19px; font-weight:950; letter-spacing:-.3px; }
 .home-category-heading small { color:#64806e; font-size:13px; font-weight:800; }
 .mobile-produce-card { display:flex; align-items:center; gap:4px; width:100%; min-width:0; box-sizing:border-box; overflow:hidden; border:1.5px solid #cbd2d9; border-radius:12px; padding:9px; margin:0 0 7px 0; background:#ffffff; color:#15191f; box-shadow:0 1px 3px rgba(20,30,40,.06); min-height:78px; }
-.mobile-produce-photo { flex:0 0 108px; width:108px; min-width:0; height:108px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
+.mobile-produce-photo { flex:0 0 78px; width:78px; min-width:0; height:78px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f7f9f5; border:1px solid #e2e7df; border-radius:10px; box-sizing:border-box; }
 .mobile-produce-photo img { width:100%; height:100%; object-fit:cover; display:block; }
 .mobile-produce-photo span { font-size:22px; font-weight:900; color:#263238; }
 .mobile-produce-info { flex:1 1 0%; min-width:90px; overflow:hidden; }
@@ -2013,6 +2013,12 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-date { display:block; margin-top:2px; color:#64748b; font-size:10px; line-height:1.2; font-weight:750; text-align:right; }
 
 /* 상품 정보와 액션 버튼을 한 카드로 묶고 카드 사이 간격을 줄입니다. */
+.st-key-produce_section [class*="st-key-product_card_"] > div[data-testid="stVerticalBlock"] {
+    gap:0 !important;
+}
+.st-key-produce_section [class*="st-key-product_card_"] div[data-testid="stMarkdown"] {
+    margin-bottom:0 !important;
+}
 .st-key-produce_section [class*="st-key-product_card_"] {
     border:1.5px solid #b8c5d3;
     border-radius:13px;
@@ -2027,7 +2033,7 @@ div[data-testid="stTextInput"] label {
     box-shadow:none;
     padding:0;
     margin:0 0 7px 0;
-    min-height:108px;
+    min-height:90px;
     height:auto;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
@@ -2037,12 +2043,12 @@ div[data-testid="stTextInput"] label {
     margin-top:-2px !important;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
-    min-height:29px !important;
-    height:29px !important;
-    width:34px !important;
-    min-width:34px !important;
+    min-height:26px !important;
+    height:26px !important;
+    width:32px !important;
+    min-width:32px !important;
     padding:0 !important;
-    font-size:17px !important;
+    font-size:15px !important;
     line-height:1 !important;
     border-radius:8px !important;
 }
@@ -2052,13 +2058,13 @@ div[data-testid="stTextInput"] label {
 
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
 .st-key-produce_section .mobile-produce-card {
-    height:112px !important;
-    min-height:112px !important;
-    max-height:112px !important;
+    height:90px !important;
+    min-height:90px !important;
+    max-height:90px !important;
     align-items:center !important;
 }
 .st-key-produce_section .mobile-produce-info {
-    height:108px;
+    height:86px;
     min-height:0;
     display:flex;
     flex-direction:column;
@@ -2078,7 +2084,7 @@ div[data-testid="stTextInput"] label {
     overflow:hidden;
 }
 .st-key-produce_section .mobile-produce-pricebox {
-    height:108px;
+    height:86px;
     display:flex;
     flex-direction:column;
     justify-content:center;
@@ -2147,8 +2153,8 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   /* 모바일 상품 카드의 장바구니/상세 버튼은 항상 2열로 나란히 배치 */
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
     display:grid !important;
-    grid-template-columns:repeat(2, minmax(0, 1fr)) !important;
-    gap:8px !important;
+    grid-template-columns:minmax(0, 1fr) 32px 32px !important;
+    gap:4px !important;
     width:100% !important;
   }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
@@ -2163,7 +2169,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     width:34px !important;
     min-width:34px !important;
     padding:0 !important;
-    font-size:17px !important;
+    font-size:15px !important;
     white-space:nowrap !important;
   }
 
