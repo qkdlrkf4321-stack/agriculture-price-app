@@ -2033,17 +2033,28 @@ div[data-testid="stTextInput"] label {
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
     margin-top:0 !important;
 }
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] {
+    margin-top:-2px !important;
+}
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
-    min-height:36px;
-    padding-top:2px;
-    padding-bottom:2px;
+    min-height:29px !important;
+    height:29px !important;
+    width:34px !important;
+    min-width:34px !important;
+    padding:0 !important;
+    font-size:17px !important;
+    line-height:1 !important;
+    border-radius:8px !important;
+}
+.st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="column"]:first-child {
+    flex:8 1 0% !important;
 }
 
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
 .st-key-produce_section .mobile-produce-card {
-    height:132px !important;
-    min-height:132px !important;
-    max-height:132px !important;
+    height:112px !important;
+    min-height:112px !important;
+    max-height:112px !important;
     align-items:center !important;
 }
 .st-key-produce_section .mobile-produce-info {
@@ -5860,11 +5871,13 @@ with st.container(key="produce_section"):
                         # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
                         _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
                         with st.container(key=f"product_actions_{_action_key}"):
-                            _action_cols = st.columns(2, gap="small")
-                            with _action_cols[0]:
+                            # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
+                            _spacer, _cart_col, _detail_col = st.columns([8, 1, 1], gap="small")
+                            with _cart_col:
                                 st.button(
-                                    "🛒 장바구니 담기",
+                                    "🛒",
                                     key=f"quote_add_{_action_key}",
+                                    help="장바구니 담기",
                                     use_container_width=True,
                                     on_click=add_quote_cart_from_callback,
                                     args=(
@@ -5876,8 +5889,8 @@ with st.container(key="produce_section"):
                                         _cart_reference_type,
                                     ),
                                 )
-                            with _action_cols[1]:
-                                if st.button("상세보기", key=f"detail_{item}", use_container_width=True):
+                            with _detail_col:
+                                if st.button("🔍", key=f"detail_{item}", help="상세보기", use_container_width=True):
                                     st.session_state.selected_item = item
                                     st.rerun()
     
