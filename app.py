@@ -6055,6 +6055,19 @@ with st.container(key="produce_section"):
         unsafe_allow_html=True,
     )
 
+    @st.cache_data(ttl=60, show_spinner=False)
+    def _load_photo_overrides():
+        try:
+            rows = supabase_request(
+                "GET", "product_photo_overrides",
+                params={"select": "item_name,photo_file", "limit": "1000"},
+            ) or []
+            return {str(r["item_name"]): str(r["photo_file"]) for r in rows if r.get("photo_file")}
+        except Exception:
+            return {}
+
+    PHOTO_OVERRIDES = _load_photo_overrides()
+
     # 저장소 내부 농산물 사진을 사용해 외부 이미지 요청과 로딩 지연을 방지합니다.
     PRODUCE_PHOTOS = {
         "tomato": "tomato.webp",
@@ -6126,6 +6139,10 @@ with st.container(key="produce_section"):
         # 품목 고유명만 연결합니다. 별도관리 품목과 비슷한 이름은 임의 매칭하지 않습니다.
         import re
         name = str(item_name or "").strip()
+        # 관리자가 직접 지정한 사진이 있으면 가장 먼저 사용합니다.
+        _override = PHOTO_OVERRIDES.get(name)
+        if _override:
+            return _override
         compact = re.sub(r"\s+", "", name)
         # 반홍 청양은 일반 청양과 사진 색상이 달라 홍고추 사진을 사용합니다.
         if "청양" in compact and "반홍" in compact:
@@ -6203,6 +6220,9 @@ with st.container(key="produce_section"):
             "햇무": "radish", "박스얼갈이": "young_greens",
             "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
             "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage",
+            # 같은 품목으로 확실한 표기만 기존 사진에 연결 (애매한 품목은 관리자 화면에서 직접 지정)
+            "쌈샐러리": "celery", "황소팽이": "enoki_mushroom", "누드애호박": "zucchini",
+            "튀김용밤고구마": "sweet_potato", "튀김용호박고구마": "sweet_potato",
             # 사용자 제공 번호표(01~44) 기준 품목 별칭
             "꽈리": "shishito_pepper", "꽈리고추": "shishito_pepper",
             "오이고추": "long_green_chili", "청양고추": "green_chili",
@@ -6328,6 +6348,47 @@ with st.container(key="produce_section"):
             "qkdlrkf4321-stack/agriculture-price-app/main/"
             f"assets/produce/{photo_file}"
         )
+
+    if ADMIN_MODE:
+        with st.expander("🖼 사진 없는 품목 정리", expanded=False):
+            _photo_dir = Path(__file__).parent / "assets" / "produce"
+            _photo_files = sorted(f.name for f in _photo_dir.glob("*.webp")) if _photo_dir.exists() else []
+            _no_photo = [n for n in dict.fromkeys(x.get("name", "") for x in catalog_items if x.get("name")) if not resolve_produce_photo(n)]
+            if not _no_photo:
+                st.success("사진이 없는 품목이 없습니다.")
+            else:
+                st.caption(f"사진이 없는 품목 {len(_no_photo)}개입니다. 품목을 고르고 어울리는 사진을 직접 지정해 주세요. 맞는 사진이 없으면 그대로 두세요.")
+                _pick_item = st.selectbox("품목", _no_photo, key="photo_fix_item")
+                _pick_file = st.selectbox(
+                    "사진 선택", [""] + _photo_files, key=f"photo_fix_file_{_pick_item}",
+                    format_func=lambda f: f.rsplit(".", 1)[0] if f else "— 사진을 골라 주세요 —",
+                )
+                if _pick_file:
+                    st.image(produce_photo_data_uri(_pick_file), width=160)
+                if st.button("이 사진으로 지정", key="photo_fix_save", type="primary", use_container_width=True, disabled=not _pick_file):
+                    try:
+                        supabase_request(
+                            "POST", "product_photo_overrides",
+                            params={"on_conflict": "item_name"},
+                            payload={"item_name": _pick_item, "photo_file": _pick_file},
+                            prefer="resolution=merge-duplicates",
+                        )
+                        _load_photo_overrides.clear()
+                        st.success(f"{_pick_item}에 사진을 지정했습니다.")
+                        st.rerun()
+                    except Exception:
+                        st.error("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+            if PHOTO_OVERRIDES:
+                st.markdown("##### 직접 지정한 사진")
+                for _oi, (_oname, _ofile) in enumerate(sorted(PHOTO_OVERRIDES.items())):
+                    _oc1, _oc2 = st.columns([4, 1.3])
+                    with _oc1:
+                        st.caption(f"{_oname} → {str(_ofile).rsplit('.', 1)[0]}")
+                    with _oc2:
+                        if st.button("해제", key=f"photo_unset_{_oi}", use_container_width=True):
+                            supabase_request("DELETE", "product_photo_overrides", params={"item_name": f"eq.{_oname}"})
+                            _load_photo_overrides.clear()
+                            st.rerun()
 
     # ============================================================
     # 품목별 이상 가격 / 데이터 지연 사전 점검
