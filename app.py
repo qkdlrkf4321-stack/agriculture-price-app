@@ -2005,11 +2005,15 @@ section.main > div,
 section.main .block-container {
   overflow:visible !important;
 }
+.st-key-produce_section {
+  overflow:visible !important;
+}
 .st-key-home_category_nav {
   position:-webkit-sticky !important;
   position:sticky !important;
   top:0 !important;
   align-self:stretch !important;
+  isolation:isolate !important;
   z-index:999 !important;
   box-sizing:border-box !important;
   width:100% !important;
@@ -2065,6 +2069,7 @@ section.main .block-container {
     position:-webkit-sticky !important;
     position:sticky !important;
     top:0 !important;
+    z-index:1000 !important;
     padding:8px 9px 7px !important; margin-bottom:10px !important;
     border-radius:0 0 13px 13px !important;
   }
@@ -5535,22 +5540,24 @@ with st.container(key="market_section"):
 # 주요 농산물
 # ============================================================
 
-with st.container(key="home_category_nav"):
-    st.markdown(
-        '<div class="home-category-nav-head">'
-        '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
-        '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-    category_filter = st.radio(
-        "품목 카테고리",
-        CATEGORY_OPTIONS,
-        key="home_category_filter",
-        horizontal=True,
-        label_visibility="collapsed",
-    )
 with st.container(key="produce_section"):
+    # 카테고리 바를 상품 목록 전체를 감싸는 컨테이너 안에 배치해야
+    # sticky의 부모 영역이 상품 목록 끝까지 유지됩니다.
+    with st.container(key="home_category_nav"):
+        st.markdown(
+            '<div class="home-category-nav-head">'
+            '<span class="home-category-nav-title">🥬 품목 카테고리</span>'
+            '<span class="home-category-nav-hint">좌우로 밀어 빠르게 이동</span>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        category_filter = st.radio(
+            "품목 카테고리",
+            CATEGORY_OPTIONS,
+            key="home_category_filter",
+            horizontal=True,
+            label_visibility="collapsed",
+        )
     st.markdown(
         '<div class="section-title">🔥 오늘의 주요 농산물</div>',
         unsafe_allow_html=True,
