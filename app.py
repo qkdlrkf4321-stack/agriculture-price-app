@@ -3830,6 +3830,7 @@ def _apply_tj_design():
 .stApp,.stApp p,.stApp label,.stApp input,.stApp textarea,.stApp button,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp [data-testid="stMarkdownContainer"]{font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif !important}
 .stApp{background:#fff;color:var(--tj-ink);font-variant-numeric:tabular-nums}
 .stApp p,.stApp label{letter-spacing:-.01em}
+.tj-point span,.tj-step p,.tj-notice p,.tj-info .v,.todayjang-hero p,.section-sub{word-break:keep-all;overflow-wrap:break-word}
 .stApp [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"]>style:only-child){display:none !important}
 .block-container{padding-top:3.6rem !important;padding-bottom:110px !important;max-width:1100px !important}
 @media(max-width:640px){.block-container{padding-left:14px !important;padding-right:14px !important}}
