@@ -5573,7 +5573,9 @@ with st.container(key="produce_section"):
         const doc = parent.document;
         const spacer = doc.createElement('div');
         spacer.setAttribute('data-category-nav-spacer', '1');
-        spacer.style.display = 'none';
+        spacer.style.display = 'block';
+        spacer.style.height = '0px';
+        spacer.style.width = nav.offsetWidth + 'px';
         nav.parentNode.insertBefore(spacer, nav);
 
         const update = () => {
@@ -5587,7 +5589,7 @@ with st.container(key="produce_section"):
             nav.classList.add('is-fixed');
           } else if (!shouldFix && nav.classList.contains('is-fixed')) {
             nav.classList.remove('is-fixed');
-            spacer.style.display = 'none';
+            spacer.style.height = '0px';
           }
           if (nav.classList.contains('is-fixed')) {
             const box = spacer.getBoundingClientRect();
