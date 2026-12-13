@@ -520,6 +520,186 @@ def save_quote_request_to_supabase(payload):
     return rows[0]
 
 
+# ============================================================
+# 단골 식당 로그인 (관리자가 등록 → 전화번호 + PIN)
+# ============================================================
+import hashlib
+import hmac
+import secrets as _py_secrets
+
+REGULAR_MAX_FAILS = 5
+REGULAR_LOCK_MINUTES = 15
+REGULAR_LOGIN_ERROR = "전화번호 또는 비밀번호가 맞지 않습니다."
+
+
+def format_kr_phone(raw):
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if not re.fullmatch(r"01[016789]\d{7,8}", digits):
+        return ""
+    if len(digits) == 11:
+        return f"{digits[:3]}-{digits[3:7]}-{digits[7:]}"
+    return f"{digits[:3]}-{digits[3:6]}-{digits[6:]}"
+
+
+def _hash_pin(pin, salt_hex):
+    return hashlib.pbkdf2_hmac(
+        "sha256", str(pin).encode("utf-8"), bytes.fromhex(salt_hex), 200_000
+    ).hex()
+
+
+def make_pin_record(pin):
+    salt = _py_secrets.token_hex(16)
+    return {"pin_salt": salt, "pin_hash": _hash_pin(pin, salt)}
+
+
+def regular_login(phone_raw, pin):
+    """(고객 dict 또는 None, 오류 메시지)를 돌려줍니다. 실패 횟수는 DB에 기록해 잠급니다."""
+    phone = format_kr_phone(phone_raw)
+    pin = str(pin or "").strip()
+    if not phone or not pin:
+        return None, REGULAR_LOGIN_ERROR
+    rows = supabase_request(
+        "GET", "regular_customers",
+        params={"select": "*", "phone": f"eq.{phone}", "limit": "1"},
+    )
+    if not rows:
+        _hash_pin(pin, "00" * 16)  # 번호 존재 여부가 응답 시간으로 드러나지 않게 같은 연산을 수행
+        return None, REGULAR_LOGIN_ERROR
+    row = rows[0]
+    now = dt.datetime.now(dt.timezone.utc)
+    locked_until = row.get("locked_until")
+    if locked_until:
+        try:
+            if dt.datetime.fromisoformat(str(locked_until).replace("Z", "+00:00")) > now:
+                return None, f"로그인 시도가 너무 많아 잠시 잠겼습니다. {REGULAR_LOCK_MINUTES}분 뒤에 다시 시도해 주세요."
+        except ValueError:
+            pass
+    if not row.get("active", True):
+        return None, REGULAR_LOGIN_ERROR
+    ok = hmac.compare_digest(_hash_pin(pin, row["pin_salt"]), row["pin_hash"])
+    if not ok:
+        fails = int(row.get("failed_attempts") or 0) + 1
+        patch = {"failed_attempts": fails}
+        if fails >= REGULAR_MAX_FAILS:
+            patch = {
+                "failed_attempts": 0,
+                "locked_until": (now + dt.timedelta(minutes=REGULAR_LOCK_MINUTES)).isoformat(),
+            }
+        supabase_request("PATCH", "regular_customers", params={"id": f"eq.{row['id']}"}, payload=patch)
+        return None, REGULAR_LOGIN_ERROR
+    supabase_request(
+        "PATCH", "regular_customers", params={"id": f"eq.{row['id']}"},
+        payload={"failed_attempts": 0, "locked_until": None, "last_login_at": now.isoformat()},
+    )
+    return {
+        "id": row["id"],
+        "company_name": row.get("company_name", ""),
+        "contact_name": row.get("contact_name", ""),
+        "phone": row.get("phone", ""),
+        "delivery_address": row.get("delivery_address", ""),
+    }, ""
+
+
+def regular_past_orders(phone, limit=5):
+    return supabase_request(
+        "GET", "quote_requests",
+        params={
+            "select": "quote_code,created_at,items,status",
+            "phone": f"eq.{phone}",
+            "order": "created_at.desc",
+            "limit": str(limit),
+        },
+    ) or []
+
+
+def reorder_into_cart(items):
+    """지난 주문 품목을 장바구니에 담습니다. 가격은 지난번 값이 아니라 현재 시세로 다시 조회합니다."""
+    added = 0
+    for entry in items or []:
+        name = str(entry.get("item", "")).strip()
+        if not name:
+            continue
+        grade = str(entry.get("grade", ""))
+        unit = str(entry.get("unit", ""))
+        qty = max(1, min(99999, int(entry.get("quantity", 1) or 1)))
+        price, date_text = None, ""
+        try:
+            info = get_price_info(name, grade, unit)
+            if info:
+                price = info.get("current_price")
+                date_text = info["date"].strftime("%Y-%m-%d")
+        except Exception:
+            price, date_text = None, ""
+        before = next(
+            (int(r.get("quantity", 0)) for r in st.session_state.quote_cart
+             if r.get("item") == name and r.get("grade", "") == grade and r.get("unit", "") == unit),
+            0,
+        )
+        add_to_quote_cart(name, grade, unit, price, date_text, "가락시장 참고 경락가")
+        row = next(
+            r for r in st.session_state.quote_cart
+            if r.get("item") == name and r.get("grade", "") == grade and r.get("unit", "") == unit
+        )
+        row["quantity"] = min(99999, before + qty)
+        st.session_state.pop(f"quote_cart_qty_{row.get('line_id', '')}", None)
+        added += 1
+    return added
+
+
+def render_regular_login(key):
+    """단골 식당 로그인/지난 주문 UI. 로그인한 고객 dict(없으면 None)를 돌려줍니다."""
+    customer = st.session_state.get("regular_customer")
+    if customer:
+        c1, c2 = st.columns([3, 1])
+        with c1:
+            st.markdown(f"**{customer['company_name']}** 단골 로그인 중")
+        with c2:
+            if st.button("로그아웃", key=f"{key}_logout", use_container_width=True):
+                st.session_state.regular_customer = None
+                st.rerun()
+        try:
+            orders = regular_past_orders(customer["phone"])
+        except Exception:
+            orders = []
+            st.warning("지난 주문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+        if orders:
+            st.markdown("##### 지난 주문")
+            for order in orders:
+                items = order.get("items") or []
+                first = str(items[0].get("item", "")) if items else ""
+                summary = first + (f" 외 {len(items) - 1}건" if len(items) > 1 else "")
+                when = str(order.get("created_at", ""))[:10]
+                oc1, oc2 = st.columns([3, 1.4])
+                with oc1:
+                    st.markdown(f"**{summary or '품목 없음'}**")
+                    st.caption(f"{when} · 접수번호 {order.get('quote_code', '')}")
+                with oc2:
+                    if st.button("다시 담기", key=f"{key}_re_{order.get('quote_code', '')}", use_container_width=True):
+                        n = reorder_into_cart(items)
+                        st.session_state.regular_notice = f"지난 주문 {n}개 품목을 장바구니에 담았습니다. 가격은 오늘 시세 기준 참고값입니다."
+                        st.rerun()
+        elif orders == []:
+            st.caption("아직 지난 주문이 없습니다. 첫 견적을 보내면 여기에 표시됩니다.")
+        return customer
+
+    with st.expander("단골 식당 로그인 (지난 주문 다시 담기)", expanded=False):
+        st.caption("사장님이 등록해 드린 단골 식당만 로그인할 수 있습니다. 등록이 필요하면 카카오톡으로 문의해 주세요.")
+        with st.form(f"{key}_form"):
+            phone = st.text_input("전화번호", placeholder="010-0000-0000", key=f"{key}_phone")
+            pin = st.text_input("비밀번호", type="password", max_chars=8, key=f"{key}_pin")
+            go = st.form_submit_button("로그인", type="primary", use_container_width=True)
+        if go:
+            try:
+                customer, err = regular_login(phone, pin)
+            except Exception:
+                customer, err = None, "로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요."
+            if customer:
+                st.session_state.regular_customer = customer
+                st.rerun()
+            st.error(err)
+    return None
+
+
 def add_quote_cart_from_callback(item, grade, unit, reference_price,
                                  reference_date, reference_type):
     """장바구니 변경은 floating cart fragment만 다시 그립니다."""
@@ -3255,6 +3435,8 @@ if "show_purchase_dashboard" not in st.session_state:
     st.session_state.show_purchase_dashboard = False
 if "quote_cart" not in st.session_state:
     st.session_state.quote_cart = []
+if "regular_customer" not in st.session_state:
+    st.session_state.regular_customer = None
 if "show_quote_cart" not in st.session_state:
     st.session_state.show_quote_cart = False
 if "quote_submitted_code" not in st.session_state:
@@ -3669,6 +3851,86 @@ if ADMIN_MODE:
             st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
 
 
+# 단골 식당 관리 — 사장님이 등록하면 식당이 전화번호 + PIN으로 로그인합니다.
+if ADMIN_MODE:
+    with st.expander("🏪 단골 식당 관리", expanded=False):
+        try:
+            _regulars = supabase_request(
+                "GET", "regular_customers",
+                params={"select": "id,company_name,contact_name,phone,delivery_address,active,locked_until,last_login_at",
+                        "order": "created_at.desc", "limit": "300"},
+            ) or []
+            _regular_ready = True
+        except Exception:
+            _regulars, _regular_ready = [], False
+            st.warning("단골 식당 테이블이 아직 없습니다. supabase/regular_customers.sql을 Supabase SQL Editor에서 한 번 실행해 주세요.")
+        if _regular_ready:
+            st.markdown("##### 새 단골 등록")
+            with st.form("admin_regular_add_form", clear_on_submit=True):
+                _rc_company = st.text_input("상호명 *", max_chars=100)
+                _rc_contact = st.text_input("담당자명", max_chars=50)
+                _rc_phone = st.text_input("전화번호 * (로그인 아이디)", placeholder="010-0000-0000")
+                _rc_addr = st.text_input("기본 배송지 (선택)", max_chars=300)
+                _rc_pin = st.text_input("비밀번호 * (숫자 4~8자리, 식당에 알려 주세요)", max_chars=8)
+                _rc_go = st.form_submit_button("등록", type="primary", use_container_width=True)
+            if _rc_go:
+                _rc_phone_fmt = format_kr_phone(_rc_phone)
+                if not _rc_company.strip():
+                    st.error("상호명을 입력해 주세요.")
+                elif not _rc_phone_fmt:
+                    st.error("휴대전화 번호를 확인해 주세요.")
+                elif not re.fullmatch(r"\d{4,8}", _rc_pin.strip()):
+                    st.error("비밀번호는 숫자 4~8자리로 입력해 주세요.")
+                else:
+                    try:
+                        supabase_request(
+                            "POST", "regular_customers",
+                            payload={
+                                "company_name": _rc_company.strip(),
+                                "contact_name": _rc_contact.strip(),
+                                "phone": _rc_phone_fmt,
+                                "delivery_address": _rc_addr.strip(),
+                                **make_pin_record(_rc_pin.strip()),
+                            },
+                        )
+                        st.success(f"{_rc_company.strip()} 등록 완료")
+                        st.rerun()
+                    except Exception as _rc_err:
+                        if "23505" in str(_rc_err) or "duplicate" in str(_rc_err).lower():
+                            st.error("이미 등록된 전화번호입니다.")
+                        else:
+                            st.error("등록에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+            st.markdown("##### 등록된 단골")
+            if not _regulars:
+                st.caption("아직 등록된 단골 식당이 없습니다.")
+            for _rc in _regulars:
+                _rc_id = str(_rc["id"])
+                _c1, _c2, _c3, _c4 = st.columns([3, 1.3, 1.3, 1.3])
+                with _c1:
+                    st.markdown(f"**{_rc.get('company_name', '')}** {'' if _rc.get('active', True) else '(사용 중지)'}")
+                    st.caption(f"{_rc.get('contact_name', '')} · {_rc.get('phone', '')}")
+                with _c2:
+                    _new_pin = st.text_input("새 비밀번호", max_chars=8, key=f"rc_pin_{_rc_id}", label_visibility="collapsed", placeholder="새 비밀번호")
+                with _c3:
+                    if st.button("비밀번호 변경", key=f"rc_pinbtn_{_rc_id}", use_container_width=True):
+                        if re.fullmatch(r"\d{4,8}", _new_pin.strip()):
+                            supabase_request(
+                                "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
+                                payload={**make_pin_record(_new_pin.strip()), "failed_attempts": 0, "locked_until": None},
+                            )
+                            st.success("비밀번호를 변경했습니다.")
+                        else:
+                            st.error("숫자 4~8자리로 입력해 주세요.")
+                with _c4:
+                    _active = bool(_rc.get("active", True))
+                    if st.button("중지" if _active else "다시 사용", key=f"rc_toggle_{_rc_id}", use_container_width=True):
+                        supabase_request(
+                            "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
+                            payload={"active": not _active},
+                        )
+                        st.rerun()
+
+
 # 회원 고객 전용 1:1 상담함 — 관리자 서버에서만 Secret Key로 조회/답변합니다.
 if ADMIN_MODE:
     with st.expander("💬 회원 고객 1:1 상담", expanded=False):
@@ -4017,6 +4279,9 @@ if st.session_state.show_quote_cart:
     st.markdown(_brandbar_html(), unsafe_allow_html=True)
     st.markdown('<div class="detail-name">🛒 장바구니 · 견적 요청</div>', unsafe_allow_html=True)
     st.caption("로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.")
+    _regular_now = render_regular_login("cart_login")
+    if st.session_state.get("regular_notice"):
+        st.success(st.session_state.pop("regular_notice"))
 
     if st.session_state.quote_submitted_code:
         st.success("견적 요청이 접수되었습니다.")
@@ -4086,9 +4351,9 @@ if st.session_state.show_quote_cart:
 
     st.markdown("#### 고객 정보")
     with st.form("guest_quote_request_form", clear_on_submit=False):
-        _quote_company = st.text_input("상호명 *", max_chars=100, placeholder="예: 행복식자재")
-        _quote_contact = st.text_input("담당자명 (선택)", max_chars=50, placeholder="담당자 성함")
-        _quote_phone = st.text_input("연락처 *", max_chars=20, placeholder="010-0000-0000")
+        _quote_company = st.text_input("상호명 *", max_chars=100, placeholder="예: 행복식자재", value=(_regular_now or {}).get("company_name", ""))
+        _quote_contact = st.text_input("담당자명 (선택)", max_chars=50, placeholder="담당자 성함", value=(_regular_now or {}).get("contact_name", ""))
+        _quote_phone = st.text_input("연락처 *", max_chars=20, placeholder="010-0000-0000", value=(_regular_now or {}).get("phone", ""))
         _quote_delivery_date = st.date_input(
             "희망 납품일 (선택)",
             value=None,
@@ -4098,6 +4363,7 @@ if st.session_state.show_quote_cart:
             "배송지 / 납품지 (선택)",
             max_chars=300,
             placeholder="주소 또는 납품 장소",
+            value=(_regular_now or {}).get("delivery_address", ""),
         )
         _quote_note = st.text_area(
             "요청사항 (선택)",
@@ -5507,6 +5773,9 @@ if st.session_state.site_page == "order":
     <div class="tj-step"><span class="tj-n">4</span><div><b>견적 확인과 상담</b><p>접수 후 안내되는 견적을 확인하고, 궁금한 점은 카카오톡으로 문의해 주세요.</p></div></div>
     <div class="tj-notice"><b>주문 전에 확인해 주세요</b><p>홈페이지의 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량, 받는 방법(픽업·배송)을 확인한 뒤 확정됩니다.</p></div>
     """, unsafe_allow_html=True)
+    render_regular_login("order_login")
+    if st.session_state.get("regular_notice"):
+        st.success(st.session_state.pop("regular_notice"))
     st.markdown("### 이미 요청한 견적 확인")
     st.caption("견적 접수번호와 요청 당시 입력한 휴대전화 번호를 입력하면 진행 상태와 담당자 회신 내용을 확인할 수 있습니다.")
     with st.form("customer_quote_lookup_form"):
