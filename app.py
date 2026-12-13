@@ -2053,7 +2053,7 @@ div[data-testid="stTextInput"] label {
     right:126px !important;
     top:50% !important;
     transform:translateY(-50%) !important;
-    width:68px !important;
+    width:32px !important;
     margin:0 !important;
     padding:0 !important;
     z-index:3 !important;
@@ -2070,9 +2070,10 @@ div[data-testid="stTextInput"] label {
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
     display:grid !important;
-    grid-template-columns:32px 32px !important;
-    gap:4px !important;
-    width:68px !important;
+    grid-template-columns:32px !important;
+    grid-auto-rows:32px !important;
+    gap:6px !important;
+    width:32px !important;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] [data-testid="column"] {
     width:32px !important;
@@ -2178,7 +2179,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   /* 모바일 상품 카드의 장바구니/상세 버튼은 항상 2열로 나란히 배치 */
   .st-key-produce_section [class*="st-key-product_actions_"] {
     right:100px !important;
-    width:68px !important;
+    width:32px !important;
   }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"] {
     display:grid !important;
