@@ -5341,8 +5341,8 @@ if st.session_state.site_page == "order":
         _lookup_phone = st.text_input("요청한 휴대전화 번호", placeholder="010-0000-0000").strip()
         _lookup_submit = st.form_submit_button("내 견적 확인하기", type="primary", use_container_width=True)
     if _lookup_submit:
-        _lookup_digits = re.sub(r"\\D", "", _lookup_phone)
-        if not _lookup_code or not re.fullmatch(r"01[016789]\\d{7,8}", _lookup_digits):
+        _lookup_digits = re.sub(r"\D", "", _lookup_phone)
+        if not _lookup_code or not re.fullmatch(r"01[016789]\d{7,8}", _lookup_digits):
             st.warning("견적 접수번호와 올바른 휴대전화 번호를 입력해 주세요.")
         else:
             _lookup_formatted_phone = (
