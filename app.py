@@ -2012,12 +2012,12 @@ div[data-testid="stTextInput"] label {
 .mobile-produce-change { display:block; max-width:100%; box-sizing:border-box; font-size:12px; line-height:1.25; color:#1f2937; font-weight:850; margin-top:3px; padding:2px 4px; border-radius:8px; white-space:normal; text-align:right; word-break:keep-all; overflow-wrap:anywhere; }
 .mobile-produce-date { display:block; margin-top:2px; color:#64748b; font-size:10px; line-height:1.2; font-weight:750; text-align:right; }
 
-/* 상품 정보와 장바구니·상세보기 버튼을 하나의 카드로 묶습니다. */
+/* 상품 정보와 액션 버튼을 한 카드로 묶고 카드 사이 간격을 줄입니다. */
 .st-key-produce_section [class*="st-key-product_card_"] {
     border:1.5px solid #b8c5d3;
     border-radius:13px;
-    padding:8px !important;
-    margin:0 0 9px 0;
+    padding:7px !important;
+    margin:0 0 7px 0;
     background:#fff;
     box-shadow:0 1px 3px rgba(20,30,40,.07);
 }
@@ -2034,7 +2034,9 @@ div[data-testid="stTextInput"] label {
     margin-top:0 !important;
 }
 .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
-    min-height:40px;
+    min-height:36px;
+    padding-top:2px;
+    padding-bottom:2px;
 }
 
 /* 품목 카드 높이와 내부 정보 줄 수를 통일해 같은 행의 카드·버튼 시작선을 맞춥니다. */
@@ -2145,9 +2147,9 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
     max-width:none !important;
   }
   .st-key-produce_section [class*="st-key-product_actions_"] div[data-testid="stButton"] button {
-    min-height:42px !important;
+    min-height:36px !important;
     height:auto !important;
-    padding:8px 4px !important;
+    padding:5px 3px !important;
     font-size:12px !important;
     white-space:nowrap !important;
   }
@@ -2211,7 +2213,7 @@ div[data-testid="stButton"] button { min-height:34px; padding-top:3px; padding-b
   }
 }
 
-@media (max-width:600px) {
+@media (max-width:768px) {
   .st-key-produce_section div[data-testid="stHorizontalBlock"]:has(.mobile-produce-card) {
     flex-wrap:wrap !important;
   }
@@ -4976,8 +4978,8 @@ if _current_theme_type == "light":
           box-shadow: 0 5px 18px rgba(15, 23, 42, .07) !important;
         }
         .st-key-produce_section .mobile-produce-card {
-          border: 2px solid #b4bfcb !important;
-          box-shadow: 0 2px 7px rgba(31, 41, 55, .09) !important;
+          border: 0 !important;
+          box-shadow: none !important;
         }
 
         /* 카테고리 전체를 연한 패널로 묶어 각 버튼의 구분을 쉽게 합니다. */
@@ -5774,9 +5776,10 @@ with st.container(key="produce_section"):
             f'<small>{len(_group_items)}개 품목</small></div>',
             unsafe_allow_html=True,
         )
-        for row_start in range(0, len(_group_items), 2):
-            cols = st.columns(2)
-            pair = _group_items[row_start:row_start + 2]
+        # 넓은 화면은 3열, 태블릿은 CSS로 2열, 휴대폰은 1열로 반응형 배치
+        for row_start in range(0, len(_group_items), 3):
+            cols = st.columns(3)
+            pair = _group_items[row_start:row_start + 3]
     
             for col, item in zip(cols, pair):
                 with col:
