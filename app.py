@@ -3812,7 +3812,7 @@ if ADMIN_MODE:
 
 
 # 플로팅 장바구니는 고객 화면에서만 표시하고, 관리자 로그인 상태에서는 숨깁니다.
-if not st.session_state.show_quote_cart and not ADMIN_MODE:
+if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.get("site_page", "brand") != "brand":
     render_floating_quote_cart()
 
 
@@ -5278,14 +5278,47 @@ for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
             st.session_state.show_quote_cart = False
             st.rerun()
 
+# 오늘장 디자인 정리: 기존 스타일 위에 덮어씁니다.
+def _produce_strip():
+    import base64
+    cells = ""
+    for name in ("06_청상추", "04_홍고추", "14_청경채"):
+        path = Path(__file__).parent / "assets" / "produce" / f"{name}.webp"
+        if path.exists():
+            data = base64.b64encode(path.read_bytes()).decode()
+            cells += f'<img alt="{name[3:]}" src="data:image/webp;base64,{data}">'
+    return f'<div class="tj-strip">{cells}</div>'
+
+st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;900&display=swap');
+.stApp{background:#fff}
+.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp button,.stApp input,.todayjang-benefit{font-family:'Gothic A1',sans-serif}
+.block-container{padding-top:3.5rem !important}
+.stApp button[kind="primary"],.stApp [data-testid="stBaseButton-primary"]{background:#12452f !important;border-color:#12452f !important;color:#fff !important;border-radius:8px !important;min-height:48px}
+.stApp [data-testid="stBaseButton-primary"] p{color:#fff !important}
+.stApp [data-testid="stBaseButton-secondary"]{border-radius:8px !important;border-color:#dfe5e1 !important}
+.todayjang-hero{background:#12452f !important;border-radius:14px !important;box-shadow:none !important;text-align:left !important;padding:40px 28px !important}
+.todayjang-hero h1{color:#fff !important;font-weight:900;font-size:clamp(34px,7vw,56px) !important;line-height:1.22 !important;letter-spacing:-.02em;text-align:left !important;margin:0 0 14px !important;padding:0 !important}
+.todayjang-hero p{color:#e3efe8 !important;margin:0 !important;line-height:1.7}
+.todayjang-hero .todayjang-kicker{display:none}
+.tj-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 16px}
+.tj-strip img{width:100%;aspect-ratio:1;object-fit:contain;border-radius:10px}
+.todayjang-benefit{background:#fff !important;border:0 !important;border-bottom:1px solid #e3e8e4 !important;border-radius:0 !important;box-shadow:none !important;text-align:left !important;padding:16px 2px !important;min-height:0 !important}
+.todayjang-benefit b{color:#12452f;font-weight:900;margin-bottom:4px !important}
+</style>""", unsafe_allow_html=True)
+
 if st.session_state.site_page == "brand":
     st.markdown("""
     <div class="todayjang-hero" style="text-align:center"><div class="todayjang-kicker">TODAYJANG</div>
-    <h1>좋은 식재료,<br>더 나은 오늘.</h1><p style="margin:0 auto">식당의 장보기를 더 쉽고, 더 똑똑하게.</p></div>
-    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>시세는 투명하게</b><span>매일의 시장 흐름을 한눈에.</span></div>
-    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>구매는 간편하게</b><span>필요한 농산물을 빠르게 찾고 주문까지.</span></div>
-    <div class="todayjang-benefit" style="text-align:center;margin:12px 0"><b>운영은 든든하게</b><span>식당 사장님의 현명한 선택을 돕는 파트너.</span></div>
+    <h1>좋은 식재료,<br>더 나은 오늘.</h1><p style="margin:0 auto">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>가락시장 직접 픽업 또는 배송</b></p></div>
     """, unsafe_allow_html=True)
+    st.markdown(_produce_strip(), unsafe_allow_html=True)
+    st.markdown("""
+    <div class="todayjang-benefit"><b>1. 미리 주문</b><span>카카오톡으로 필요한 품목을 알려주세요.</span></div>
+    <div class="todayjang-benefit"><b>2. 받는 방법 선택</b><span>직접 픽업하거나 배송을 선택하세요. 배송비는 별도입니다.</span></div>
+    <div class="todayjang-benefit"><b>3. 확인하고 받기</b><span>가게 일정에 맞춰 물건을 받으세요.</span></div>
+    """, unsafe_allow_html=True)
+    st.link_button("카카오톡으로 주문 문의", KAKAO_CHANNEL_URL, use_container_width=True)
     if st.button("오늘장 시작하기 →", key="brand_to_market", type="primary", use_container_width=True):
         st.session_state.site_page = "market"; st.rerun()
     st.stop()
