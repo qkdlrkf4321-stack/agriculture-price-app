@@ -3127,20 +3127,6 @@ if ADMIN_MODE:
         st.caption("수집 상태: " + str(update_status["message"])[:220])
     if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
         st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
-    if update_status.get("errors"):
-        with st.expander("자동 업데이트 일부 오류 기록 보기"):
-            for err in update_status.get("errors", [])[:8]:
-                st.write("- " + str(err))
-    with st.expander("데이터 품질 점검 결과"):
-        st.write(f"- 유효 가격 행: {quality_rows:,}건")
-        st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
-        st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
-        st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
-        st.write("- 시장 구분: 가락시장 전용 (화면 로딩 시 재검사)")
-        st.write(f"- 조회 성공/실패: {query_success_days}/{query_failed_days}일")
-        if update_status.get("validation"):
-            st.write("- 자동 수집 검증: " + str(update_status["validation"]))
-
     # 판매 기준일은 마지막 경매일 다음 날로 고정하지 않고 실제 오늘 날짜로 표시합니다.
     # 휴장일에도 직전 실제 경매가격을 사용하되 판매 기준일은 오늘로 유지합니다.
 sales_date = pd.Timestamp(now_kst.date())
@@ -3445,634 +3431,6 @@ if "quote_cart_last_added" not in st.session_state:
     st.session_state.quote_cart_last_added = ""
 
 
-# 관리자 전용: 비회원 견적 접수 내역은 서버에서만 조회합니다.
-if ADMIN_MODE:
-    with st.expander("📨 비회원 견적 요청 내역", expanded=False):
-        try:
-            _alimtalk_tracking_ready = True
-            try:
-                _admin_quote_rows = supabase_request(
-                    "GET",
-                    "quote_requests",
-                    params={
-                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,privacy_notice_version,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
-                        "order": "created_at.desc",
-                        "limit": "100",
-                    },
-                )
-            except Exception:
-                # Keep the existing quote inbox usable until the AlimTalk SQL migration is run.
-                _alimtalk_tracking_ready = False
-                _admin_quote_rows = supabase_request(
-                    "GET",
-                    "quote_requests",
-                    params={
-                        "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
-                        "order": "created_at.desc",
-                        "limit": "100",
-                    },
-                )
-                st.warning("알림톡 발송 이력 DB 설정이 아직 적용되지 않았습니다. Supabase에서 quote_alimtalk.sql을 먼저 실행해 주세요.")
-            if not _admin_quote_rows:
-                st.info("아직 접수된 견적 요청이 없습니다.")
-            else:
-                _status_labels = {
-                    "new": "신규 접수",
-                    "reviewing": "확인 중",
-                    "quoted": "견적 회신",
-                    "completed": "완료 · 보관",
-                    "cancelled": "취소 · 보관",
-                }
-                _closed_quote_statuses = {"completed", "cancelled"}
-                _closed_quote_count = sum(
-                    1 for row in _admin_quote_rows
-                    if str(row.get("status", "new")) in _closed_quote_statuses
-                )
-                _active_quote_count = len(_admin_quote_rows) - _closed_quote_count
-                st.caption(
-                    f"진행 중 {_active_quote_count}건 · 완료/취소 {_closed_quote_count}건 "
-                    "— 완료 처리한 견적은 기본 목록에서 숨겨집니다."
-                )
-                _show_closed_quotes = st.checkbox(
-                    "완료·취소된 견적도 함께 보기",
-                    value=False,
-                    key="admin_show_closed_quotes",
-                )
-                for _quote in _admin_quote_rows:
-                    if (
-                        str(_quote.get("status", "new")) in _closed_quote_statuses
-                        and not _show_closed_quotes
-                    ):
-                        continue
-                    _quote_code_admin = str(_quote.get("quote_code", ""))
-                    _created_admin = str(_quote.get("created_at", ""))[:16].replace("T", " ")
-                    with st.container(border=True):
-                        st.markdown(f"**{_quote.get('company_name', '')} · {_quote_code_admin}**")
-                        st.caption(
-                            f"{_created_admin} · {_quote.get('phone', '')}"
-                            + (f" · 담당자 {_quote.get('contact_name')}" if _quote.get("contact_name") else "")
-                        )
-                        if _quote.get("delivery_date"):
-                            st.caption(f"희망 납품일: {_quote.get('delivery_date')}")
-                        if _quote.get("delivery_address"):
-                            st.caption(f"배송지: {_quote.get('delivery_address')}")
-                        for _quote_item in (_quote.get("items") or []):
-                            _q_line = (
-                                f"- {_quote_item.get('item', '')} "
-                                f"{_quote_item.get('grade', '')} "
-                                f"{_quote_item.get('unit', '')} × "
-                                f"{_quote_item.get('quantity', 1)}"
-                            )
-                            st.write(_q_line)
-                        if _quote.get("request_note"):
-                            st.caption(f"요청사항: {_quote.get('request_note')}")
-                        st.caption(
-                            "광고 수신 동의 · 카카오톡: "
-                            + ("동의" if _quote.get("marketing_kakao_consent") else "미동의")
-                            + " / 문자: "
-                            + ("동의" if _quote.get("marketing_sms_consent") else "미동의")
-                        )
-
-                        with st.expander("🧾 견적 단가 입력 및 카카오톡 문구 만들기", expanded=bool(_quote.get("quote_message"))):
-                            _quote_items_for_price = _quote.get("items") or []
-                            if not _quote_items_for_price:
-                                st.info("견적 품목이 없습니다.")
-                            else:
-                                st.caption("각 품목의 실제 판매단가를 입력하세요. 품목별 금액과 총액은 자동 계산됩니다.")
-                                _price_inputs = []
-                                with st.form(f"admin_quote_price_form_{_quote.get('id')}"):
-                                    for _price_idx, _price_item in enumerate(_quote_items_for_price):
-                                        _price_item_name = str(_price_item.get("item", "품목"))
-                                        _price_spec = " · ".join(
-                                            str(_part).strip()
-                                            for _part in [_price_item.get("grade", ""), _price_item.get("unit", "")]
-                                            if str(_part or "").strip()
-                                        )
-                                        _price_qty = max(1, int(_price_item.get("quantity", 1) or 1))
-                                        _price_cols = st.columns([2.6, 1.4])
-                                        with _price_cols[0]:
-                                            st.markdown(f"**{_price_item_name}**")
-                                            st.caption(f"{_price_spec or '규격 협의'} · 수량 {_price_qty:,}")
-                                        with _price_cols[1]:
-                                            _entered_price = st.number_input(
-                                                "판매단가 (원)",
-                                                min_value=0,
-                                                max_value=100000000,
-                                                value=max(0, int(_price_item.get("quote_price", 0) or 0)),
-                                                step=100,
-                                                key=f"admin_quote_unit_price_{_quote.get('id')}_{_price_idx}",
-                                            )
-                                        _price_inputs.append({
-                                            **_price_item,
-                                            "quote_price": int(_entered_price),
-                                            "quote_line_total": int(_entered_price) * _price_qty,
-                                        })
-                                    _prepare_quote_message = st.form_submit_button(
-                                        "견적 저장 및 카카오톡 문구 만들기",
-                                        type="primary",
-                                        use_container_width=True,
-                                    )
-
-                                if _prepare_quote_message:
-                                    _zero_price_items = [
-                                        str(row.get("item", "품목"))
-                                        for row in _price_inputs
-                                        if int(row.get("quote_price", 0) or 0) <= 0
-                                    ]
-                                    if _zero_price_items:
-                                        st.error("판매단가를 입력해 주세요: " + ", ".join(_zero_price_items))
-                                    else:
-                                        _quote_total_amount = sum(
-                                            int(row.get("quote_line_total", 0) or 0)
-                                            for row in _price_inputs
-                                        )
-                                        _quote_message_text = build_quote_kakao_message(
-                                            _quote, _price_inputs, _quote_total_amount
-                                        )
-                                        _prepared_at = dt.datetime.now(
-                                            dt.timezone(dt.timedelta(hours=9))
-                                        ).isoformat()
-                                        try:
-                                            supabase_request(
-                                                "PATCH",
-                                                "quote_requests",
-                                                params={"id": f"eq.{_quote.get('id')}"},
-                                                payload={
-                                                    "items": _price_inputs,
-                                                    "quote_total": _quote_total_amount,
-                                                    "quote_message": _quote_message_text,
-                                                    "quote_prepared_at": _prepared_at,
-                                                    "updated_at": _prepared_at,
-                                                },
-                                                prefer="return=minimal",
-                                            )
-                                            st.success("견적 단가와 메시지를 저장했습니다.")
-                                            st.rerun()
-                                        except Exception as _quote_save_error:
-                                            st.error("견적 저장에 실패했습니다. Supabase 견적 확장 SQL을 먼저 적용했는지 확인해 주세요.")
-                                            if ADMIN_MODE:
-                                                st.caption(str(_quote_save_error)[:250])
-
-                            _saved_quote_message = str(_quote.get("quote_message") or "").strip()
-                            if _saved_quote_message:
-                                st.divider()
-                                st.markdown(
-                                    f"**저장된 견적 합계: {int(_quote.get('quote_total') or 0):,}원**"
-                                )
-                                st.caption("아래 문구를 복사해 고객에게 보내세요. 코드 상자 오른쪽 위 복사 아이콘을 누르면 됩니다.")
-                                st.code(_saved_quote_message, language=None)
-
-                                _nhn_config = get_nhn_alimtalk_config()
-                                _nhn_missing = missing_nhn_alimtalk_settings(_nhn_config)
-                                _alimtalk_status = str(_quote.get("alimtalk_send_status") or "")
-                                _alimtalk_status_labels = {
-                                    "sending": "발송 처리 중",
-                                    "accepted": "NHN 발송 요청 접수",
-                                    "failed": "발송 실패 · 설정 확인 후 재시도 가능",
-                                    "unknown": "전송 결과 불확실 · 중복 방지를 위해 재발송 차단",
-                                }
-                                if _alimtalk_status:
-                                    st.caption(
-                                        "알림톡 상태: "
-                                        + _alimtalk_status_labels.get(_alimtalk_status, _alimtalk_status)
-                                    )
-                                _quote_notice_is_current = (
-                                    _quote.get("privacy_notice_version") == QUOTE_PRIVACY_NOTICE_VERSION
-                                )
-                                if not _quote_notice_is_current:
-                                    st.warning(
-                                        "이 고객의 견적은 NHN Cloud 위탁 안내가 포함되기 전에 접수되었습니다. "
-                                        "새 개인정보 안내를 고지한 뒤 고객이 새 견적을 요청해야 알림톡 회신을 진행할 수 있습니다."
-                                    )
-                                if _quote.get("alimtalk_message_id"):
-                                    st.caption(f"NHN 메시지 ID: {_quote.get('alimtalk_message_id')}")
-                                if _quote.get("alimtalk_send_requested_at"):
-                                    st.caption(f"최근 요청 시각: {str(_quote.get('alimtalk_send_requested_at'))[:19]}")
-                                if _quote.get("alimtalk_last_error"):
-                                    st.warning(str(_quote.get("alimtalk_last_error"))[:400])
-
-                                if not _alimtalk_tracking_ready:
-                                    st.info("Supabase 견적 알림톡 SQL을 먼저 실행하면 발송 기능이 활성화됩니다.")
-                                elif not _quote_notice_is_current:
-                                    st.info("최신 개인정보 처리 안내에 대한 고객의 새 견적 요청이 확인되기 전에는 발송할 수 없습니다.")
-                                elif _nhn_missing:
-                                    st.info(
-                                        "NHN Cloud 연동 설정이 아직 완료되지 않았습니다. "
-                                        "Streamlit Cloud Secrets에 다음 항목을 등록해 주세요: "
-                                        + ", ".join(_nhn_missing)
-                                    )
-                                elif _alimtalk_status in ("accepted", "sending", "unknown"):
-                                    if _alimtalk_status == "accepted":
-                                        st.success(
-                                            "NHN Cloud가 발송 요청을 접수했습니다. 실제 고객 단말 전달 완료와는 다르며, "
-                                            "NHN 발송 내역에서 최종 결과를 확인해야 합니다."
-                                        )
-                                    elif _alimtalk_status == "unknown":
-                                        st.error(
-                                            "요청 결과가 불확실합니다. NHN Cloud 발송 내역에서 실제 접수 여부를 확인하기 전에는 "
-                                            "다시 보내지 마세요."
-                                        )
-                                    else:
-                                        st.info("발송 요청을 처리 중입니다. 중복 발송 방지를 위해 추가 발송을 잠시 막았습니다.")
-                                    if _alimtalk_status in ("sending", "unknown"):
-                                        _verify_not_sent = st.checkbox(
-                                            "NHN Cloud 발송 내역에서 실제 미발송을 확인했습니다.",
-                                            key=f"verify_not_sent_{_quote.get('id')}",
-                                        )
-                                        if st.button(
-                                            "미발송 확인 · 재발송 허용",
-                                            key=f"unlock_alimtalk_{_quote.get('id')}",
-                                            disabled=not _verify_not_sent,
-                                            use_container_width=True,
-                                        ):
-                                            _unlock_time = dt.datetime.now(
-                                                dt.timezone(dt.timedelta(hours=9))
-                                            ).isoformat(timespec="seconds")
-                                            try:
-                                                supabase_request(
-                                                    "PATCH",
-                                                    "quote_message_logs",
-                                                    params={
-                                                        "quote_request_id": f"eq.{_quote.get('id')}",
-                                                        "status": "in.(sending,unknown)",
-                                                    },
-                                                    payload={
-                                                        "status": "unknown",
-                                                        "error_detail": "관리자가 NHN 발송 내역에서 미발송을 확인했습니다. 재발송 허용.",
-                                                        "completed_at": _unlock_time,
-                                                    },
-                                                    prefer="return=minimal",
-                                                )
-                                                supabase_request(
-                                                    "PATCH",
-                                                    "quote_requests",
-                                                    params={"id": f"eq.{_quote.get('id')}"},
-                                                    payload={
-                                                        "alimtalk_send_status": "failed",
-                                                        "alimtalk_last_error": "관리자가 NHN 발송 내역에서 미발송을 확인하여 재발송을 허용했습니다.",
-                                                        "updated_at": _unlock_time,
-                                                    },
-                                                    prefer="return=minimal",
-                                                )
-                                                st.success("재발송이 허용되었습니다. 견적 내용과 수신번호를 다시 확인하세요.")
-                                                st.rerun()
-                                            except Exception as _unlock_error:
-                                                st.error("재발송 허용 상태를 저장하지 못했습니다: " + str(_unlock_error)[:300])
-                                else:
-                                    st.caption(
-                                        "이 메시지는 고객이 직접 요청한 견적 회신 1건에만 사용합니다. "
-                                        "광고 문구나 다른 상품 홍보는 포함하지 마세요."
-                                    )
-                                    _confirm_alimtalk = st.checkbox(
-                                        "고객이 요청한 견적 회신이며, 승인된 정보성 템플릿으로 1회 발송하는 것을 확인합니다.",
-                                        key=f"confirm_alimtalk_{_quote.get('id')}",
-                                    )
-                                    if st.button(
-                                        "💬 카카오 알림톡 발송",
-                                        key=f"send_alimtalk_{_quote.get('id')}",
-                                        type="primary",
-                                        use_container_width=True,
-                                        disabled=not _confirm_alimtalk,
-                                    ):
-                                        try:
-                                            _send_result = send_quote_alimtalk_to_customer(_quote.get("id"))
-                                            if _send_result.get("status") == "accepted":
-                                                st.success(
-                                                    "NHN Cloud가 알림톡 발송 요청을 접수했습니다. "
-                                                    f"메시지 ID: {_send_result.get('message_id')}"
-                                                )
-                                            elif _send_result.get("status") == "unknown":
-                                                st.warning(_send_result.get("message", "전송 결과를 확인해 주세요."))
-                                            else:
-                                                st.error(_send_result.get("message", "알림톡 발송에 실패했습니다."))
-                                            st.rerun()
-                                        except Exception as _alimtalk_error:
-                                            st.error(f"알림톡 발송을 진행하지 못했습니다: {str(_alimtalk_error)[:400]}")
-
-                                st.caption(
-                                    "고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서도 답장할 수 있습니다."
-                                )
-                                st.link_button(
-                                    "💬 카카오톡 채널 관리자센터 열기",
-                                    QUOTE_KAKAO_CHANNEL_CHAT_URL,
-                                    use_container_width=True,
-                                )
-                                if _alimtalk_tracking_ready:
-                                    _log_button_key = f"load_alimtalk_logs_{_quote.get('id')}"
-                                    if st.button("알림톡 발송 이력 보기", key=_log_button_key, use_container_width=True):
-                                        try:
-                                            st.session_state[f"alimtalk_logs_{_quote.get('id')}"] = supabase_request(
-                                                "GET",
-                                                "quote_message_logs",
-                                                params={
-                                                    "select": "status,provider_message_id,response_code,response_message,error_detail,requested_at,completed_at",
-                                                    "quote_request_id": f"eq.{_quote.get('id')}",
-                                                    "order": "requested_at.desc",
-                                                    "limit": "10",
-                                                },
-                                            )
-                                        except Exception as _log_error:
-                                            st.error("발송 이력을 불러오지 못했습니다: " + str(_log_error)[:250])
-                                    _quote_logs = st.session_state.get(f"alimtalk_logs_{_quote.get('id')}", [])
-                                    if _quote_logs:
-                                        with st.expander("📋 알림톡 발송 이력", expanded=True):
-                                            for _log in _quote_logs:
-                                                st.caption(
-                                                    f"{_log.get('requested_at', '')} · {_log.get('status', '')}"
-                                                    + (f" · 메시지 ID {_log.get('provider_message_id')}" if _log.get('provider_message_id') else "")
-                                                )
-                                                if _log.get("response_message"):
-                                                    st.write(_log.get("response_message"))
-                                                if _log.get("error_detail"):
-                                                    st.warning(_log.get("error_detail"))
-                                                st.divider()
-                        _current_status = _quote.get("status", "new")
-                        _status_values = list(_status_labels.keys())
-                        _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
-                        _status_cols = st.columns([2.5, 1, 1])
-                        with _status_cols[0]:
-                            _next_status = st.selectbox(
-                                "처리 상태",
-                                _status_values,
-                                index=_status_index,
-                                format_func=lambda value: _status_labels.get(value, value),
-                                key=f"admin_quote_status_{_quote.get('id')}",
-                            )
-                        with _status_cols[1]:
-                            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-                            if st.button("상태 저장", key=f"admin_quote_save_{_quote.get('id')}", use_container_width=True):
-                                supabase_request(
-                                    "PATCH",
-                                    "quote_requests",
-                                    params={"id": f"eq.{_quote.get('id')}"},
-                                    payload={
-                                        "status": _next_status,
-                                        "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).isoformat(),
-                                    },
-                                    prefer="return=minimal",
-                                )
-                                st.success("견적 처리 상태를 저장했습니다.")
-                                st.rerun()
-                        with _status_cols[2]:
-                            st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
-                            _is_closed_quote = _current_status in _closed_quote_statuses
-                            _archive_button_label = "진행 목록 복원" if _is_closed_quote else "완료 처리 · 숨기기"
-                            _archive_target_status = "reviewing" if _is_closed_quote else "completed"
-                            if st.button(
-                                _archive_button_label,
-                                key=f"admin_quote_archive_{_quote.get('id')}",
-                                use_container_width=True,
-                                help=(
-                                    "견적과 발송 기록은 보존하고 기본 목록에서 숨깁니다."
-                                    if not _is_closed_quote
-                                    else "이 견적을 진행 중 목록으로 다시 표시합니다."
-                                ),
-                            ):
-                                _archive_time = dt.datetime.now(
-                                    dt.timezone(dt.timedelta(hours=9))
-                                ).isoformat()
-                                supabase_request(
-                                    "PATCH",
-                                    "quote_requests",
-                                    params={"id": f"eq.{_quote.get('id')}"},
-                                    payload={
-                                        "status": _archive_target_status,
-                                        "updated_at": _archive_time,
-                                    },
-                                    prefer="return=minimal",
-                                )
-                                st.success(
-                                    "견적을 완료 처리하고 목록에서 숨겼습니다."
-                                    if not _is_closed_quote
-                                    else "견적을 진행 목록으로 복원했습니다."
-                                )
-                                st.rerun()
-        except Exception:
-            st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
-
-
-# 단골 식당 관리 — 사장님이 등록하면 식당이 전화번호 + PIN으로 로그인합니다.
-if ADMIN_MODE:
-    with st.expander("🏪 단골 식당 관리", expanded=False):
-        try:
-            _regulars = supabase_request(
-                "GET", "regular_customers",
-                params={"select": "id,company_name,contact_name,phone,delivery_address,active,locked_until,last_login_at",
-                        "order": "created_at.desc", "limit": "300"},
-            ) or []
-            _regular_ready = True
-        except Exception:
-            _regulars, _regular_ready = [], False
-            st.warning("단골 식당 테이블이 아직 없습니다. supabase/regular_customers.sql을 Supabase SQL Editor에서 한 번 실행해 주세요.")
-        if _regular_ready:
-            st.markdown("##### 새 단골 등록")
-            with st.form("admin_regular_add_form", clear_on_submit=True):
-                _rc_company = st.text_input("상호명 *", max_chars=100)
-                _rc_contact = st.text_input("담당자명", max_chars=50)
-                _rc_phone = st.text_input("전화번호 * (로그인 아이디)", placeholder="010-0000-0000")
-                _rc_addr = st.text_input("기본 배송지 (선택)", max_chars=300)
-                _rc_pin = st.text_input("비밀번호 * (숫자 4~8자리, 식당에 알려 주세요)", max_chars=8)
-                _rc_go = st.form_submit_button("등록", type="primary", use_container_width=True)
-            if _rc_go:
-                _rc_phone_fmt = format_kr_phone(_rc_phone)
-                if not _rc_company.strip():
-                    st.error("상호명을 입력해 주세요.")
-                elif not _rc_phone_fmt:
-                    st.error("휴대전화 번호를 확인해 주세요.")
-                elif not re.fullmatch(r"\d{4,8}", _rc_pin.strip()):
-                    st.error("비밀번호는 숫자 4~8자리로 입력해 주세요.")
-                else:
-                    try:
-                        supabase_request(
-                            "POST", "regular_customers",
-                            payload={
-                                "company_name": _rc_company.strip(),
-                                "contact_name": _rc_contact.strip(),
-                                "phone": _rc_phone_fmt,
-                                "delivery_address": _rc_addr.strip(),
-                                **make_pin_record(_rc_pin.strip()),
-                            },
-                        )
-                        st.success(f"{_rc_company.strip()} 등록 완료")
-                        st.rerun()
-                    except Exception as _rc_err:
-                        if "23505" in str(_rc_err) or "duplicate" in str(_rc_err).lower():
-                            st.error("이미 등록된 전화번호입니다.")
-                        else:
-                            st.error("등록에 실패했습니다. 잠시 후 다시 시도해 주세요.")
-            st.markdown("##### 등록된 단골")
-            if not _regulars:
-                st.caption("아직 등록된 단골 식당이 없습니다.")
-            for _rc in _regulars:
-                _rc_id = str(_rc["id"])
-                _c1, _c2, _c3, _c4 = st.columns([3, 1.3, 1.3, 1.3])
-                with _c1:
-                    st.markdown(f"**{_rc.get('company_name', '')}** {'' if _rc.get('active', True) else '(사용 중지)'}")
-                    st.caption(f"{_rc.get('contact_name', '')} · {_rc.get('phone', '')}")
-                with _c2:
-                    _new_pin = st.text_input("새 비밀번호", max_chars=8, key=f"rc_pin_{_rc_id}", label_visibility="collapsed", placeholder="새 비밀번호")
-                with _c3:
-                    if st.button("비밀번호 변경", key=f"rc_pinbtn_{_rc_id}", use_container_width=True):
-                        if re.fullmatch(r"\d{4,8}", _new_pin.strip()):
-                            supabase_request(
-                                "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
-                                payload={**make_pin_record(_new_pin.strip()), "failed_attempts": 0, "locked_until": None},
-                            )
-                            st.success("비밀번호를 변경했습니다.")
-                        else:
-                            st.error("숫자 4~8자리로 입력해 주세요.")
-                with _c4:
-                    _active = bool(_rc.get("active", True))
-                    if st.button("중지" if _active else "다시 사용", key=f"rc_toggle_{_rc_id}", use_container_width=True):
-                        supabase_request(
-                            "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
-                            payload={"active": not _active},
-                        )
-                        st.rerun()
-
-
-# 회원 고객 전용 1:1 상담함 — 관리자 서버에서만 Secret Key로 조회/답변합니다.
-if ADMIN_MODE:
-    with st.expander("💬 회원 고객 1:1 상담", expanded=False):
-        try:
-            _customer_conversations = supabase_request(
-                "GET", "customer_conversations",
-                params={"select": "*", "order": "last_message_at.desc", "limit": "100"},
-            )
-            _customer_profiles = supabase_request(
-                "GET", "customer_profiles",
-                params={"select": "id,company_name,contact_name,phone,notification_kakao_enabled", "limit": "500"},
-            )
-            _customer_messages_recent = supabase_request(
-                "GET", "customer_messages",
-                params={"select": "conversation_id,sender_type,body,created_at,read_at",
-                        "order": "created_at.desc", "limit": "500"},
-            )
-            _profile_by_user = {str(x.get("id")): x for x in (_customer_profiles or [])}
-            _latest_message_by_conversation = {}
-            _unread_by_conversation = {}
-            for _msg in (_customer_messages_recent or []):
-                _cid = str(_msg.get("conversation_id"))
-                _latest_message_by_conversation.setdefault(_cid, _msg)
-                if _msg.get("sender_type") == "customer" and not _msg.get("read_at"):
-                    _unread_by_conversation[_cid] = _unread_by_conversation.get(_cid, 0) + 1
-            if not _customer_conversations:
-                st.info("아직 회원 고객의 1:1 문의가 없습니다.")
-            else:
-                _conversation_ids = [str(x.get("id")) for x in _customer_conversations]
-                def _conversation_label(_cid):
-                    _conv = next((x for x in _customer_conversations if str(x.get("id")) == _cid), {})
-                    _profile = _profile_by_user.get(str(_conv.get("customer_id")), {})
-                    _latest = _latest_message_by_conversation.get(_cid, {})
-                    _company = _profile.get("company_name") or "업체명 미등록"
-                    _contact = _profile.get("contact_name") or "담당자 미등록"
-                    _unread = _unread_by_conversation.get(_cid, 0)
-                    _preview = str(_latest.get("body") or "대화 시작 전").replace("\\n", " ")[:36]
-                    return f"{'🔴 ' if _unread else ''}{_company} · {_contact} · {_preview}"
-                _selected_customer_conversation = st.selectbox(
-                    "고객 대화 선택",
-                    _conversation_ids,
-                    format_func=_conversation_label,
-                    key="admin_customer_conversation_select",
-                )
-                _selected_conv = next(x for x in _customer_conversations
-                                      if str(x.get("id")) == _selected_customer_conversation)
-                _selected_profile = _profile_by_user.get(str(_selected_conv.get("customer_id")), {})
-                st.caption(
-                    f"연락처: {_selected_profile.get('phone') or '미등록'} · "
-                    f"카카오 알림 동의: {'동의' if _selected_profile.get('notification_kakao_enabled') else '미동의'}"
-                )
-                _thread_messages = supabase_request(
-                    "GET", "customer_messages",
-                    params={"select": "*", "conversation_id": f"eq.{_selected_customer_conversation}",
-                            "order": "created_at.asc", "limit": "300"},
-                )
-                for _thread_msg in (_thread_messages or []):
-                    _who = "고객" if _thread_msg.get("sender_type") == "customer" else "풍경농산"
-                    _stamp = str(_thread_msg.get("created_at") or "")[:16].replace("T", " ")
-                    with st.chat_message("user" if _who == "고객" else "assistant"):
-                        st.caption(f"{_who} · {_stamp}")
-                        st.write(_thread_msg.get("body") or "")
-                _unread_customer_ids = [
-                    str(x.get("id")) for x in (_thread_messages or [])
-                    if x.get("sender_type") == "customer" and not x.get("read_at")
-                ]
-                if _unread_customer_ids:
-                    supabase_request(
-                        "PATCH", "customer_messages",
-                        params={"id": "in.(" + ",".join(_unread_customer_ids) + ")"},
-                        payload={"read_at": dt.datetime.now(dt.timezone.utc).isoformat()},
-                        prefer="return=minimal",
-                    )
-                with st.form("admin_customer_reply_form", clear_on_submit=True):
-                    _admin_customer_reply = st.text_area(
-                        "답변 작성", max_chars=5000,
-                        placeholder="고객에게 전달할 답변을 입력하세요.",
-                        key="admin_customer_reply_text",
-                    )
-                    _send_customer_reply = st.form_submit_button("답변 보내기", type="primary", use_container_width=True)
-                if _send_customer_reply:
-                    if not _admin_customer_reply.strip():
-                        st.warning("답변 내용을 입력해 주세요.")
-                    else:
-                        _reply_time = dt.datetime.now(dt.timezone.utc).isoformat()
-                        _saved_reply = supabase_request(
-                            "POST", "customer_messages",
-                            payload={"conversation_id": _selected_customer_conversation,
-                                     "sender_type": "admin", "body": _admin_customer_reply.strip()},
-                            prefer="return=representation",
-                        )
-                        _saved_message_id = str((_saved_reply or [{}])[0].get("id") or "")
-                        supabase_request(
-                            "PATCH", "customer_conversations",
-                            params={"id": f"eq.{_selected_customer_conversation}"},
-                            payload={"status": "waiting_customer", "last_message_at": _reply_time,
-                                     "updated_at": _reply_time},
-                            prefer="return=minimal",
-                        )
-                        st.success("답변을 저장했습니다. 고객 홈페이지 대화방에 표시됩니다.")
-                        if _selected_profile.get("notification_kakao_enabled") and _selected_profile.get("phone") and _saved_message_id:
-                            try:
-                                _alert_result = send_customer_message_alimtalk(
-                                    _selected_profile, _saved_message_id, _admin_customer_reply.strip()
-                                )
-                                if _alert_result.get("status") == "accepted":
-                                    supabase_request(
-                                        "PATCH", "customer_messages",
-                                        params={"id": f"eq.{_saved_message_id}"},
-                                        payload={"notification_status": "accepted",
-                                                 "notification_message_id": _alert_result.get("message_id"),
-                                                 "notification_sent_at": dt.datetime.now(dt.timezone.utc).isoformat()},
-                                        prefer="return=minimal",
-                                    )
-                                    st.success("카카오톡 답변 알림톡 발송 요청이 접수됐습니다.")
-                                elif _alert_result.get("status") == "not_configured":
-                                    st.info("알림톡은 고객 답변 전용 승인 템플릿 ID 설정 후 연결됩니다.")
-                                else:
-                                    raise RuntimeError(_alert_result.get("message", "알림톡 설정을 확인해 주세요."))
-                            except NHNNotificationUncertain as _notify_error:
-                                supabase_request(
-                                    "PATCH", "customer_messages",
-                                    params={"id": f"eq.{_saved_message_id}"},
-                                    payload={"notification_status": "unknown",
-                                             "notification_error": str(_notify_error)[:500]},
-                                    prefer="return=minimal",
-                                )
-                                st.warning("홈페이지 답변은 저장됐지만 알림톡 발송 결과가 불확실합니다. 중복 발송 방지를 위해 발송 이력을 확인해야 합니다.")
-                            except Exception as _notify_error:
-                                supabase_request(
-                                    "PATCH", "customer_messages",
-                                    params={"id": f"eq.{_saved_message_id}"},
-                                    payload={"notification_status": "failed",
-                                             "notification_error": str(_notify_error)[:500]},
-                                    prefer="return=minimal",
-                                )
-                                st.warning(f"홈페이지 답변은 저장됐지만 알림톡 발송에 실패했습니다: {_notify_error}")
-                        st.rerun()
-        except Exception as _customer_inbox_error:
-            st.error(f"회원 고객 상담함을 불러오지 못했습니다: {_customer_inbox_error}")
-
-
 # 오늘장 디자인 시스템: 기존 스타일 위에 덮어씁니다. (색·글자·간격을 여기서 한 번에 관리)
 def _produce_strip():
     import base64
@@ -4123,6 +3481,8 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand)>div{min-wi
 .stApp [class*="st-key-todayjang_nav_"] button{background:transparent !important;border:0 !important;border-bottom:5px solid transparent !important;border-radius:0 !important;box-shadow:none !important;min-height:54px !important;margin-bottom:-2px}
 .stApp [class*="st-key-todayjang_nav_"] button p{color:var(--tj-mute) !important;font-size:18px !important;font-weight:700 !important}
 .stApp [class*="st-key-todayjang_nav_"] button[kind="primary"],.stApp [class*="st-key-todayjang_nav_"] [data-testid="stBaseButton-primary"]{border-bottom-color:var(--tj-green) !important}
+div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="st-key-todayjang_nav_"] button p{font-size:14px !important;white-space:nowrap !important;letter-spacing:-.04em !important}
+div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="st-key-todayjang_nav_"] button{padding-left:2px !important;padding-right:2px !important}
 .stApp [class*="st-key-todayjang_nav_"] [data-testid="stBaseButton-primary"] p{color:var(--tj-deep) !important;font-weight:900 !important}
 @media(max-width:640px){.stApp [class*="st-key-todayjang_nav_"] button p{font-size:16px !important}}
 
@@ -4294,6 +3654,1505 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_brand)>div{min-wi
 # 플로팅 장바구니는 고객 화면에서만 표시하고, 관리자 로그인 상태에서는 숨깁니다.
 if not st.session_state.show_quote_cart and not ADMIN_MODE and st.session_state.get("site_page", "brand") != "brand":
     render_floating_quote_cart()
+
+
+# ============================================================
+# 상단 브랜드바 + 메뉴 (관리자 로그인 시에만 '관리자' 메뉴가 보입니다)
+# ============================================================
+if "site_page" not in st.session_state:
+    st.session_state.site_page = "brand"
+if st.session_state.site_page == "admin" and not ADMIN_MODE:
+    st.session_state.site_page = "brand"
+
+
+def _render_site_nav():
+    st.markdown(_brandbar_html(), unsafe_allow_html=True)
+    _labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
+    if ADMIN_MODE:
+        _labels.append(("admin", "관리자"))
+    _cols = st.columns(len(_labels), gap="small")
+    for _col, (_key, _label) in zip(_cols, _labels):
+        with _col:
+            if st.button(
+                _label,
+                key=f"todayjang_nav_{_key}",
+                type="primary" if st.session_state.site_page == _key else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state.site_page = _key
+                st.session_state.show_purchase_dashboard = False
+                st.session_state.selected_item = None
+                st.session_state.show_quote_cart = False
+                st.rerun()
+
+
+# ============================================================
+# 관리자 전용 페이지: 견적 요청 · 단골 식당 · 1:1 상담 · 품목 관리 · 데이터 상태
+# ============================================================
+if ADMIN_MODE and st.session_state.site_page == "admin":
+    _apply_tj_design()
+    _render_site_nav()
+    st.markdown("## 관리자")
+    st.caption("로그인한 관리자에게만 보이는 화면입니다.")
+    _tab_quote, _tab_regular, _tab_chat, _tab_catalog, _tab_data = st.tabs(
+        ["견적 요청", "단골 식당", "1:1 상담", "품목 관리", "데이터 상태"]
+    )
+    with _tab_quote:
+        with st.expander("📨 비회원 견적 요청 내역", expanded=False):
+            try:
+                _alimtalk_tracking_ready = True
+                try:
+                    _admin_quote_rows = supabase_request(
+                        "GET",
+                        "quote_requests",
+                        params={
+                            "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,privacy_notice_version,quote_total,quote_message,quote_prepared_at,alimtalk_send_status,alimtalk_message_id,alimtalk_send_requested_at,alimtalk_last_error,alimtalk_template_id",
+                            "order": "created_at.desc",
+                            "limit": "100",
+                        },
+                    )
+                except Exception:
+                    # Keep the existing quote inbox usable until the AlimTalk SQL migration is run.
+                    _alimtalk_tracking_ready = False
+                    _admin_quote_rows = supabase_request(
+                        "GET",
+                        "quote_requests",
+                        params={
+                            "select": "id,quote_code,company_name,contact_name,phone,delivery_date,delivery_address,request_note,items,status,created_at,marketing_kakao_consent,marketing_sms_consent,quote_total,quote_message,quote_prepared_at",
+                            "order": "created_at.desc",
+                            "limit": "100",
+                        },
+                    )
+                    st.warning("알림톡 발송 이력 DB 설정이 아직 적용되지 않았습니다. Supabase에서 quote_alimtalk.sql을 먼저 실행해 주세요.")
+                if not _admin_quote_rows:
+                    st.info("아직 접수된 견적 요청이 없습니다.")
+                else:
+                    _status_labels = {
+                        "new": "신규 접수",
+                        "reviewing": "확인 중",
+                        "quoted": "견적 회신",
+                        "completed": "완료 · 보관",
+                        "cancelled": "취소 · 보관",
+                    }
+                    _closed_quote_statuses = {"completed", "cancelled"}
+                    _closed_quote_count = sum(
+                        1 for row in _admin_quote_rows
+                        if str(row.get("status", "new")) in _closed_quote_statuses
+                    )
+                    _active_quote_count = len(_admin_quote_rows) - _closed_quote_count
+                    st.caption(
+                        f"진행 중 {_active_quote_count}건 · 완료/취소 {_closed_quote_count}건 "
+                        "— 완료 처리한 견적은 기본 목록에서 숨겨집니다."
+                    )
+                    _show_closed_quotes = st.checkbox(
+                        "완료·취소된 견적도 함께 보기",
+                        value=False,
+                        key="admin_show_closed_quotes",
+                    )
+                    for _quote in _admin_quote_rows:
+                        if (
+                            str(_quote.get("status", "new")) in _closed_quote_statuses
+                            and not _show_closed_quotes
+                        ):
+                            continue
+                        _quote_code_admin = str(_quote.get("quote_code", ""))
+                        _created_admin = str(_quote.get("created_at", ""))[:16].replace("T", " ")
+                        with st.container(border=True):
+                            st.markdown(f"**{_quote.get('company_name', '')} · {_quote_code_admin}**")
+                            st.caption(
+                                f"{_created_admin} · {_quote.get('phone', '')}"
+                                + (f" · 담당자 {_quote.get('contact_name')}" if _quote.get("contact_name") else "")
+                            )
+                            if _quote.get("delivery_date"):
+                                st.caption(f"희망 납품일: {_quote.get('delivery_date')}")
+                            if _quote.get("delivery_address"):
+                                st.caption(f"배송지: {_quote.get('delivery_address')}")
+                            for _quote_item in (_quote.get("items") or []):
+                                _q_line = (
+                                    f"- {_quote_item.get('item', '')} "
+                                    f"{_quote_item.get('grade', '')} "
+                                    f"{_quote_item.get('unit', '')} × "
+                                    f"{_quote_item.get('quantity', 1)}"
+                                )
+                                st.write(_q_line)
+                            if _quote.get("request_note"):
+                                st.caption(f"요청사항: {_quote.get('request_note')}")
+                            st.caption(
+                                "광고 수신 동의 · 카카오톡: "
+                                + ("동의" if _quote.get("marketing_kakao_consent") else "미동의")
+                                + " / 문자: "
+                                + ("동의" if _quote.get("marketing_sms_consent") else "미동의")
+                            )
+
+                            with st.expander("🧾 견적 단가 입력 및 카카오톡 문구 만들기", expanded=bool(_quote.get("quote_message"))):
+                                _quote_items_for_price = _quote.get("items") or []
+                                if not _quote_items_for_price:
+                                    st.info("견적 품목이 없습니다.")
+                                else:
+                                    st.caption("각 품목의 실제 판매단가를 입력하세요. 품목별 금액과 총액은 자동 계산됩니다.")
+                                    _price_inputs = []
+                                    with st.form(f"admin_quote_price_form_{_quote.get('id')}"):
+                                        for _price_idx, _price_item in enumerate(_quote_items_for_price):
+                                            _price_item_name = str(_price_item.get("item", "품목"))
+                                            _price_spec = " · ".join(
+                                                str(_part).strip()
+                                                for _part in [_price_item.get("grade", ""), _price_item.get("unit", "")]
+                                                if str(_part or "").strip()
+                                            )
+                                            _price_qty = max(1, int(_price_item.get("quantity", 1) or 1))
+                                            _price_cols = st.columns([2.6, 1.4])
+                                            with _price_cols[0]:
+                                                st.markdown(f"**{_price_item_name}**")
+                                                st.caption(f"{_price_spec or '규격 협의'} · 수량 {_price_qty:,}")
+                                            with _price_cols[1]:
+                                                _entered_price = st.number_input(
+                                                    "판매단가 (원)",
+                                                    min_value=0,
+                                                    max_value=100000000,
+                                                    value=max(0, int(_price_item.get("quote_price", 0) or 0)),
+                                                    step=100,
+                                                    key=f"admin_quote_unit_price_{_quote.get('id')}_{_price_idx}",
+                                                )
+                                            _price_inputs.append({
+                                                **_price_item,
+                                                "quote_price": int(_entered_price),
+                                                "quote_line_total": int(_entered_price) * _price_qty,
+                                            })
+                                        _prepare_quote_message = st.form_submit_button(
+                                            "견적 저장 및 카카오톡 문구 만들기",
+                                            type="primary",
+                                            use_container_width=True,
+                                        )
+
+                                    if _prepare_quote_message:
+                                        _zero_price_items = [
+                                            str(row.get("item", "품목"))
+                                            for row in _price_inputs
+                                            if int(row.get("quote_price", 0) or 0) <= 0
+                                        ]
+                                        if _zero_price_items:
+                                            st.error("판매단가를 입력해 주세요: " + ", ".join(_zero_price_items))
+                                        else:
+                                            _quote_total_amount = sum(
+                                                int(row.get("quote_line_total", 0) or 0)
+                                                for row in _price_inputs
+                                            )
+                                            _quote_message_text = build_quote_kakao_message(
+                                                _quote, _price_inputs, _quote_total_amount
+                                            )
+                                            _prepared_at = dt.datetime.now(
+                                                dt.timezone(dt.timedelta(hours=9))
+                                            ).isoformat()
+                                            try:
+                                                supabase_request(
+                                                    "PATCH",
+                                                    "quote_requests",
+                                                    params={"id": f"eq.{_quote.get('id')}"},
+                                                    payload={
+                                                        "items": _price_inputs,
+                                                        "quote_total": _quote_total_amount,
+                                                        "quote_message": _quote_message_text,
+                                                        "quote_prepared_at": _prepared_at,
+                                                        "updated_at": _prepared_at,
+                                                    },
+                                                    prefer="return=minimal",
+                                                )
+                                                st.success("견적 단가와 메시지를 저장했습니다.")
+                                                st.rerun()
+                                            except Exception as _quote_save_error:
+                                                st.error("견적 저장에 실패했습니다. Supabase 견적 확장 SQL을 먼저 적용했는지 확인해 주세요.")
+                                                if ADMIN_MODE:
+                                                    st.caption(str(_quote_save_error)[:250])
+
+                                _saved_quote_message = str(_quote.get("quote_message") or "").strip()
+                                if _saved_quote_message:
+                                    st.divider()
+                                    st.markdown(
+                                        f"**저장된 견적 합계: {int(_quote.get('quote_total') or 0):,}원**"
+                                    )
+                                    st.caption("아래 문구를 복사해 고객에게 보내세요. 코드 상자 오른쪽 위 복사 아이콘을 누르면 됩니다.")
+                                    st.code(_saved_quote_message, language=None)
+
+                                    _nhn_config = get_nhn_alimtalk_config()
+                                    _nhn_missing = missing_nhn_alimtalk_settings(_nhn_config)
+                                    _alimtalk_status = str(_quote.get("alimtalk_send_status") or "")
+                                    _alimtalk_status_labels = {
+                                        "sending": "발송 처리 중",
+                                        "accepted": "NHN 발송 요청 접수",
+                                        "failed": "발송 실패 · 설정 확인 후 재시도 가능",
+                                        "unknown": "전송 결과 불확실 · 중복 방지를 위해 재발송 차단",
+                                    }
+                                    if _alimtalk_status:
+                                        st.caption(
+                                            "알림톡 상태: "
+                                            + _alimtalk_status_labels.get(_alimtalk_status, _alimtalk_status)
+                                        )
+                                    _quote_notice_is_current = (
+                                        _quote.get("privacy_notice_version") == QUOTE_PRIVACY_NOTICE_VERSION
+                                    )
+                                    if not _quote_notice_is_current:
+                                        st.warning(
+                                            "이 고객의 견적은 NHN Cloud 위탁 안내가 포함되기 전에 접수되었습니다. "
+                                            "새 개인정보 안내를 고지한 뒤 고객이 새 견적을 요청해야 알림톡 회신을 진행할 수 있습니다."
+                                        )
+                                    if _quote.get("alimtalk_message_id"):
+                                        st.caption(f"NHN 메시지 ID: {_quote.get('alimtalk_message_id')}")
+                                    if _quote.get("alimtalk_send_requested_at"):
+                                        st.caption(f"최근 요청 시각: {str(_quote.get('alimtalk_send_requested_at'))[:19]}")
+                                    if _quote.get("alimtalk_last_error"):
+                                        st.warning(str(_quote.get("alimtalk_last_error"))[:400])
+
+                                    if not _alimtalk_tracking_ready:
+                                        st.info("Supabase 견적 알림톡 SQL을 먼저 실행하면 발송 기능이 활성화됩니다.")
+                                    elif not _quote_notice_is_current:
+                                        st.info("최신 개인정보 처리 안내에 대한 고객의 새 견적 요청이 확인되기 전에는 발송할 수 없습니다.")
+                                    elif _nhn_missing:
+                                        st.info(
+                                            "NHN Cloud 연동 설정이 아직 완료되지 않았습니다. "
+                                            "Streamlit Cloud Secrets에 다음 항목을 등록해 주세요: "
+                                            + ", ".join(_nhn_missing)
+                                        )
+                                    elif _alimtalk_status in ("accepted", "sending", "unknown"):
+                                        if _alimtalk_status == "accepted":
+                                            st.success(
+                                                "NHN Cloud가 발송 요청을 접수했습니다. 실제 고객 단말 전달 완료와는 다르며, "
+                                                "NHN 발송 내역에서 최종 결과를 확인해야 합니다."
+                                            )
+                                        elif _alimtalk_status == "unknown":
+                                            st.error(
+                                                "요청 결과가 불확실합니다. NHN Cloud 발송 내역에서 실제 접수 여부를 확인하기 전에는 "
+                                                "다시 보내지 마세요."
+                                            )
+                                        else:
+                                            st.info("발송 요청을 처리 중입니다. 중복 발송 방지를 위해 추가 발송을 잠시 막았습니다.")
+                                        if _alimtalk_status in ("sending", "unknown"):
+                                            _verify_not_sent = st.checkbox(
+                                                "NHN Cloud 발송 내역에서 실제 미발송을 확인했습니다.",
+                                                key=f"verify_not_sent_{_quote.get('id')}",
+                                            )
+                                            if st.button(
+                                                "미발송 확인 · 재발송 허용",
+                                                key=f"unlock_alimtalk_{_quote.get('id')}",
+                                                disabled=not _verify_not_sent,
+                                                use_container_width=True,
+                                            ):
+                                                _unlock_time = dt.datetime.now(
+                                                    dt.timezone(dt.timedelta(hours=9))
+                                                ).isoformat(timespec="seconds")
+                                                try:
+                                                    supabase_request(
+                                                        "PATCH",
+                                                        "quote_message_logs",
+                                                        params={
+                                                            "quote_request_id": f"eq.{_quote.get('id')}",
+                                                            "status": "in.(sending,unknown)",
+                                                        },
+                                                        payload={
+                                                            "status": "unknown",
+                                                            "error_detail": "관리자가 NHN 발송 내역에서 미발송을 확인했습니다. 재발송 허용.",
+                                                            "completed_at": _unlock_time,
+                                                        },
+                                                        prefer="return=minimal",
+                                                    )
+                                                    supabase_request(
+                                                        "PATCH",
+                                                        "quote_requests",
+                                                        params={"id": f"eq.{_quote.get('id')}"},
+                                                        payload={
+                                                            "alimtalk_send_status": "failed",
+                                                            "alimtalk_last_error": "관리자가 NHN 발송 내역에서 미발송을 확인하여 재발송을 허용했습니다.",
+                                                            "updated_at": _unlock_time,
+                                                        },
+                                                        prefer="return=minimal",
+                                                    )
+                                                    st.success("재발송이 허용되었습니다. 견적 내용과 수신번호를 다시 확인하세요.")
+                                                    st.rerun()
+                                                except Exception as _unlock_error:
+                                                    st.error("재발송 허용 상태를 저장하지 못했습니다: " + str(_unlock_error)[:300])
+                                    else:
+                                        st.caption(
+                                            "이 메시지는 고객이 직접 요청한 견적 회신 1건에만 사용합니다. "
+                                            "광고 문구나 다른 상품 홍보는 포함하지 마세요."
+                                        )
+                                        _confirm_alimtalk = st.checkbox(
+                                            "고객이 요청한 견적 회신이며, 승인된 정보성 템플릿으로 1회 발송하는 것을 확인합니다.",
+                                            key=f"confirm_alimtalk_{_quote.get('id')}",
+                                        )
+                                        if st.button(
+                                            "💬 카카오 알림톡 발송",
+                                            key=f"send_alimtalk_{_quote.get('id')}",
+                                            type="primary",
+                                            use_container_width=True,
+                                            disabled=not _confirm_alimtalk,
+                                        ):
+                                            try:
+                                                _send_result = send_quote_alimtalk_to_customer(_quote.get("id"))
+                                                if _send_result.get("status") == "accepted":
+                                                    st.success(
+                                                        "NHN Cloud가 알림톡 발송 요청을 접수했습니다. "
+                                                        f"메시지 ID: {_send_result.get('message_id')}"
+                                                    )
+                                                elif _send_result.get("status") == "unknown":
+                                                    st.warning(_send_result.get("message", "전송 결과를 확인해 주세요."))
+                                                else:
+                                                    st.error(_send_result.get("message", "알림톡 발송에 실패했습니다."))
+                                                st.rerun()
+                                            except Exception as _alimtalk_error:
+                                                st.error(f"알림톡 발송을 진행하지 못했습니다: {str(_alimtalk_error)[:400]}")
+
+                                    st.caption(
+                                        "고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서도 답장할 수 있습니다."
+                                    )
+                                    st.link_button(
+                                        "💬 카카오톡 채널 관리자센터 열기",
+                                        QUOTE_KAKAO_CHANNEL_CHAT_URL,
+                                        use_container_width=True,
+                                    )
+                                    if _alimtalk_tracking_ready:
+                                        _log_button_key = f"load_alimtalk_logs_{_quote.get('id')}"
+                                        if st.button("알림톡 발송 이력 보기", key=_log_button_key, use_container_width=True):
+                                            try:
+                                                st.session_state[f"alimtalk_logs_{_quote.get('id')}"] = supabase_request(
+                                                    "GET",
+                                                    "quote_message_logs",
+                                                    params={
+                                                        "select": "status,provider_message_id,response_code,response_message,error_detail,requested_at,completed_at",
+                                                        "quote_request_id": f"eq.{_quote.get('id')}",
+                                                        "order": "requested_at.desc",
+                                                        "limit": "10",
+                                                    },
+                                                )
+                                            except Exception as _log_error:
+                                                st.error("발송 이력을 불러오지 못했습니다: " + str(_log_error)[:250])
+                                        _quote_logs = st.session_state.get(f"alimtalk_logs_{_quote.get('id')}", [])
+                                        if _quote_logs:
+                                            with st.expander("📋 알림톡 발송 이력", expanded=True):
+                                                for _log in _quote_logs:
+                                                    st.caption(
+                                                        f"{_log.get('requested_at', '')} · {_log.get('status', '')}"
+                                                        + (f" · 메시지 ID {_log.get('provider_message_id')}" if _log.get('provider_message_id') else "")
+                                                    )
+                                                    if _log.get("response_message"):
+                                                        st.write(_log.get("response_message"))
+                                                    if _log.get("error_detail"):
+                                                        st.warning(_log.get("error_detail"))
+                                                    st.divider()
+                            _current_status = _quote.get("status", "new")
+                            _status_values = list(_status_labels.keys())
+                            _status_index = _status_values.index(_current_status) if _current_status in _status_values else 0
+                            _status_cols = st.columns([2.5, 1, 1])
+                            with _status_cols[0]:
+                                _next_status = st.selectbox(
+                                    "처리 상태",
+                                    _status_values,
+                                    index=_status_index,
+                                    format_func=lambda value: _status_labels.get(value, value),
+                                    key=f"admin_quote_status_{_quote.get('id')}",
+                                )
+                            with _status_cols[1]:
+                                st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+                                if st.button("상태 저장", key=f"admin_quote_save_{_quote.get('id')}", use_container_width=True):
+                                    supabase_request(
+                                        "PATCH",
+                                        "quote_requests",
+                                        params={"id": f"eq.{_quote.get('id')}"},
+                                        payload={
+                                            "status": _next_status,
+                                            "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).isoformat(),
+                                        },
+                                        prefer="return=minimal",
+                                    )
+                                    st.success("견적 처리 상태를 저장했습니다.")
+                                    st.rerun()
+                            with _status_cols[2]:
+                                st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
+                                _is_closed_quote = _current_status in _closed_quote_statuses
+                                _archive_button_label = "진행 목록 복원" if _is_closed_quote else "완료 처리 · 숨기기"
+                                _archive_target_status = "reviewing" if _is_closed_quote else "completed"
+                                if st.button(
+                                    _archive_button_label,
+                                    key=f"admin_quote_archive_{_quote.get('id')}",
+                                    use_container_width=True,
+                                    help=(
+                                        "견적과 발송 기록은 보존하고 기본 목록에서 숨깁니다."
+                                        if not _is_closed_quote
+                                        else "이 견적을 진행 중 목록으로 다시 표시합니다."
+                                    ),
+                                ):
+                                    _archive_time = dt.datetime.now(
+                                        dt.timezone(dt.timedelta(hours=9))
+                                    ).isoformat()
+                                    supabase_request(
+                                        "PATCH",
+                                        "quote_requests",
+                                        params={"id": f"eq.{_quote.get('id')}"},
+                                        payload={
+                                            "status": _archive_target_status,
+                                            "updated_at": _archive_time,
+                                        },
+                                        prefer="return=minimal",
+                                    )
+                                    st.success(
+                                        "견적을 완료 처리하고 목록에서 숨겼습니다."
+                                        if not _is_closed_quote
+                                        else "견적을 진행 목록으로 복원했습니다."
+                                    )
+                                    st.rerun()
+            except Exception:
+                st.warning("견적 내역을 불러오지 못했습니다. Supabase에 quote_requests 테이블을 먼저 추가해 주세요.")
+    with _tab_regular:
+        with st.expander("🏪 단골 식당 관리", expanded=False):
+            try:
+                _regulars = supabase_request(
+                    "GET", "regular_customers",
+                    params={"select": "id,company_name,contact_name,phone,delivery_address,active,locked_until,last_login_at",
+                            "order": "created_at.desc", "limit": "300"},
+                ) or []
+                _regular_ready = True
+            except Exception:
+                _regulars, _regular_ready = [], False
+                st.warning("단골 식당 테이블이 아직 없습니다. supabase/regular_customers.sql을 Supabase SQL Editor에서 한 번 실행해 주세요.")
+            if _regular_ready:
+                st.markdown("##### 새 단골 등록")
+                with st.form("admin_regular_add_form", clear_on_submit=True):
+                    _rc_company = st.text_input("상호명 *", max_chars=100)
+                    _rc_contact = st.text_input("담당자명", max_chars=50)
+                    _rc_phone = st.text_input("전화번호 * (로그인 아이디)", placeholder="010-0000-0000")
+                    _rc_addr = st.text_input("기본 배송지 (선택)", max_chars=300)
+                    _rc_pin = st.text_input("비밀번호 * (숫자 4~8자리, 식당에 알려 주세요)", max_chars=8)
+                    _rc_go = st.form_submit_button("등록", type="primary", use_container_width=True)
+                if _rc_go:
+                    _rc_phone_fmt = format_kr_phone(_rc_phone)
+                    if not _rc_company.strip():
+                        st.error("상호명을 입력해 주세요.")
+                    elif not _rc_phone_fmt:
+                        st.error("휴대전화 번호를 확인해 주세요.")
+                    elif not re.fullmatch(r"\d{4,8}", _rc_pin.strip()):
+                        st.error("비밀번호는 숫자 4~8자리로 입력해 주세요.")
+                    else:
+                        try:
+                            supabase_request(
+                                "POST", "regular_customers",
+                                payload={
+                                    "company_name": _rc_company.strip(),
+                                    "contact_name": _rc_contact.strip(),
+                                    "phone": _rc_phone_fmt,
+                                    "delivery_address": _rc_addr.strip(),
+                                    **make_pin_record(_rc_pin.strip()),
+                                },
+                            )
+                            st.success(f"{_rc_company.strip()} 등록 완료")
+                            st.rerun()
+                        except Exception as _rc_err:
+                            if "23505" in str(_rc_err) or "duplicate" in str(_rc_err).lower():
+                                st.error("이미 등록된 전화번호입니다.")
+                            else:
+                                st.error("등록에 실패했습니다. 잠시 후 다시 시도해 주세요.")
+                st.markdown("##### 등록된 단골")
+                if not _regulars:
+                    st.caption("아직 등록된 단골 식당이 없습니다.")
+                for _rc in _regulars:
+                    _rc_id = str(_rc["id"])
+                    _c1, _c2, _c3, _c4 = st.columns([3, 1.3, 1.3, 1.3])
+                    with _c1:
+                        st.markdown(f"**{_rc.get('company_name', '')}** {'' if _rc.get('active', True) else '(사용 중지)'}")
+                        st.caption(f"{_rc.get('contact_name', '')} · {_rc.get('phone', '')}")
+                    with _c2:
+                        _new_pin = st.text_input("새 비밀번호", max_chars=8, key=f"rc_pin_{_rc_id}", label_visibility="collapsed", placeholder="새 비밀번호")
+                    with _c3:
+                        if st.button("비밀번호 변경", key=f"rc_pinbtn_{_rc_id}", use_container_width=True):
+                            if re.fullmatch(r"\d{4,8}", _new_pin.strip()):
+                                supabase_request(
+                                    "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
+                                    payload={**make_pin_record(_new_pin.strip()), "failed_attempts": 0, "locked_until": None},
+                                )
+                                st.success("비밀번호를 변경했습니다.")
+                            else:
+                                st.error("숫자 4~8자리로 입력해 주세요.")
+                    with _c4:
+                        _active = bool(_rc.get("active", True))
+                        if st.button("중지" if _active else "다시 사용", key=f"rc_toggle_{_rc_id}", use_container_width=True):
+                            supabase_request(
+                                "PATCH", "regular_customers", params={"id": f"eq.{_rc_id}"},
+                                payload={"active": not _active},
+                            )
+                            st.rerun()
+    with _tab_chat:
+        with st.expander("💬 회원 고객 1:1 상담", expanded=False):
+            try:
+                _customer_conversations = supabase_request(
+                    "GET", "customer_conversations",
+                    params={"select": "*", "order": "last_message_at.desc", "limit": "100"},
+                )
+                _customer_profiles = supabase_request(
+                    "GET", "customer_profiles",
+                    params={"select": "id,company_name,contact_name,phone,notification_kakao_enabled", "limit": "500"},
+                )
+                _customer_messages_recent = supabase_request(
+                    "GET", "customer_messages",
+                    params={"select": "conversation_id,sender_type,body,created_at,read_at",
+                            "order": "created_at.desc", "limit": "500"},
+                )
+                _profile_by_user = {str(x.get("id")): x for x in (_customer_profiles or [])}
+                _latest_message_by_conversation = {}
+                _unread_by_conversation = {}
+                for _msg in (_customer_messages_recent or []):
+                    _cid = str(_msg.get("conversation_id"))
+                    _latest_message_by_conversation.setdefault(_cid, _msg)
+                    if _msg.get("sender_type") == "customer" and not _msg.get("read_at"):
+                        _unread_by_conversation[_cid] = _unread_by_conversation.get(_cid, 0) + 1
+                if not _customer_conversations:
+                    st.info("아직 회원 고객의 1:1 문의가 없습니다.")
+                else:
+                    _conversation_ids = [str(x.get("id")) for x in _customer_conversations]
+                    def _conversation_label(_cid):
+                        _conv = next((x for x in _customer_conversations if str(x.get("id")) == _cid), {})
+                        _profile = _profile_by_user.get(str(_conv.get("customer_id")), {})
+                        _latest = _latest_message_by_conversation.get(_cid, {})
+                        _company = _profile.get("company_name") or "업체명 미등록"
+                        _contact = _profile.get("contact_name") or "담당자 미등록"
+                        _unread = _unread_by_conversation.get(_cid, 0)
+                        _preview = str(_latest.get("body") or "대화 시작 전").replace("\\n", " ")[:36]
+                        return f"{'🔴 ' if _unread else ''}{_company} · {_contact} · {_preview}"
+                    _selected_customer_conversation = st.selectbox(
+                        "고객 대화 선택",
+                        _conversation_ids,
+                        format_func=_conversation_label,
+                        key="admin_customer_conversation_select",
+                    )
+                    _selected_conv = next(x for x in _customer_conversations
+                                          if str(x.get("id")) == _selected_customer_conversation)
+                    _selected_profile = _profile_by_user.get(str(_selected_conv.get("customer_id")), {})
+                    st.caption(
+                        f"연락처: {_selected_profile.get('phone') or '미등록'} · "
+                        f"카카오 알림 동의: {'동의' if _selected_profile.get('notification_kakao_enabled') else '미동의'}"
+                    )
+                    _thread_messages = supabase_request(
+                        "GET", "customer_messages",
+                        params={"select": "*", "conversation_id": f"eq.{_selected_customer_conversation}",
+                                "order": "created_at.asc", "limit": "300"},
+                    )
+                    for _thread_msg in (_thread_messages or []):
+                        _who = "고객" if _thread_msg.get("sender_type") == "customer" else "풍경농산"
+                        _stamp = str(_thread_msg.get("created_at") or "")[:16].replace("T", " ")
+                        with st.chat_message("user" if _who == "고객" else "assistant"):
+                            st.caption(f"{_who} · {_stamp}")
+                            st.write(_thread_msg.get("body") or "")
+                    _unread_customer_ids = [
+                        str(x.get("id")) for x in (_thread_messages or [])
+                        if x.get("sender_type") == "customer" and not x.get("read_at")
+                    ]
+                    if _unread_customer_ids:
+                        supabase_request(
+                            "PATCH", "customer_messages",
+                            params={"id": "in.(" + ",".join(_unread_customer_ids) + ")"},
+                            payload={"read_at": dt.datetime.now(dt.timezone.utc).isoformat()},
+                            prefer="return=minimal",
+                        )
+                    with st.form("admin_customer_reply_form", clear_on_submit=True):
+                        _admin_customer_reply = st.text_area(
+                            "답변 작성", max_chars=5000,
+                            placeholder="고객에게 전달할 답변을 입력하세요.",
+                            key="admin_customer_reply_text",
+                        )
+                        _send_customer_reply = st.form_submit_button("답변 보내기", type="primary", use_container_width=True)
+                    if _send_customer_reply:
+                        if not _admin_customer_reply.strip():
+                            st.warning("답변 내용을 입력해 주세요.")
+                        else:
+                            _reply_time = dt.datetime.now(dt.timezone.utc).isoformat()
+                            _saved_reply = supabase_request(
+                                "POST", "customer_messages",
+                                payload={"conversation_id": _selected_customer_conversation,
+                                         "sender_type": "admin", "body": _admin_customer_reply.strip()},
+                                prefer="return=representation",
+                            )
+                            _saved_message_id = str((_saved_reply or [{}])[0].get("id") or "")
+                            supabase_request(
+                                "PATCH", "customer_conversations",
+                                params={"id": f"eq.{_selected_customer_conversation}"},
+                                payload={"status": "waiting_customer", "last_message_at": _reply_time,
+                                         "updated_at": _reply_time},
+                                prefer="return=minimal",
+                            )
+                            st.success("답변을 저장했습니다. 고객 홈페이지 대화방에 표시됩니다.")
+                            if _selected_profile.get("notification_kakao_enabled") and _selected_profile.get("phone") and _saved_message_id:
+                                try:
+                                    _alert_result = send_customer_message_alimtalk(
+                                        _selected_profile, _saved_message_id, _admin_customer_reply.strip()
+                                    )
+                                    if _alert_result.get("status") == "accepted":
+                                        supabase_request(
+                                            "PATCH", "customer_messages",
+                                            params={"id": f"eq.{_saved_message_id}"},
+                                            payload={"notification_status": "accepted",
+                                                     "notification_message_id": _alert_result.get("message_id"),
+                                                     "notification_sent_at": dt.datetime.now(dt.timezone.utc).isoformat()},
+                                            prefer="return=minimal",
+                                        )
+                                        st.success("카카오톡 답변 알림톡 발송 요청이 접수됐습니다.")
+                                    elif _alert_result.get("status") == "not_configured":
+                                        st.info("알림톡은 고객 답변 전용 승인 템플릿 ID 설정 후 연결됩니다.")
+                                    else:
+                                        raise RuntimeError(_alert_result.get("message", "알림톡 설정을 확인해 주세요."))
+                                except NHNNotificationUncertain as _notify_error:
+                                    supabase_request(
+                                        "PATCH", "customer_messages",
+                                        params={"id": f"eq.{_saved_message_id}"},
+                                        payload={"notification_status": "unknown",
+                                                 "notification_error": str(_notify_error)[:500]},
+                                        prefer="return=minimal",
+                                    )
+                                    st.warning("홈페이지 답변은 저장됐지만 알림톡 발송 결과가 불확실합니다. 중복 발송 방지를 위해 발송 이력을 확인해야 합니다.")
+                                except Exception as _notify_error:
+                                    supabase_request(
+                                        "PATCH", "customer_messages",
+                                        params={"id": f"eq.{_saved_message_id}"},
+                                        payload={"notification_status": "failed",
+                                                 "notification_error": str(_notify_error)[:500]},
+                                        prefer="return=minimal",
+                                    )
+                                    st.warning(f"홈페이지 답변은 저장됐지만 알림톡 발송에 실패했습니다: {_notify_error}")
+                            st.rerun()
+            except Exception as _customer_inbox_error:
+                st.error(f"회원 고객 상담함을 불러오지 못했습니다: {_customer_inbox_error}")
+    with _tab_catalog:
+        st.divider()
+        st.markdown("## 🧺 통합 품목 관리")
+        st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
+
+        all_catalog = load_catalog()
+        active_catalog = [x for x in all_catalog if x.get("active", True)]
+        # ------------------------------------------------------------
+        # 전 품목 가격 엑셀 일괄 관리
+        # ------------------------------------------------------------
+        with st.expander("📥 전 품목 가격 엑셀 일괄 관리", expanded=False):
+            _manual_history_for_excel = load_manual_price_history()
+            _latest_manual_for_excel = {}
+            for _row in _manual_history_for_excel:
+                _n = str(_row.get("item", "")).strip()
+                _p = price_to_int(_row.get("price"))
+                if not _n or _p is None:
+                    continue
+                _k = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
+                if _n not in _latest_manual_for_excel or _k >= _latest_manual_for_excel[_n][0]:
+                    _latest_manual_for_excel[_n] = (_k, _row)
+            _latest_manual_for_excel = {k: v[1] for k, v in _latest_manual_for_excel.items()}
+
+            _mode_labels = {
+                "market": "시장시세 자동 연동",
+                "manual": "직접 단가 관리",
+                "mixed": "시장시세 + 직접단가 혼합",
+            }
+            _mode_values = {
+                "시장시세 자동 연동": "market",
+                "직접 단가 관리": "manual",
+                "시장시세 + 직접단가 혼합": "mixed",
+                "market": "market",
+                "manual": "manual",
+                "mixed": "mixed",
+            }
+
+            _all_export_rows = []
+            _market_reference_by_id = {}
+            for _entry in active_catalog:
+                _name = str(_entry.get("name", "")).strip()
+                _item_id = str(_entry.get("id", "")).strip()
+                if not _name or not _item_id:
+                    continue
+
+                _mode = _entry.get("price_mode", "market")
+                _manual_now = _latest_manual_for_excel.get(_name)
+                _manual_price = (
+                    price_to_int(_manual_now.get("price"))
+                    if _manual_now and _mode in ("manual", "mixed")
+                    else None
+                )
+                _manual_date = (
+                    str(_manual_now.get("effective_date", ""))
+                    if _manual_now and _manual_price
+                    else dt.date.today().isoformat()
+                )
+
+                # 가락시장 가격은 참고용으로만 내보냅니다. 업로드 단계에서는 절대 수정하지 않습니다.
+                _market_now = None
+                try:
+                    _rep = choose_representative_spec(_name)
+                    _market_now = (
+                        get_price_info(_name, _rep["grade"], _rep["unit"])
+                        if _rep else None
+                    )
+                except Exception:
+                    _market_now = None
+                _market_price = (
+                    price_to_int(_market_now.get("current_price"))
+                    if _market_now else None
+                )
+                _market_reference_by_id[_item_id] = _market_price
+
+                # 혼합관리의 고객 표시가격은 시장시세이며, 직접 입력값은 내부 사입 원가입니다.
+                if _mode in ("market", "mixed"):
+                    _display_price = _market_price
+                else:
+                    _display_price = _manual_price
+
+                _all_export_rows.append({
+                    "품목ID": _item_id,
+                    "품목명": _name,
+                    "카테고리": _entry.get("category") or CATEGORY_MAP.get(_name, CATEGORY_LIST[0]),
+                    "가격관리방식": _mode_labels.get(_mode, "시장시세 자동 연동"),
+                    "가락시장 시세(참고·수정불가)": _market_price if _market_price is not None else "",
+                    "직접 판매가격(원)": _manual_price if _mode == "manual" and _manual_price is not None else "",
+                    "사입 원가(내부관리)(원)": _manual_price if _mode == "mixed" and _manual_price is not None else "",
+                    "가격적용일(YYYY-MM-DD)": _manual_date,
+                    "규격/단위": _entry.get("unit", ""),
+                    "공급처": _entry.get("supplier", ""),
+                    "현재 표시가격(참고·수정불가)": _display_price if _display_price is not None else "",
+                })
+
+            st.caption(
+                "활성 품목을 엑셀로 내려받아 수정할 수 있습니다. 혼합관리 품목은 고객 표시가격에 시장시세, "
+                "사입 원가 열에는 내부 매입단가를 분리해 기록합니다. 사입 원가는 관리자 내부용입니다."
+            )
+            _all_market_count = sum(1 for x in active_catalog if x.get("price_mode", "market") == "market")
+            _all_direct_count = sum(1 for x in active_catalog if x.get("price_mode") == "manual")
+            _all_mixed_count = sum(1 for x in active_catalog if x.get("price_mode") == "mixed")
+            _count_cols = st.columns(4)
+            with _count_cols[0]:
+                st.metric("전체 활성 품목", f"{len(_all_export_rows):,}개")
+            with _count_cols[1]:
+                st.metric("가락시장 자동", f"{_all_market_count:,}개")
+            with _count_cols[2]:
+                st.metric("직접관리", f"{_all_direct_count:,}개")
+            with _count_cols[3]:
+                st.metric("혼합관리", f"{_all_mixed_count:,}개")
+
+            _excel_columns = [
+                "품목ID", "품목명", "카테고리", "가격관리방식",
+                "가락시장 시세(참고·수정불가)", "직접 판매가격(원)",
+                "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)",
+                "규격/단위", "공급처", "현재 표시가격(참고·수정불가)",
+            ]
+            _export_df = pd.DataFrame(_all_export_rows, columns=_excel_columns)
+            _instructions_df = pd.DataFrame([
+                ["전품목가격관리 시트", "현재 등록된 활성 품목을 수정하는 시트입니다. 품목ID와 품목명은 그대로 두고 카테고리·가격관리방식·가격·적용일·규격·공급처를 수정하세요."],
+                ["신규품목등록 시트", "새 품목을 등록하는 시트입니다. 비어 있는 행에 품목명과 카테고리를 입력하세요. 품목ID는 비워 둡니다. 기본 가격관리방식은 직접 단가 관리입니다."],
+                ["신규 입력 행", "신규품목등록 시트에는 빈 입력 행 20개가 제공됩니다. 더 많은 품목을 등록하려면 마지막 행을 복사해 추가하세요."],
+                ["전체 품목", "엑셀에서 일부 기존 품목 행을 삭제하고 올려도 빠진 품목은 앱에서 삭제되거나 변경되지 않습니다."],
+                ["수정 금지", "기존 품목을 수정할 때 품목ID와 품목명은 식별용이므로 바꾸지 마세요. 신규 품목은 품목ID를 비워 둡니다."],
+                ["가락시장 시세", "가락시장 시세(참고·수정불가) 및 현재 표시가격(참고·수정불가)은 읽기 전용입니다. 입력값을 바꿔도 공식 시장가격은 변경되지 않습니다."],
+                ["가격관리방식", "시장시세 자동 연동 / 직접 단가 관리 / 시장시세 + 직접단가 혼합 중 하나를 선택하세요."],
+                ["가격 선택 기준", "고객 판매가격을 직접 지정하려면 직접 단가 관리, 가락시장 시세와 우리 업체 사입 원가를 함께 보려면 혼합관리를 선택하세요."],
+                ["직접 판매가격(원)", "직접 단가 관리 품목에서 고객에게 보여줄 판매 기준가격입니다. 혼합관리 품목에는 입력하지 마세요."],
+                ["사입 원가(내부관리)(원)", "혼합관리 품목의 우리 업체 사입 원가입니다. 관리자 내부용이며 고객 화면·장바구니·견적 요청에는 노출되지 않습니다."],
+                ["혼합관리 표시가격", "혼합관리 품목은 고객에게 가락시장 참고 시세를 표시하고, 직접 입력한 사입 원가는 관리자만 확인합니다."],
+                ["가격적용일", "직접 판매가격 또는 사입 원가를 새로 입력할 때 적용할 날짜입니다. YYYY-MM-DD 형식으로 입력하세요."],
+                ["카테고리 / 규격 / 공급처", "필요에 따라 수정할 수 있습니다. 카테고리는 앱에 등록된 목록 중 하나여야 합니다."],
+                ["구형 엑셀 호환", "사입 원가 열이 없는 이전 엑셀도 업로드할 수 있습니다. 혼합관리 행의 기존 직접관리 가격 값은 사입 원가로 읽습니다."],
+                ["일괄 반영", "업로드 후 검증 결과와 미리보기를 확인하고 '검증된 전 품목 정보 일괄 반영'을 눌러야 저장됩니다."],
+            ], columns=["항목", "작성 안내"])
+            _new_product_template_rows = [
+                {
+                    "품목ID": "",
+                    "품목명": "",
+                    "카테고리": CATEGORY_LIST[0],
+                    "가격관리방식": "직접 단가 관리",
+                    "가락시장 시세(참고·수정불가)": "",
+                    "직접 판매가격(원)": "",
+                    "사입 원가(내부관리)(원)": "",
+                    "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
+                    "규격/단위": "",
+                    "공급처": "",
+                    "현재 표시가격(참고·수정불가)": "",
+                }
+                for _ in range(20)
+            ]
+            _new_products_df = pd.DataFrame(
+                _new_product_template_rows,
+                columns=_excel_columns,
+            )
+
+            _excel_buffer = io.BytesIO()
+            with pd.ExcelWriter(_excel_buffer, engine="openpyxl") as _writer:
+                _export_df.to_excel(_writer, index=False, sheet_name="전품목가격관리")
+                _new_products_df.to_excel(_writer, index=False, sheet_name="신규품목등록")
+                _instructions_df.to_excel(_writer, index=False, sheet_name="작성안내")
+                _ws = _writer.sheets["전품목가격관리"]
+                _new_ws = _writer.sheets["신규품목등록"]
+                _ws.freeze_panes = "A2"
+                _ws.auto_filter.ref = _ws.dimensions
+                from openpyxl.styles import Font, PatternFill, Alignment
+                from openpyxl.worksheet.datavalidation import DataValidation
+                for _cell in _ws[1]:
+                    _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
+                    _cell.fill = PatternFill("solid", fgColor="24476B")
+                    _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                _ws.row_dimensions[1].height = 34
+                for _sheet in (_ws, _new_ws):
+                    _sheet.freeze_panes = "A2"
+                    _sheet.auto_filter.ref = _sheet.dimensions
+                    for _cell in _sheet[1]:
+                        _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
+                        _cell.fill = PatternFill("solid", fgColor="24476B")
+                        _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                    _sheet.row_dimensions[1].height = 34
+                    # 각 워크시트에는 별도의 DataValidation 객체를 생성해야 범위가 서로 섞이지 않습니다.
+                    _category_dv = DataValidation(
+                        type="list",
+                        formula1='"' + ",".join(CATEGORY_LIST) + '"',
+                        allow_blank=False,
+                    )
+                    _category_dv.error = "목록에서 카테고리를 선택해 주세요."
+                    _category_dv.errorTitle = "카테고리 입력 오류"
+                    _category_dv.showErrorMessage = True
+                    _mode_dv = DataValidation(
+                        type="list",
+                        formula1='"시장시세 자동 연동,직접 단가 관리,시장시세 + 직접단가 혼합"',
+                        allow_blank=False,
+                    )
+                    _mode_dv.error = "목록에서 가격관리방식을 선택해 주세요."
+                    _mode_dv.errorTitle = "가격관리방식 입력 오류"
+                    _mode_dv.showErrorMessage = True
+                    _price_dv = DataValidation(
+                        type="decimal",
+                        operator="greaterThanOrEqual",
+                        formula1="0",
+                        allow_blank=True,
+                    )
+                    _price_dv.error = "0 이상의 숫자를 입력해 주세요."
+                    _price_dv.errorTitle = "가격 입력 오류"
+                    _price_dv.showErrorMessage = True
+                    _sheet.add_data_validation(_category_dv)
+                    _sheet.add_data_validation(_mode_dv)
+                    _sheet.add_data_validation(_price_dv)
+                    _sheet_last_row = max(200, _sheet.max_row)
+                    _category_dv.add(f"C2:C{_sheet_last_row}")
+                    _mode_dv.add(f"D2:D{_sheet_last_row}")
+                    _price_dv.add(f"F2:G{_sheet_last_row}")
+                    for _col_cells in _sheet.columns:
+                        _letter = _col_cells[0].column_letter
+                        _header = str(_col_cells[0].value or "")
+                        _max_len = max((len(str(c.value or "")) for c in _col_cells), default=10)
+                        _sheet.column_dimensions[_letter].width = min(max(_max_len + 3, 14), 34)
+                        if "참고·수정불가" in _header:
+                            for _cell in _col_cells[1:]:
+                                _cell.fill = PatternFill("solid", fgColor="EEF1F4")
+                        elif _header in ("직접 판매가격(원)", "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
+                            for _cell in _col_cells[1:]:
+                                _cell.fill = PatternFill("solid", fgColor="FFF5D6")
+                    for _row_num in range(2, _sheet_last_row + 1):
+                        _sheet.cell(_row_num, 5).number_format = '#,##0"원"'
+                        _sheet.cell(_row_num, 6).number_format = '#,##0'
+                        _sheet.cell(_row_num, 7).number_format = '#,##0'
+                        _sheet.cell(_row_num, 11).number_format = '#,##0"원"'
+                        _sheet.cell(_row_num, 8).number_format = "yyyy-mm-dd"
+                _ws2 = _writer.sheets["작성안내"]
+                _ws2.column_dimensions["A"].width = 24
+                _ws2.column_dimensions["B"].width = 105
+                for _cell in _ws2[1]:
+                    _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
+                    _cell.fill = PatternFill("solid", fgColor="24476B")
+                for _row in _ws2.iter_rows(min_row=2):
+                    _row[1].alignment = Alignment(wrap_text=True, vertical="top")
+
+            st.download_button(
+                "📥 전 품목 가격 엑셀 다운로드",
+                data=_excel_buffer.getvalue(),
+                file_name=f"전품목가격관리_{dt.date.today().strftime('%Y%m%d')}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                disabled=not _all_export_rows,
+                key="all_product_price_excel_download",
+            )
+
+            _uploaded_excel = st.file_uploader(
+                "가공한 전 품목 엑셀 파일 업로드",
+                type=["xlsx"],
+                key="all_product_price_excel_upload",
+                help="'전품목가격관리' 시트는 기존 품목 수정용, '신규품목등록' 시트는 새 품목 등록용입니다.",
+            )
+            if _uploaded_excel is not None:
+                try:
+                    _excel_file = pd.ExcelFile(_uploaded_excel)
+                    if "전품목가격관리" not in _excel_file.sheet_names:
+                        st.error("엑셀에 '전품목가격관리' 시트가 없습니다.")
+                        _upload_df = pd.DataFrame(columns=_excel_columns)
+                    else:
+                        _upload_frames = []
+                        for _sheet_name in ("전품목가격관리", "신규품목등록"):
+                            if _sheet_name in _excel_file.sheet_names:
+                                _sheet_df = pd.read_excel(
+                                    _excel_file,
+                                    sheet_name=_sheet_name,
+                                    dtype={"품목ID": str, "품목명": str},
+                                )
+                                _sheet_df["_원본시트"] = _sheet_name
+                                _sheet_df["_원본행"] = [int(x) + 2 for x in _sheet_df.index]
+                                _upload_frames.append(_sheet_df)
+                        _upload_df = (
+                            pd.concat(_upload_frames, ignore_index=True, sort=False)
+                            if _upload_frames else pd.DataFrame(columns=_excel_columns)
+                        )
+                    # 구형 엑셀의 '직접관리 가격' 열을 새 '직접 판매가격' 열로 호환합니다.
+                    _direct_sale_column = "직접 판매가격(원)"
+                    _legacy_direct_column = "직접관리 가격(원)"
+                    _legacy_direct_layout = (
+                        _direct_sale_column not in _upload_df.columns
+                        and _legacy_direct_column in _upload_df.columns
+                    )
+                    if _direct_sale_column not in _upload_df.columns:
+                        _upload_df[_direct_sale_column] = (
+                            _upload_df[_legacy_direct_column]
+                            if _legacy_direct_column in _upload_df.columns else ""
+                        )
+                    elif _legacy_direct_column in _upload_df.columns:
+                        _new_direct_values = _upload_df[_direct_sale_column]
+                        _legacy_direct_values = _upload_df[_legacy_direct_column]
+                        _upload_df[_direct_sale_column] = _new_direct_values.where(
+                            _new_direct_values.notna()
+                            & _new_direct_values.astype(str).str.strip().ne(""),
+                            _legacy_direct_values,
+                        )
+
+                    # 구형 엑셀에는 내부 사입 원가 열이 없으므로 빈 열을 추가해 호환합니다.
+                    _purchase_cost_column = "사입 원가(내부관리)(원)"
+                    if _purchase_cost_column not in _upload_df.columns:
+                        _upload_df[_purchase_cost_column] = ""
+                    _required_cols = set(_excel_columns)
+                    _missing_cols = sorted(_required_cols - set(_upload_df.columns))
+                    if _missing_cols:
+                        st.error("엑셀 필수 열이 없습니다: " + ", ".join(_missing_cols))
+                    else:
+                        _catalog_by_id = {
+                            str(x.get("id", "")).strip(): x
+                            for x in all_catalog if x.get("id") and x.get("active", True)
+                        }
+                        _validated = []
+                        _errors = []
+                        _seen_ids = set()
+                        # 품목명 중복은 전체 내용을 비교한 뒤, 완전히 같은 중복만 안전하게 통합합니다.
+                        _seen_names = {}
+                        _duplicate_catalog_ids_to_deactivate = []
+                        _catalog_by_name_all = {
+                            str(x.get("name", "")).strip().casefold(): x
+                            for x in all_catalog if x.get("name")
+                        }
+
+                        def _excel_text(value):
+                            return "" if pd.isna(value) else str(value).strip()
+
+                        for _idx, _excel_row in _upload_df.iterrows():
+                            _excel_line = int(_excel_row.get("_원본행", int(_idx) + 2))
+                            _sheet_label = _excel_text(_excel_row.get("_원본시트", "전품목가격관리"))
+                            _row_label = f"{_sheet_label} {_excel_line}행"
+                            _item_id = _excel_text(_excel_row.get("품목ID", ""))
+                            _item_name = _excel_text(_excel_row.get("품목명", ""))
+                            if not _item_id and not _item_name:
+                                continue
+                            if not _item_name:
+                                _errors.append(f"{_row_label}: 품목명이 비어 있습니다.")
+                                continue
+
+                            _is_new = not _item_id or _item_id.lower() == "nan"
+                            if _is_new:
+                                _existing_name = _catalog_by_name_all.get(_item_name.casefold())
+                                if _existing_name is not None:
+                                    if _existing_name.get("active", True):
+                                        # 신규 시트에 적은 품목명이 이미 활성 카탈로그에 있으면
+                                        # 중복 생성하지 않고 해당 기존 품목을 수정 대상으로 자동 전환합니다.
+                                        _target_id = str(_existing_name.get("id", "")).strip()
+                                        if not _target_id:
+                                            _errors.append(
+                                                f"{_row_label}: {_item_name}의 기존 품목ID를 확인할 수 없습니다."
+                                            )
+                                            continue
+                                        _is_new = False
+                                    else:
+                                        _errors.append(
+                                            f"{_row_label}: {_item_name}은(는) 삭제된 이력이 있는 품목입니다. "
+                                            "신규 등록 대신 삭제 품목 복구 메뉴를 이용하세요."
+                                        )
+                                        continue
+                                else:
+                                    _target_id = str(uuid.uuid4())
+                            else:
+                                _target = _catalog_by_id.get(_item_id)
+                                if _target is None:
+                                    _errors.append(f"{_row_label}: 등록된 활성 품목ID를 찾을 수 없습니다 ({_item_name}).")
+                                    continue
+                                if str(_target.get("name", "")).strip() != _item_name:
+                                    _errors.append(f"{_row_label}: 품목ID와 품목명이 일치하지 않습니다 ({_item_id}: {_item_name}).")
+                                    continue
+                                if _item_id in _seen_ids:
+                                    _errors.append(f"{_row_label}: 같은 기존 품목이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
+                                    continue
+                                _target_id = _item_id
+                                _seen_ids.add(_item_id)
+
+                            _category = _excel_text(_excel_row.get("카테고리", ""))
+                            if _category not in CATEGORY_LIST:
+                                _errors.append(f"{_row_label}: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
+                                continue
+
+                            _mode_label = _excel_text(_excel_row.get("가격관리방식", ""))
+                            _mode = _mode_values.get(_mode_label)
+                            if _mode not in ("market", "manual", "mixed"):
+                                _errors.append(f"{_row_label}: 가격관리방식이 올바르지 않습니다 ({_item_name}: {_mode_label}).")
+                                continue
+
+                            # 직접 판매가격 이력과 혼합관리 사입 원가 이력이 서로 바뀌어 해석되지 않도록 보호합니다.
+                            _existing_catalog_row = _catalog_by_id.get(_target_id)
+                            _previous_mode = (
+                                _existing_catalog_row.get("price_mode", "market")
+                                if _existing_catalog_row else "market"
+                            )
+                            if (
+                                _previous_mode != _mode
+                                and (_previous_mode in ("manual", "mixed") or _mode in ("manual", "mixed"))
+                                and any(
+                                    str(_history_row.get("item", "")).strip().casefold() == _item_name.casefold()
+                                    for _history_row in _manual_history_for_excel
+                                )
+                            ):
+                                _errors.append(
+                                    f"{_row_label}: {_item_name}은 기존 직접가격 또는 사입 원가 이력이 있어 "
+                                    "가격관리방식을 변경하면 이력의 의미가 바뀔 수 있습니다. "
+                                    "기존 이력을 보존하기 위해 이력이 있는 품목의 가격관리방식 변경은 차단했습니다."
+                                )
+                                continue
+
+                            _unit = _excel_text(_excel_row.get("규격/단위", ""))
+                            _supplier = _excel_text(_excel_row.get("공급처", ""))
+
+                            def _parse_excel_price(_raw_value, _label):
+                                if pd.isna(_raw_value) or _excel_text(_raw_value) == "":
+                                    return 0
+                                _value_text = str(_raw_value).replace(",", "").replace("원", "").strip()
+                                _value_number = float(_value_text)
+                                if not _value_number.is_integer() or _value_number < 0:
+                                    raise ValueError(f"{_label}은 0 이상의 정수여야 합니다.")
+                                return int(_value_number)
+
+                            try:
+                                _direct_price = _parse_excel_price(
+                                    _excel_row.get("직접 판매가격(원)", 0),
+                                    "직접 판매가격",
+                                )
+                                _purchase_cost = _parse_excel_price(
+                                    _excel_row.get("사입 원가(내부관리)(원)", 0),
+                                    "사입 원가",
+                                )
+
+                                if _mode == "manual":
+                                    if _purchase_cost > 0:
+                                        raise ValueError("직접 단가 관리 품목에는 사입 원가 열을 입력하지 마세요.")
+                                    _price = _direct_price
+                                elif _mode == "mixed":
+                                    if _purchase_cost > 0:
+                                        if _direct_price > 0 and _direct_price != _purchase_cost:
+                                            raise ValueError(
+                                                "혼합관리 품목은 사입 원가 열만 입력해 주세요. "
+                                                "직접 판매가격 열과 값이 다릅니다."
+                                            )
+                                        _price = _purchase_cost
+                                    elif _legacy_direct_layout:
+                                        # 구형 엑셀의 기존 직접관리 가격 값만 사입 원가로 호환합니다.
+                                        _price = _direct_price
+                                    else:
+                                        if _direct_price > 0:
+                                            raise ValueError(
+                                                "혼합관리 품목은 직접 판매가격 열이 아니라 "
+                                                "사입 원가(내부관리) 열에 입력해 주세요."
+                                            )
+                                        _price = 0
+                                else:
+                                    if _direct_price > 0 or _purchase_cost > 0:
+                                        raise ValueError("시장시세 자동 연동 품목에는 직접 판매가격이나 사입 원가를 입력하지 마세요.")
+                                    _price = 0
+                            except Exception as _price_error:
+                                _errors.append(f"{_row_label}: {_item_name} 가격 입력 확인: {_price_error}")
+                                continue
+
+                            _raw_date = _excel_row.get("가격적용일(YYYY-MM-DD)", "")
+                            try:
+                                if pd.isna(_raw_date) or _excel_text(_raw_date) == "":
+                                    _price_date = dt.date.today()
+                                else:
+                                    _price_date = pd.to_datetime(_raw_date, errors="raise").date()
+                            except Exception:
+                                _errors.append(f"{_row_label}: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
+                                continue
+
+                            # 동일 품목명의 여러 행이 있으면 편집 가능한 값 전체를 비교합니다.
+                            # 완전히 같은 행만 첫 번째 항목으로 통합하고, 값이 다르면 자동 병합하지 않습니다.
+                            _name_key = _item_name.casefold()
+                            _row_signature = (
+                                _category.casefold(),
+                                _mode,
+                                _price,
+                                _price_date.isoformat(),
+                                _unit.casefold(),
+                                _supplier.casefold(),
+                            )
+                            _previous_name_row = _seen_names.get(_name_key)
+                            if _previous_name_row is not None:
+                                if _previous_name_row["signature"] != _row_signature:
+                                    _errors.append(
+                                        f"{_row_label}: {_item_name}이(가) 중복되어 있지만 "
+                                        "카테고리·가격관리방식·판매가격/사입 원가·적용일·규격·공급처 값이 서로 다릅니다. "
+                                        "내용이 다른 중복은 자동 통합하지 않았습니다."
+                                    )
+                                    continue
+                                if _previous_name_row["target_id"] != _target_id:
+                                    _duplicate_catalog_ids_to_deactivate.append(_target_id)
+                                continue
+
+                            _seen_names[_name_key] = {
+                                "signature": _row_signature,
+                                "target_id": _target_id,
+                            }
+                            _validated.append({
+                                "target_id": _target_id,
+                                "is_new": _is_new,
+                                "name": _item_name,
+                                "category": _category,
+                                "unit": _unit,
+                                "supplier": _supplier,
+                                "mode": _mode,
+                                "price": _price,
+                                "price_date": _price_date,
+                            })
+
+                        if not _validated and not _errors:
+                            st.warning("엑셀에 반영할 품목 행이 없습니다.")
+                        elif _errors:
+                            st.error("업로드 검증에서 오류가 발견됐습니다. 아무 내용도 저장하지 않았습니다.")
+                            for _err in _errors[:30]:
+                                st.write("• " + _err)
+                        else:
+                            _duplicate_ids_to_deactivate = sorted(set(_duplicate_catalog_ids_to_deactivate))
+                            if _duplicate_ids_to_deactivate:
+                                st.info(
+                                    f"동일한 정보로 중복 등록된 품목 {len(_duplicate_ids_to_deactivate)}개는 "
+                                    "기존 이력을 보존한 채 중복 항목만 비활성화하고 하나로 통합합니다."
+                                )
+                            _preview_rows = []
+                            for _item in _validated:
+                                _preview_rows.append({
+                                    "작업": "신규 등록" if _item["is_new"] else "기존 수정",
+                                    "품목": _item["name"],
+                                    "카테고리": _item["category"],
+                                    "가격관리방식": _mode_labels[_item["mode"]],
+                                    "직접 판매가격": (
+                                        format_price(_item["price"])
+                                        if _item["mode"] == "manual" and _item["price"] > 0
+                                        else ("해당 없음" if _item["mode"] != "manual" else "가격 미입력 / 기존 이력 유지")
+                                    ),
+                                    "사입 원가(내부관리)": (
+                                        format_price(_item["price"])
+                                        if _item["mode"] == "mixed" and _item["price"] > 0
+                                        else ("해당 없음" if _item["mode"] != "mixed" else "원가 미입력 / 기존 이력 유지")
+                                    ),
+                                    "적용일": _item["price_date"].isoformat(),
+                                    "규격": _item["unit"],
+                                    "공급처": _item["supplier"],
+                                })
+                            st.success(
+                                f"검증 완료: 신규 등록 {sum(1 for x in _validated if x['is_new'])}개, "
+                                f"기존 수정 {sum(1 for x in _validated if not x['is_new'])}개. "
+                                "가락시장 자동 시세 원본은 변경하지 않습니다."
+                            )
+                            st.caption("엑셀에서 삭제한 행이나 포함하지 않은 품목은 기존 정보 그대로 유지됩니다.")
+                            st.dataframe(pd.DataFrame(_preview_rows), use_container_width=True, hide_index=True)
+
+                            if st.button(
+                                "검증된 전 품목 정보 일괄 반영",
+                                type="primary",
+                                key="apply_all_product_price_excel",
+                            ):
+                                _updated_catalog = [dict(x) for x in all_catalog]
+                                # 동일 정보 중복 레코드는 물리 삭제하지 않고 비활성화해 기존 이력을 보존합니다.
+                                _duplicate_deactivated_count = 0
+                                _duplicate_ids_set = set(_duplicate_ids_to_deactivate)
+                                _duplicate_updated_at = dt.datetime.now().isoformat(timespec="seconds")
+                                for _duplicate_entry in _updated_catalog:
+                                    if (
+                                        str(_duplicate_entry.get("id", "")) in _duplicate_ids_set
+                                        and _duplicate_entry.get("active", True)
+                                    ):
+                                        _duplicate_entry["active"] = False
+                                        _duplicate_entry["deleted_at"] = _duplicate_updated_at
+                                        _duplicate_deactivated_count += 1
+                                _updated_by_id = {
+                                    str(x.get("id", "")): x for x in _updated_catalog
+                                }
+                                _new_history = list(_manual_history_for_excel)
+                                _history_keys = {
+                                    (
+                                        str(x.get("item", "")),
+                                        str(x.get("effective_date", "")),
+                                        price_to_int(x.get("price")),
+                                    )
+                                    for x in _new_history
+                                }
+                                _price_added = 0
+                                _new_product_count = 0
+                                _updated_product_count = 0
+                                _now_text = dt.datetime.now().isoformat(timespec="seconds")
+
+                                for _item in _validated:
+                                    _target = _updated_by_id.get(_item["target_id"])
+                                    if _item["is_new"]:
+                                        _target = {
+                                            "id": _item["target_id"],
+                                            "name": _item["name"],
+                                            "created_at": _now_text,
+                                            "active": True,
+                                        }
+                                        _updated_catalog.append(_target)
+                                        _updated_by_id[_item["target_id"]] = _target
+                                        _new_product_count += 1
+                                    elif _target is None:
+                                        continue
+                                    else:
+                                        _updated_product_count += 1
+                                    _target.update({
+                                        "category": _item["category"],
+                                        "unit": _item["unit"],
+                                        "supplier": _item["supplier"],
+                                        "price_mode": _item["mode"],
+                                        "updated_at": _now_text,
+                                    })
+
+                                    if _item["price"] > 0:
+                                        _key = (
+                                            _item["name"],
+                                            _item["price_date"].isoformat(),
+                                            _item["price"],
+                                        )
+                                        if _key not in _history_keys:
+                                            _new_history.append({
+                                                "id": str(uuid.uuid4()),
+                                                "item": _item["name"],
+                                                "price": _item["price"],
+                                                "unit": _item["unit"],
+                                                "effective_date": _item["price_date"].isoformat(),
+                                                "supplier": _item["supplier"],
+                                                "saved_at": _now_text,
+                                            })
+                                            _history_keys.add(_key)
+                                            _price_added += 1
+
+                                _saved_history = (
+                                    save_manual_price_history(_new_history)
+                                    if _price_added else True
+                                )
+                                _saved_catalog = (
+                                    save_catalog(_updated_catalog)
+                                    if _saved_history else False
+                                )
+                                if _saved_history and _saved_catalog:
+                                    st.success(
+                                        f"일괄 반영 완료: 신규 품목 {_new_product_count}개 등록, "
+                                        f"기존 품목 {_updated_product_count}개 수정, "
+                                        f"중복 품목 {_duplicate_deactivated_count}개 통합, "
+                                        f"신규 판매가격/사입 원가 이력 {_price_added}건 추가. "
+                                        "중복 품목의 기존 이력은 보존했고 가락시장 자동 시세 원본은 변경하지 않았습니다."
+                                    )
+                                    st.rerun()
+                                else:
+                                    st.error("저장 중 오류가 발생했습니다. 저장 상태를 관리자 화면에서 확인해 주세요.")
+                except Exception as exc:
+                    st.error(f"엑셀 파일을 읽는 중 오류가 발생했습니다: {exc}")
+        with st.expander("➕ 새 품목 등록", expanded=False):
+            with st.form("unified_new_product_form"):
+                new_name = st.text_input("품목명", placeholder="예: 대란, 특란, 깐마늘")
+                new_category = st.selectbox("카테고리", CATEGORY_LIST, key="unified_new_category")
+                new_mode_label = st.selectbox("가격 관리 방식", ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"], key="unified_new_mode")
+                new_mode = {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[new_mode_label]
+                new_unit = st.text_input("규격 / 단위", placeholder="예: 5판=1묶음, 10kg, 1박스")
+                new_supplier = st.text_input("공급처 (선택)")
+                _new_price_label = (
+                    "초기 사입 원가 (내부관리, 선택)" if new_mode == "mixed"
+                    else "초기 판매 기준가격 (선택)" if new_mode == "manual"
+                    else "시장시세 자동 연동 품목은 가격을 입력하지 않습니다."
+                )
+                new_price = st.number_input(
+                    _new_price_label,
+                    min_value=0,
+                    step=100,
+                    key="unified_new_price",
+                    disabled=(new_mode == "market"),
+                )
+                new_price_date = st.date_input("가격 / 원가 적용일", value=dt.date.today(), key="unified_new_price_date")
+                create_product = st.form_submit_button("품목 등록", use_container_width=True)
+            if create_product:
+                clean_name = new_name.strip()
+                if not clean_name:
+                    st.warning("품목명을 입력해 주세요.")
+                elif any(x.get("name", "").casefold() == clean_name.casefold() and x.get("active", True) for x in all_catalog):
+                    st.warning("같은 이름의 활성 품목이 이미 있습니다. 기존 품목을 복구하거나 수정해 주세요.")
+                else:
+                    # 과거에 삭제된 동일 이름 품목이 있으면 해당 레코드를 복구해 ID와 이력을 유지합니다.
+                    deleted_match = next((x for x in all_catalog if x.get("name", "").casefold() == clean_name.casefold() and not x.get("active", True)), None)
+                    if deleted_match:
+                        deleted_match.update({"name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "active": True, "deleted_at": ""})
+                    else:
+                        all_catalog.append({"id": str(uuid.uuid4()), "name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds"), "active": True})
+                    save_catalog(all_catalog)
+                    if new_price > 0 and new_mode in ("manual", "mixed"):
+                        # manual은 고객용 판매 기준가격, mixed는 관리자 전용 사입 원가로 같은 이력 저장소에 분리 관리합니다.
+                        add_manual_price(clean_name, int(new_price), new_unit.strip(), new_price_date, new_supplier.strip())
+                    st.success(f"{clean_name} 품목을 등록했습니다.")
+                    st.rerun()
+
+        if active_catalog:
+            display_rows = []
+            _admin_manual_latest = {}
+            if any(x.get("price_mode") in ("manual", "mixed") for x in active_catalog):
+                for _row in load_manual_price_history():
+                    _name = _row.get("item", "")
+                    _price = price_to_int(_row.get("price"))
+                    if not _name or _price is None:
+                        continue
+                    _old = _admin_manual_latest.get(_name)
+                    _sort_key = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
+                    if _old is None or _sort_key >= _old[0]:
+                        _admin_manual_latest[_name] = (_sort_key, _row)
+                _admin_manual_latest = {name: pair[1] for name, pair in _admin_manual_latest.items()}
+            for entry in active_catalog:
+                _entry_mode = entry.get("price_mode", "market")
+                current = (
+                    _admin_manual_latest.get(entry.get("name", ""))
+                    if _entry_mode in ("manual", "mixed") else None
+                )
+                _customer_price = None
+                if _entry_mode in ("market", "mixed"):
+                    _entry_rep = choose_representative_spec(entry.get("name", ""))
+                    _entry_market_info = (
+                        get_price_info(entry.get("name", ""), _entry_rep["grade"], _entry_rep["unit"])
+                        if _entry_rep else None
+                    )
+                    _customer_price = (
+                        price_to_int(_entry_market_info.get("current_price"))
+                        if _entry_market_info else None
+                    )
+                elif _entry_mode == "manual" and current:
+                    _customer_price = price_to_int(current.get("price"))
+
+                display_rows.append({
+                    "품목": entry.get("name", ""),
+                    "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
+                    "카테고리": entry.get("category", ""),
+                    "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(_entry_mode, _entry_mode),
+                    "규격": entry.get("unit", ""),
+                    "공급처": entry.get("supplier", ""),
+                    "고객 표시가격": format_price(_customer_price) if _customer_price else "시세 미확인 / 미등록",
+                    "사입 원가(내부관리)": (
+                        format_price(current.get("price"))
+                        if _entry_mode == "mixed" and current else "—"
+                    ),
+                })
+            st.dataframe(pd.DataFrame(display_rows), use_container_width=True, hide_index=True)
+
+            product_names = [x.get("name", "") for x in active_catalog]
+            selected_manage_name = st.selectbox("수정 또는 삭제할 품목", product_names, key="unified_manage_product")
+            selected_entry = next((x for x in active_catalog if x.get("name") == selected_manage_name), None)
+            if selected_entry:
+                # 품목별 고유 위젯 키를 사용해 드롭다운 선택을 바꾸면 해당 품목의 값이 즉시 로드됩니다.
+                edit_id = str(selected_entry.get("id") or selected_entry.get("name", "item"))
+                edit_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", edit_id)
+                with st.expander("✏️ 선택 품목 정보 수정", expanded=True):
+                    with st.form(f"unified_edit_product_form_{edit_key}"):
+                        edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key=f"edit_product_name_{edit_key}")
+                        category_index = CATEGORY_LIST.index(selected_entry.get("category")) if selected_entry.get("category") in CATEGORY_LIST else 0
+                        edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key=f"edit_product_category_{edit_key}")
+                        mode_values = ["market", "manual", "mixed"]
+                        mode_labels = ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"]
+                        current_mode_index = mode_values.index(selected_entry.get("price_mode", "market")) if selected_entry.get("price_mode", "market") in mode_values else 0
+                        edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key=f"edit_product_mode_{edit_key}")
+                        edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key=f"edit_product_unit_{edit_key}")
+                        edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key=f"edit_product_supplier_{edit_key}")
+                        save_product_edit = st.form_submit_button("수정 내용 저장", use_container_width=True)
+                    if save_product_edit:
+                        clean_new_name = edited_name.strip()
+                        if not clean_new_name:
+                            st.warning("품목명을 비워둘 수 없습니다.")
+                        elif any(x.get("id") != selected_entry.get("id") and x.get("active", True) and x.get("name", "").casefold() == clean_new_name.casefold() for x in all_catalog):
+                            st.warning("이미 같은 이름의 품목이 있습니다.")
+                        else:
+                            old_name = selected_entry.get("name", "")
+                            _old_edit_mode = selected_entry.get("price_mode", "market")
+                            _new_edit_mode = {
+                                "시장시세 자동 연동":"market",
+                                "직접 단가 관리":"manual",
+                                "시장시세 + 직접단가 혼합":"mixed",
+                            }[edited_mode_label]
+                            _has_existing_price_history = any(
+                                str(_history_row.get("item", "")).strip().casefold() == old_name.casefold()
+                                for _history_row in load_manual_price_history()
+                            )
+                            if (
+                                _has_existing_price_history
+                                and _old_edit_mode != _new_edit_mode
+                                and (_old_edit_mode in ("manual", "mixed") or _new_edit_mode in ("manual", "mixed"))
+                            ):
+                                st.error(
+                                    "기존 직접가격 또는 사입 원가 이력이 있어 가격관리방식을 변경하면 "
+                                    "이력의 의미가 바뀔 수 있습니다. 기존 이력을 보존하기 위해 변경을 차단했습니다."
+                                )
+                            else:
+                                selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": _new_edit_mode, "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
+                                if old_name != clean_new_name:
+                                    # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
+                                    history = load_manual_price_history()
+                                    for row in history:
+                                        if row.get("item") == old_name:
+                                            row["item"] = clean_new_name
+                                    save_manual_price_history(history)
+                                    rename_purchase_item(old_name, clean_new_name)
+                                save_catalog(all_catalog)
+                                st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
+                                st.rerun()
+
+                st.warning("삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.")
+                confirm_delete = st.checkbox(f"'{selected_manage_name}' 품목을 삭제하겠습니다.", key="confirm_unified_delete")
+                if st.button("선택 품목 삭제", type="secondary", disabled=not confirm_delete, key="unified_delete_button"):
+                    for row in all_catalog:
+                        if row.get("id") == selected_entry.get("id"):
+                            row["active"] = False
+                            row["deleted_at"] = dt.datetime.now().isoformat(timespec="seconds")
+                    save_catalog(all_catalog)
+                    st.success(f"{selected_manage_name} 품목을 삭제 처리했습니다. 이력은 보존됩니다.")
+                    st.rerun()
+
+        deleted_catalog = [x for x in all_catalog if not x.get("active", True)]
+        if deleted_catalog:
+            with st.expander(f"♻️ 삭제한 품목 복구 ({len(deleted_catalog)}개)", expanded=False):
+                restore_name = st.selectbox("복구할 품목", [x.get("name", "") for x in deleted_catalog], key="restore_product_select")
+                if st.button("선택 품목 복구", key="restore_product_button"):
+                    target = next((x for x in all_catalog if x.get("name") == restore_name and not x.get("active", True)), None)
+                    if target:
+                        target["active"] = True
+                        target.pop("deleted_at", None)
+                        save_catalog(all_catalog)
+                        st.success(f"{restore_name} 품목을 복구했습니다.")
+                        st.rerun()
+    with _tab_data:
+        if update_status.get("errors"):
+            with st.expander("자동 업데이트 일부 오류 기록 보기"):
+                for err in update_status.get("errors", [])[:8]:
+                    st.write("- " + str(err))
+        with st.expander("데이터 품질 점검 결과"):
+            st.write(f"- 유효 가격 행: {quality_rows:,}건")
+            st.write(f"- 품목 수: {quality_items:,}개 / 실제 경매일 수: {quality_dates:,}일")
+            st.write(f"- 중복 후보 행: {quality_duplicate_rows:,}건")
+            st.write(f"- 0원·음수 가격: {quality_invalid_prices:,}건")
+            st.write("- 시장 구분: 가락시장 전용 (화면 로딩 시 재검사)")
+            st.write(f"- 조회 성공/실패: {query_success_days}/{query_failed_days}일")
+            if update_status.get("validation"):
+                st.write("- 자동 수집 검증: " + str(update_status["validation"]))
+    st.stop()
 
 
 # ============================================================
@@ -5748,22 +6607,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown(_brandbar_html(), unsafe_allow_html=True)
-_page_labels = [("brand", "오늘장 소개"), ("market", "농산물 시세"), ("order", "주문 · 견적")]
-_nav_cols = st.columns(3, gap="small")
-for _col, (_page_key, _page_label) in zip(_nav_cols, _page_labels):
-    with _col:
-        if st.button(
-            _page_label,
-            key=f"todayjang_nav_{_page_key}",
-            type="primary" if st.session_state.site_page == _page_key else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state.site_page = _page_key
-            st.session_state.show_purchase_dashboard = False
-            st.session_state.selected_item = None
-            st.session_state.show_quote_cart = False
-            st.rerun()
+_render_site_nav()
 
 _apply_tj_design()
 
@@ -6667,837 +7511,4 @@ with st.container(key="produce_section"):
         
         
 
-
-
-# ============================================================
-# 통합 품목 관리 (기본 품목 + 직접 등록 품목)
-# ============================================================
-if ADMIN_MODE:
-    st.divider()
-    st.markdown("## 🧺 통합 품목 관리")
-    st.caption("기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.")
-
-all_catalog = load_catalog()
-active_catalog = [x for x in all_catalog if x.get("active", True)]
-
-if ADMIN_MODE:
-    # ------------------------------------------------------------
-    # 전 품목 가격 엑셀 일괄 관리
-    # ------------------------------------------------------------
-    with st.expander("📥 전 품목 가격 엑셀 일괄 관리", expanded=False):
-        _manual_history_for_excel = load_manual_price_history()
-        _latest_manual_for_excel = {}
-        for _row in _manual_history_for_excel:
-            _n = str(_row.get("item", "")).strip()
-            _p = price_to_int(_row.get("price"))
-            if not _n or _p is None:
-                continue
-            _k = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
-            if _n not in _latest_manual_for_excel or _k >= _latest_manual_for_excel[_n][0]:
-                _latest_manual_for_excel[_n] = (_k, _row)
-        _latest_manual_for_excel = {k: v[1] for k, v in _latest_manual_for_excel.items()}
-
-        _mode_labels = {
-            "market": "시장시세 자동 연동",
-            "manual": "직접 단가 관리",
-            "mixed": "시장시세 + 직접단가 혼합",
-        }
-        _mode_values = {
-            "시장시세 자동 연동": "market",
-            "직접 단가 관리": "manual",
-            "시장시세 + 직접단가 혼합": "mixed",
-            "market": "market",
-            "manual": "manual",
-            "mixed": "mixed",
-        }
-
-        _all_export_rows = []
-        _market_reference_by_id = {}
-        for _entry in active_catalog:
-            _name = str(_entry.get("name", "")).strip()
-            _item_id = str(_entry.get("id", "")).strip()
-            if not _name or not _item_id:
-                continue
-
-            _mode = _entry.get("price_mode", "market")
-            _manual_now = _latest_manual_for_excel.get(_name)
-            _manual_price = (
-                price_to_int(_manual_now.get("price"))
-                if _manual_now and _mode in ("manual", "mixed")
-                else None
-            )
-            _manual_date = (
-                str(_manual_now.get("effective_date", ""))
-                if _manual_now and _manual_price
-                else dt.date.today().isoformat()
-            )
-
-            # 가락시장 가격은 참고용으로만 내보냅니다. 업로드 단계에서는 절대 수정하지 않습니다.
-            _market_now = None
-            try:
-                _rep = choose_representative_spec(_name)
-                _market_now = (
-                    get_price_info(_name, _rep["grade"], _rep["unit"])
-                    if _rep else None
-                )
-            except Exception:
-                _market_now = None
-            _market_price = (
-                price_to_int(_market_now.get("current_price"))
-                if _market_now else None
-            )
-            _market_reference_by_id[_item_id] = _market_price
-
-            # 혼합관리의 고객 표시가격은 시장시세이며, 직접 입력값은 내부 사입 원가입니다.
-            if _mode in ("market", "mixed"):
-                _display_price = _market_price
-            else:
-                _display_price = _manual_price
-
-            _all_export_rows.append({
-                "품목ID": _item_id,
-                "품목명": _name,
-                "카테고리": _entry.get("category") or CATEGORY_MAP.get(_name, CATEGORY_LIST[0]),
-                "가격관리방식": _mode_labels.get(_mode, "시장시세 자동 연동"),
-                "가락시장 시세(참고·수정불가)": _market_price if _market_price is not None else "",
-                "직접 판매가격(원)": _manual_price if _mode == "manual" and _manual_price is not None else "",
-                "사입 원가(내부관리)(원)": _manual_price if _mode == "mixed" and _manual_price is not None else "",
-                "가격적용일(YYYY-MM-DD)": _manual_date,
-                "규격/단위": _entry.get("unit", ""),
-                "공급처": _entry.get("supplier", ""),
-                "현재 표시가격(참고·수정불가)": _display_price if _display_price is not None else "",
-            })
-
-        st.caption(
-            "활성 품목을 엑셀로 내려받아 수정할 수 있습니다. 혼합관리 품목은 고객 표시가격에 시장시세, "
-            "사입 원가 열에는 내부 매입단가를 분리해 기록합니다. 사입 원가는 관리자 내부용입니다."
-        )
-        _all_market_count = sum(1 for x in active_catalog if x.get("price_mode", "market") == "market")
-        _all_direct_count = sum(1 for x in active_catalog if x.get("price_mode") == "manual")
-        _all_mixed_count = sum(1 for x in active_catalog if x.get("price_mode") == "mixed")
-        _count_cols = st.columns(4)
-        with _count_cols[0]:
-            st.metric("전체 활성 품목", f"{len(_all_export_rows):,}개")
-        with _count_cols[1]:
-            st.metric("가락시장 자동", f"{_all_market_count:,}개")
-        with _count_cols[2]:
-            st.metric("직접관리", f"{_all_direct_count:,}개")
-        with _count_cols[3]:
-            st.metric("혼합관리", f"{_all_mixed_count:,}개")
-
-        _excel_columns = [
-            "품목ID", "품목명", "카테고리", "가격관리방식",
-            "가락시장 시세(참고·수정불가)", "직접 판매가격(원)",
-            "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)",
-            "규격/단위", "공급처", "현재 표시가격(참고·수정불가)",
-        ]
-        _export_df = pd.DataFrame(_all_export_rows, columns=_excel_columns)
-        _instructions_df = pd.DataFrame([
-            ["전품목가격관리 시트", "현재 등록된 활성 품목을 수정하는 시트입니다. 품목ID와 품목명은 그대로 두고 카테고리·가격관리방식·가격·적용일·규격·공급처를 수정하세요."],
-            ["신규품목등록 시트", "새 품목을 등록하는 시트입니다. 비어 있는 행에 품목명과 카테고리를 입력하세요. 품목ID는 비워 둡니다. 기본 가격관리방식은 직접 단가 관리입니다."],
-            ["신규 입력 행", "신규품목등록 시트에는 빈 입력 행 20개가 제공됩니다. 더 많은 품목을 등록하려면 마지막 행을 복사해 추가하세요."],
-            ["전체 품목", "엑셀에서 일부 기존 품목 행을 삭제하고 올려도 빠진 품목은 앱에서 삭제되거나 변경되지 않습니다."],
-            ["수정 금지", "기존 품목을 수정할 때 품목ID와 품목명은 식별용이므로 바꾸지 마세요. 신규 품목은 품목ID를 비워 둡니다."],
-            ["가락시장 시세", "가락시장 시세(참고·수정불가) 및 현재 표시가격(참고·수정불가)은 읽기 전용입니다. 입력값을 바꿔도 공식 시장가격은 변경되지 않습니다."],
-            ["가격관리방식", "시장시세 자동 연동 / 직접 단가 관리 / 시장시세 + 직접단가 혼합 중 하나를 선택하세요."],
-            ["가격 선택 기준", "고객 판매가격을 직접 지정하려면 직접 단가 관리, 가락시장 시세와 우리 업체 사입 원가를 함께 보려면 혼합관리를 선택하세요."],
-            ["직접 판매가격(원)", "직접 단가 관리 품목에서 고객에게 보여줄 판매 기준가격입니다. 혼합관리 품목에는 입력하지 마세요."],
-            ["사입 원가(내부관리)(원)", "혼합관리 품목의 우리 업체 사입 원가입니다. 관리자 내부용이며 고객 화면·장바구니·견적 요청에는 노출되지 않습니다."],
-            ["혼합관리 표시가격", "혼합관리 품목은 고객에게 가락시장 참고 시세를 표시하고, 직접 입력한 사입 원가는 관리자만 확인합니다."],
-            ["가격적용일", "직접 판매가격 또는 사입 원가를 새로 입력할 때 적용할 날짜입니다. YYYY-MM-DD 형식으로 입력하세요."],
-            ["카테고리 / 규격 / 공급처", "필요에 따라 수정할 수 있습니다. 카테고리는 앱에 등록된 목록 중 하나여야 합니다."],
-            ["구형 엑셀 호환", "사입 원가 열이 없는 이전 엑셀도 업로드할 수 있습니다. 혼합관리 행의 기존 직접관리 가격 값은 사입 원가로 읽습니다."],
-            ["일괄 반영", "업로드 후 검증 결과와 미리보기를 확인하고 '검증된 전 품목 정보 일괄 반영'을 눌러야 저장됩니다."],
-        ], columns=["항목", "작성 안내"])
-        _new_product_template_rows = [
-            {
-                "품목ID": "",
-                "품목명": "",
-                "카테고리": CATEGORY_LIST[0],
-                "가격관리방식": "직접 단가 관리",
-                "가락시장 시세(참고·수정불가)": "",
-                "직접 판매가격(원)": "",
-                "사입 원가(내부관리)(원)": "",
-                "가격적용일(YYYY-MM-DD)": dt.date.today().isoformat(),
-                "규격/단위": "",
-                "공급처": "",
-                "현재 표시가격(참고·수정불가)": "",
-            }
-            for _ in range(20)
-        ]
-        _new_products_df = pd.DataFrame(
-            _new_product_template_rows,
-            columns=_excel_columns,
-        )
-
-        _excel_buffer = io.BytesIO()
-        with pd.ExcelWriter(_excel_buffer, engine="openpyxl") as _writer:
-            _export_df.to_excel(_writer, index=False, sheet_name="전품목가격관리")
-            _new_products_df.to_excel(_writer, index=False, sheet_name="신규품목등록")
-            _instructions_df.to_excel(_writer, index=False, sheet_name="작성안내")
-            _ws = _writer.sheets["전품목가격관리"]
-            _new_ws = _writer.sheets["신규품목등록"]
-            _ws.freeze_panes = "A2"
-            _ws.auto_filter.ref = _ws.dimensions
-            from openpyxl.styles import Font, PatternFill, Alignment
-            from openpyxl.worksheet.datavalidation import DataValidation
-            for _cell in _ws[1]:
-                _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
-                _cell.fill = PatternFill("solid", fgColor="24476B")
-                _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            _ws.row_dimensions[1].height = 34
-            for _sheet in (_ws, _new_ws):
-                _sheet.freeze_panes = "A2"
-                _sheet.auto_filter.ref = _sheet.dimensions
-                for _cell in _sheet[1]:
-                    _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
-                    _cell.fill = PatternFill("solid", fgColor="24476B")
-                    _cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-                _sheet.row_dimensions[1].height = 34
-                # 각 워크시트에는 별도의 DataValidation 객체를 생성해야 범위가 서로 섞이지 않습니다.
-                _category_dv = DataValidation(
-                    type="list",
-                    formula1='"' + ",".join(CATEGORY_LIST) + '"',
-                    allow_blank=False,
-                )
-                _category_dv.error = "목록에서 카테고리를 선택해 주세요."
-                _category_dv.errorTitle = "카테고리 입력 오류"
-                _category_dv.showErrorMessage = True
-                _mode_dv = DataValidation(
-                    type="list",
-                    formula1='"시장시세 자동 연동,직접 단가 관리,시장시세 + 직접단가 혼합"',
-                    allow_blank=False,
-                )
-                _mode_dv.error = "목록에서 가격관리방식을 선택해 주세요."
-                _mode_dv.errorTitle = "가격관리방식 입력 오류"
-                _mode_dv.showErrorMessage = True
-                _price_dv = DataValidation(
-                    type="decimal",
-                    operator="greaterThanOrEqual",
-                    formula1="0",
-                    allow_blank=True,
-                )
-                _price_dv.error = "0 이상의 숫자를 입력해 주세요."
-                _price_dv.errorTitle = "가격 입력 오류"
-                _price_dv.showErrorMessage = True
-                _sheet.add_data_validation(_category_dv)
-                _sheet.add_data_validation(_mode_dv)
-                _sheet.add_data_validation(_price_dv)
-                _sheet_last_row = max(200, _sheet.max_row)
-                _category_dv.add(f"C2:C{_sheet_last_row}")
-                _mode_dv.add(f"D2:D{_sheet_last_row}")
-                _price_dv.add(f"F2:G{_sheet_last_row}")
-                for _col_cells in _sheet.columns:
-                    _letter = _col_cells[0].column_letter
-                    _header = str(_col_cells[0].value or "")
-                    _max_len = max((len(str(c.value or "")) for c in _col_cells), default=10)
-                    _sheet.column_dimensions[_letter].width = min(max(_max_len + 3, 14), 34)
-                    if "참고·수정불가" in _header:
-                        for _cell in _col_cells[1:]:
-                            _cell.fill = PatternFill("solid", fgColor="EEF1F4")
-                    elif _header in ("직접 판매가격(원)", "사입 원가(내부관리)(원)", "가격적용일(YYYY-MM-DD)", "카테고리", "가격관리방식", "규격/단위", "공급처"):
-                        for _cell in _col_cells[1:]:
-                            _cell.fill = PatternFill("solid", fgColor="FFF5D6")
-                for _row_num in range(2, _sheet_last_row + 1):
-                    _sheet.cell(_row_num, 5).number_format = '#,##0"원"'
-                    _sheet.cell(_row_num, 6).number_format = '#,##0'
-                    _sheet.cell(_row_num, 7).number_format = '#,##0'
-                    _sheet.cell(_row_num, 11).number_format = '#,##0"원"'
-                    _sheet.cell(_row_num, 8).number_format = "yyyy-mm-dd"
-            _ws2 = _writer.sheets["작성안내"]
-            _ws2.column_dimensions["A"].width = 24
-            _ws2.column_dimensions["B"].width = 105
-            for _cell in _ws2[1]:
-                _cell.font = Font(name="맑은 고딕", bold=True, color="FFFFFF")
-                _cell.fill = PatternFill("solid", fgColor="24476B")
-            for _row in _ws2.iter_rows(min_row=2):
-                _row[1].alignment = Alignment(wrap_text=True, vertical="top")
-
-        st.download_button(
-            "📥 전 품목 가격 엑셀 다운로드",
-            data=_excel_buffer.getvalue(),
-            file_name=f"전품목가격관리_{dt.date.today().strftime('%Y%m%d')}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            disabled=not _all_export_rows,
-            key="all_product_price_excel_download",
-        )
-
-        _uploaded_excel = st.file_uploader(
-            "가공한 전 품목 엑셀 파일 업로드",
-            type=["xlsx"],
-            key="all_product_price_excel_upload",
-            help="'전품목가격관리' 시트는 기존 품목 수정용, '신규품목등록' 시트는 새 품목 등록용입니다.",
-        )
-        if _uploaded_excel is not None:
-            try:
-                _excel_file = pd.ExcelFile(_uploaded_excel)
-                if "전품목가격관리" not in _excel_file.sheet_names:
-                    st.error("엑셀에 '전품목가격관리' 시트가 없습니다.")
-                    _upload_df = pd.DataFrame(columns=_excel_columns)
-                else:
-                    _upload_frames = []
-                    for _sheet_name in ("전품목가격관리", "신규품목등록"):
-                        if _sheet_name in _excel_file.sheet_names:
-                            _sheet_df = pd.read_excel(
-                                _excel_file,
-                                sheet_name=_sheet_name,
-                                dtype={"품목ID": str, "품목명": str},
-                            )
-                            _sheet_df["_원본시트"] = _sheet_name
-                            _sheet_df["_원본행"] = [int(x) + 2 for x in _sheet_df.index]
-                            _upload_frames.append(_sheet_df)
-                    _upload_df = (
-                        pd.concat(_upload_frames, ignore_index=True, sort=False)
-                        if _upload_frames else pd.DataFrame(columns=_excel_columns)
-                    )
-                # 구형 엑셀의 '직접관리 가격' 열을 새 '직접 판매가격' 열로 호환합니다.
-                _direct_sale_column = "직접 판매가격(원)"
-                _legacy_direct_column = "직접관리 가격(원)"
-                _legacy_direct_layout = (
-                    _direct_sale_column not in _upload_df.columns
-                    and _legacy_direct_column in _upload_df.columns
-                )
-                if _direct_sale_column not in _upload_df.columns:
-                    _upload_df[_direct_sale_column] = (
-                        _upload_df[_legacy_direct_column]
-                        if _legacy_direct_column in _upload_df.columns else ""
-                    )
-                elif _legacy_direct_column in _upload_df.columns:
-                    _new_direct_values = _upload_df[_direct_sale_column]
-                    _legacy_direct_values = _upload_df[_legacy_direct_column]
-                    _upload_df[_direct_sale_column] = _new_direct_values.where(
-                        _new_direct_values.notna()
-                        & _new_direct_values.astype(str).str.strip().ne(""),
-                        _legacy_direct_values,
-                    )
-
-                # 구형 엑셀에는 내부 사입 원가 열이 없으므로 빈 열을 추가해 호환합니다.
-                _purchase_cost_column = "사입 원가(내부관리)(원)"
-                if _purchase_cost_column not in _upload_df.columns:
-                    _upload_df[_purchase_cost_column] = ""
-                _required_cols = set(_excel_columns)
-                _missing_cols = sorted(_required_cols - set(_upload_df.columns))
-                if _missing_cols:
-                    st.error("엑셀 필수 열이 없습니다: " + ", ".join(_missing_cols))
-                else:
-                    _catalog_by_id = {
-                        str(x.get("id", "")).strip(): x
-                        for x in all_catalog if x.get("id") and x.get("active", True)
-                    }
-                    _validated = []
-                    _errors = []
-                    _seen_ids = set()
-                    # 품목명 중복은 전체 내용을 비교한 뒤, 완전히 같은 중복만 안전하게 통합합니다.
-                    _seen_names = {}
-                    _duplicate_catalog_ids_to_deactivate = []
-                    _catalog_by_name_all = {
-                        str(x.get("name", "")).strip().casefold(): x
-                        for x in all_catalog if x.get("name")
-                    }
-
-                    def _excel_text(value):
-                        return "" if pd.isna(value) else str(value).strip()
-
-                    for _idx, _excel_row in _upload_df.iterrows():
-                        _excel_line = int(_excel_row.get("_원본행", int(_idx) + 2))
-                        _sheet_label = _excel_text(_excel_row.get("_원본시트", "전품목가격관리"))
-                        _row_label = f"{_sheet_label} {_excel_line}행"
-                        _item_id = _excel_text(_excel_row.get("품목ID", ""))
-                        _item_name = _excel_text(_excel_row.get("품목명", ""))
-                        if not _item_id and not _item_name:
-                            continue
-                        if not _item_name:
-                            _errors.append(f"{_row_label}: 품목명이 비어 있습니다.")
-                            continue
-
-                        _is_new = not _item_id or _item_id.lower() == "nan"
-                        if _is_new:
-                            _existing_name = _catalog_by_name_all.get(_item_name.casefold())
-                            if _existing_name is not None:
-                                if _existing_name.get("active", True):
-                                    # 신규 시트에 적은 품목명이 이미 활성 카탈로그에 있으면
-                                    # 중복 생성하지 않고 해당 기존 품목을 수정 대상으로 자동 전환합니다.
-                                    _target_id = str(_existing_name.get("id", "")).strip()
-                                    if not _target_id:
-                                        _errors.append(
-                                            f"{_row_label}: {_item_name}의 기존 품목ID를 확인할 수 없습니다."
-                                        )
-                                        continue
-                                    _is_new = False
-                                else:
-                                    _errors.append(
-                                        f"{_row_label}: {_item_name}은(는) 삭제된 이력이 있는 품목입니다. "
-                                        "신규 등록 대신 삭제 품목 복구 메뉴를 이용하세요."
-                                    )
-                                    continue
-                            else:
-                                _target_id = str(uuid.uuid4())
-                        else:
-                            _target = _catalog_by_id.get(_item_id)
-                            if _target is None:
-                                _errors.append(f"{_row_label}: 등록된 활성 품목ID를 찾을 수 없습니다 ({_item_name}).")
-                                continue
-                            if str(_target.get("name", "")).strip() != _item_name:
-                                _errors.append(f"{_row_label}: 품목ID와 품목명이 일치하지 않습니다 ({_item_id}: {_item_name}).")
-                                continue
-                            if _item_id in _seen_ids:
-                                _errors.append(f"{_row_label}: 같은 기존 품목이 엑셀에 두 번 이상 들어 있습니다 ({_item_name}).")
-                                continue
-                            _target_id = _item_id
-                            _seen_ids.add(_item_id)
-
-                        _category = _excel_text(_excel_row.get("카테고리", ""))
-                        if _category not in CATEGORY_LIST:
-                            _errors.append(f"{_row_label}: 카테고리가 올바르지 않습니다 ({_item_name}: {_category}).")
-                            continue
-
-                        _mode_label = _excel_text(_excel_row.get("가격관리방식", ""))
-                        _mode = _mode_values.get(_mode_label)
-                        if _mode not in ("market", "manual", "mixed"):
-                            _errors.append(f"{_row_label}: 가격관리방식이 올바르지 않습니다 ({_item_name}: {_mode_label}).")
-                            continue
-
-                        # 직접 판매가격 이력과 혼합관리 사입 원가 이력이 서로 바뀌어 해석되지 않도록 보호합니다.
-                        _existing_catalog_row = _catalog_by_id.get(_target_id)
-                        _previous_mode = (
-                            _existing_catalog_row.get("price_mode", "market")
-                            if _existing_catalog_row else "market"
-                        )
-                        if (
-                            _previous_mode != _mode
-                            and (_previous_mode in ("manual", "mixed") or _mode in ("manual", "mixed"))
-                            and any(
-                                str(_history_row.get("item", "")).strip().casefold() == _item_name.casefold()
-                                for _history_row in _manual_history_for_excel
-                            )
-                        ):
-                            _errors.append(
-                                f"{_row_label}: {_item_name}은 기존 직접가격 또는 사입 원가 이력이 있어 "
-                                "가격관리방식을 변경하면 이력의 의미가 바뀔 수 있습니다. "
-                                "기존 이력을 보존하기 위해 이력이 있는 품목의 가격관리방식 변경은 차단했습니다."
-                            )
-                            continue
-
-                        _unit = _excel_text(_excel_row.get("규격/단위", ""))
-                        _supplier = _excel_text(_excel_row.get("공급처", ""))
-
-                        def _parse_excel_price(_raw_value, _label):
-                            if pd.isna(_raw_value) or _excel_text(_raw_value) == "":
-                                return 0
-                            _value_text = str(_raw_value).replace(",", "").replace("원", "").strip()
-                            _value_number = float(_value_text)
-                            if not _value_number.is_integer() or _value_number < 0:
-                                raise ValueError(f"{_label}은 0 이상의 정수여야 합니다.")
-                            return int(_value_number)
-
-                        try:
-                            _direct_price = _parse_excel_price(
-                                _excel_row.get("직접 판매가격(원)", 0),
-                                "직접 판매가격",
-                            )
-                            _purchase_cost = _parse_excel_price(
-                                _excel_row.get("사입 원가(내부관리)(원)", 0),
-                                "사입 원가",
-                            )
-
-                            if _mode == "manual":
-                                if _purchase_cost > 0:
-                                    raise ValueError("직접 단가 관리 품목에는 사입 원가 열을 입력하지 마세요.")
-                                _price = _direct_price
-                            elif _mode == "mixed":
-                                if _purchase_cost > 0:
-                                    if _direct_price > 0 and _direct_price != _purchase_cost:
-                                        raise ValueError(
-                                            "혼합관리 품목은 사입 원가 열만 입력해 주세요. "
-                                            "직접 판매가격 열과 값이 다릅니다."
-                                        )
-                                    _price = _purchase_cost
-                                elif _legacy_direct_layout:
-                                    # 구형 엑셀의 기존 직접관리 가격 값만 사입 원가로 호환합니다.
-                                    _price = _direct_price
-                                else:
-                                    if _direct_price > 0:
-                                        raise ValueError(
-                                            "혼합관리 품목은 직접 판매가격 열이 아니라 "
-                                            "사입 원가(내부관리) 열에 입력해 주세요."
-                                        )
-                                    _price = 0
-                            else:
-                                if _direct_price > 0 or _purchase_cost > 0:
-                                    raise ValueError("시장시세 자동 연동 품목에는 직접 판매가격이나 사입 원가를 입력하지 마세요.")
-                                _price = 0
-                        except Exception as _price_error:
-                            _errors.append(f"{_row_label}: {_item_name} 가격 입력 확인: {_price_error}")
-                            continue
-
-                        _raw_date = _excel_row.get("가격적용일(YYYY-MM-DD)", "")
-                        try:
-                            if pd.isna(_raw_date) or _excel_text(_raw_date) == "":
-                                _price_date = dt.date.today()
-                            else:
-                                _price_date = pd.to_datetime(_raw_date, errors="raise").date()
-                        except Exception:
-                            _errors.append(f"{_row_label}: 가격 적용일 형식이 올바르지 않습니다 ({_item_name}).")
-                            continue
-
-                        # 동일 품목명의 여러 행이 있으면 편집 가능한 값 전체를 비교합니다.
-                        # 완전히 같은 행만 첫 번째 항목으로 통합하고, 값이 다르면 자동 병합하지 않습니다.
-                        _name_key = _item_name.casefold()
-                        _row_signature = (
-                            _category.casefold(),
-                            _mode,
-                            _price,
-                            _price_date.isoformat(),
-                            _unit.casefold(),
-                            _supplier.casefold(),
-                        )
-                        _previous_name_row = _seen_names.get(_name_key)
-                        if _previous_name_row is not None:
-                            if _previous_name_row["signature"] != _row_signature:
-                                _errors.append(
-                                    f"{_row_label}: {_item_name}이(가) 중복되어 있지만 "
-                                    "카테고리·가격관리방식·판매가격/사입 원가·적용일·규격·공급처 값이 서로 다릅니다. "
-                                    "내용이 다른 중복은 자동 통합하지 않았습니다."
-                                )
-                                continue
-                            if _previous_name_row["target_id"] != _target_id:
-                                _duplicate_catalog_ids_to_deactivate.append(_target_id)
-                            continue
-
-                        _seen_names[_name_key] = {
-                            "signature": _row_signature,
-                            "target_id": _target_id,
-                        }
-                        _validated.append({
-                            "target_id": _target_id,
-                            "is_new": _is_new,
-                            "name": _item_name,
-                            "category": _category,
-                            "unit": _unit,
-                            "supplier": _supplier,
-                            "mode": _mode,
-                            "price": _price,
-                            "price_date": _price_date,
-                        })
-
-                    if not _validated and not _errors:
-                        st.warning("엑셀에 반영할 품목 행이 없습니다.")
-                    elif _errors:
-                        st.error("업로드 검증에서 오류가 발견됐습니다. 아무 내용도 저장하지 않았습니다.")
-                        for _err in _errors[:30]:
-                            st.write("• " + _err)
-                    else:
-                        _duplicate_ids_to_deactivate = sorted(set(_duplicate_catalog_ids_to_deactivate))
-                        if _duplicate_ids_to_deactivate:
-                            st.info(
-                                f"동일한 정보로 중복 등록된 품목 {len(_duplicate_ids_to_deactivate)}개는 "
-                                "기존 이력을 보존한 채 중복 항목만 비활성화하고 하나로 통합합니다."
-                            )
-                        _preview_rows = []
-                        for _item in _validated:
-                            _preview_rows.append({
-                                "작업": "신규 등록" if _item["is_new"] else "기존 수정",
-                                "품목": _item["name"],
-                                "카테고리": _item["category"],
-                                "가격관리방식": _mode_labels[_item["mode"]],
-                                "직접 판매가격": (
-                                    format_price(_item["price"])
-                                    if _item["mode"] == "manual" and _item["price"] > 0
-                                    else ("해당 없음" if _item["mode"] != "manual" else "가격 미입력 / 기존 이력 유지")
-                                ),
-                                "사입 원가(내부관리)": (
-                                    format_price(_item["price"])
-                                    if _item["mode"] == "mixed" and _item["price"] > 0
-                                    else ("해당 없음" if _item["mode"] != "mixed" else "원가 미입력 / 기존 이력 유지")
-                                ),
-                                "적용일": _item["price_date"].isoformat(),
-                                "규격": _item["unit"],
-                                "공급처": _item["supplier"],
-                            })
-                        st.success(
-                            f"검증 완료: 신규 등록 {sum(1 for x in _validated if x['is_new'])}개, "
-                            f"기존 수정 {sum(1 for x in _validated if not x['is_new'])}개. "
-                            "가락시장 자동 시세 원본은 변경하지 않습니다."
-                        )
-                        st.caption("엑셀에서 삭제한 행이나 포함하지 않은 품목은 기존 정보 그대로 유지됩니다.")
-                        st.dataframe(pd.DataFrame(_preview_rows), use_container_width=True, hide_index=True)
-
-                        if st.button(
-                            "검증된 전 품목 정보 일괄 반영",
-                            type="primary",
-                            key="apply_all_product_price_excel",
-                        ):
-                            _updated_catalog = [dict(x) for x in all_catalog]
-                            # 동일 정보 중복 레코드는 물리 삭제하지 않고 비활성화해 기존 이력을 보존합니다.
-                            _duplicate_deactivated_count = 0
-                            _duplicate_ids_set = set(_duplicate_ids_to_deactivate)
-                            _duplicate_updated_at = dt.datetime.now().isoformat(timespec="seconds")
-                            for _duplicate_entry in _updated_catalog:
-                                if (
-                                    str(_duplicate_entry.get("id", "")) in _duplicate_ids_set
-                                    and _duplicate_entry.get("active", True)
-                                ):
-                                    _duplicate_entry["active"] = False
-                                    _duplicate_entry["deleted_at"] = _duplicate_updated_at
-                                    _duplicate_deactivated_count += 1
-                            _updated_by_id = {
-                                str(x.get("id", "")): x for x in _updated_catalog
-                            }
-                            _new_history = list(_manual_history_for_excel)
-                            _history_keys = {
-                                (
-                                    str(x.get("item", "")),
-                                    str(x.get("effective_date", "")),
-                                    price_to_int(x.get("price")),
-                                )
-                                for x in _new_history
-                            }
-                            _price_added = 0
-                            _new_product_count = 0
-                            _updated_product_count = 0
-                            _now_text = dt.datetime.now().isoformat(timespec="seconds")
-
-                            for _item in _validated:
-                                _target = _updated_by_id.get(_item["target_id"])
-                                if _item["is_new"]:
-                                    _target = {
-                                        "id": _item["target_id"],
-                                        "name": _item["name"],
-                                        "created_at": _now_text,
-                                        "active": True,
-                                    }
-                                    _updated_catalog.append(_target)
-                                    _updated_by_id[_item["target_id"]] = _target
-                                    _new_product_count += 1
-                                elif _target is None:
-                                    continue
-                                else:
-                                    _updated_product_count += 1
-                                _target.update({
-                                    "category": _item["category"],
-                                    "unit": _item["unit"],
-                                    "supplier": _item["supplier"],
-                                    "price_mode": _item["mode"],
-                                    "updated_at": _now_text,
-                                })
-
-                                if _item["price"] > 0:
-                                    _key = (
-                                        _item["name"],
-                                        _item["price_date"].isoformat(),
-                                        _item["price"],
-                                    )
-                                    if _key not in _history_keys:
-                                        _new_history.append({
-                                            "id": str(uuid.uuid4()),
-                                            "item": _item["name"],
-                                            "price": _item["price"],
-                                            "unit": _item["unit"],
-                                            "effective_date": _item["price_date"].isoformat(),
-                                            "supplier": _item["supplier"],
-                                            "saved_at": _now_text,
-                                        })
-                                        _history_keys.add(_key)
-                                        _price_added += 1
-
-                            _saved_history = (
-                                save_manual_price_history(_new_history)
-                                if _price_added else True
-                            )
-                            _saved_catalog = (
-                                save_catalog(_updated_catalog)
-                                if _saved_history else False
-                            )
-                            if _saved_history and _saved_catalog:
-                                st.success(
-                                    f"일괄 반영 완료: 신규 품목 {_new_product_count}개 등록, "
-                                    f"기존 품목 {_updated_product_count}개 수정, "
-                                    f"중복 품목 {_duplicate_deactivated_count}개 통합, "
-                                    f"신규 판매가격/사입 원가 이력 {_price_added}건 추가. "
-                                    "중복 품목의 기존 이력은 보존했고 가락시장 자동 시세 원본은 변경하지 않았습니다."
-                                )
-                                st.rerun()
-                            else:
-                                st.error("저장 중 오류가 발생했습니다. 저장 상태를 관리자 화면에서 확인해 주세요.")
-            except Exception as exc:
-                st.error(f"엑셀 파일을 읽는 중 오류가 발생했습니다: {exc}")
-
-if ADMIN_MODE:
-    with st.expander("➕ 새 품목 등록", expanded=False):
-        with st.form("unified_new_product_form"):
-            new_name = st.text_input("품목명", placeholder="예: 대란, 특란, 깐마늘")
-            new_category = st.selectbox("카테고리", CATEGORY_LIST, key="unified_new_category")
-            new_mode_label = st.selectbox("가격 관리 방식", ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"], key="unified_new_mode")
-            new_mode = {"시장시세 자동 연동":"market", "직접 단가 관리":"manual", "시장시세 + 직접단가 혼합":"mixed"}[new_mode_label]
-            new_unit = st.text_input("규격 / 단위", placeholder="예: 5판=1묶음, 10kg, 1박스")
-            new_supplier = st.text_input("공급처 (선택)")
-            _new_price_label = (
-                "초기 사입 원가 (내부관리, 선택)" if new_mode == "mixed"
-                else "초기 판매 기준가격 (선택)" if new_mode == "manual"
-                else "시장시세 자동 연동 품목은 가격을 입력하지 않습니다."
-            )
-            new_price = st.number_input(
-                _new_price_label,
-                min_value=0,
-                step=100,
-                key="unified_new_price",
-                disabled=(new_mode == "market"),
-            )
-            new_price_date = st.date_input("가격 / 원가 적용일", value=dt.date.today(), key="unified_new_price_date")
-            create_product = st.form_submit_button("품목 등록", use_container_width=True)
-        if create_product:
-            clean_name = new_name.strip()
-            if not clean_name:
-                st.warning("품목명을 입력해 주세요.")
-            elif any(x.get("name", "").casefold() == clean_name.casefold() and x.get("active", True) for x in all_catalog):
-                st.warning("같은 이름의 활성 품목이 이미 있습니다. 기존 품목을 복구하거나 수정해 주세요.")
-            else:
-                # 과거에 삭제된 동일 이름 품목이 있으면 해당 레코드를 복구해 ID와 이력을 유지합니다.
-                deleted_match = next((x for x in all_catalog if x.get("name", "").casefold() == clean_name.casefold() and not x.get("active", True)), None)
-                if deleted_match:
-                    deleted_match.update({"name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "active": True, "deleted_at": ""})
-                else:
-                    all_catalog.append({"id": str(uuid.uuid4()), "name": clean_name, "category": new_category, "price_mode": new_mode, "unit": new_unit.strip(), "supplier": new_supplier.strip(), "created_at": dt.datetime.now().isoformat(timespec="seconds"), "active": True})
-                save_catalog(all_catalog)
-                if new_price > 0 and new_mode in ("manual", "mixed"):
-                    # manual은 고객용 판매 기준가격, mixed는 관리자 전용 사입 원가로 같은 이력 저장소에 분리 관리합니다.
-                    add_manual_price(clean_name, int(new_price), new_unit.strip(), new_price_date, new_supplier.strip())
-                st.success(f"{clean_name} 품목을 등록했습니다.")
-                st.rerun()
-
-    if active_catalog:
-        display_rows = []
-        _admin_manual_latest = {}
-        if any(x.get("price_mode") in ("manual", "mixed") for x in active_catalog):
-            for _row in load_manual_price_history():
-                _name = _row.get("item", "")
-                _price = price_to_int(_row.get("price"))
-                if not _name or _price is None:
-                    continue
-                _old = _admin_manual_latest.get(_name)
-                _sort_key = (str(_row.get("effective_date", "")), str(_row.get("saved_at", "")))
-                if _old is None or _sort_key >= _old[0]:
-                    _admin_manual_latest[_name] = (_sort_key, _row)
-            _admin_manual_latest = {name: pair[1] for name, pair in _admin_manual_latest.items()}
-        for entry in active_catalog:
-            _entry_mode = entry.get("price_mode", "market")
-            current = (
-                _admin_manual_latest.get(entry.get("name", ""))
-                if _entry_mode in ("manual", "mixed") else None
-            )
-            _customer_price = None
-            if _entry_mode in ("market", "mixed"):
-                _entry_rep = choose_representative_spec(entry.get("name", ""))
-                _entry_market_info = (
-                    get_price_info(entry.get("name", ""), _entry_rep["grade"], _entry_rep["unit"])
-                    if _entry_rep else None
-                )
-                _customer_price = (
-                    price_to_int(_entry_market_info.get("current_price"))
-                    if _entry_market_info else None
-                )
-            elif _entry_mode == "manual" and current:
-                _customer_price = price_to_int(current.get("price"))
-
-            display_rows.append({
-                "품목": entry.get("name", ""),
-                "종류": "기본" if entry.get("created_at") == "기본등록" else "직접등록",
-                "카테고리": entry.get("category", ""),
-                "가격관리": {"market":"자동", "manual":"직접", "mixed":"혼합"}.get(_entry_mode, _entry_mode),
-                "규격": entry.get("unit", ""),
-                "공급처": entry.get("supplier", ""),
-                "고객 표시가격": format_price(_customer_price) if _customer_price else "시세 미확인 / 미등록",
-                "사입 원가(내부관리)": (
-                    format_price(current.get("price"))
-                    if _entry_mode == "mixed" and current else "—"
-                ),
-            })
-        st.dataframe(pd.DataFrame(display_rows), use_container_width=True, hide_index=True)
-
-        product_names = [x.get("name", "") for x in active_catalog]
-        selected_manage_name = st.selectbox("수정 또는 삭제할 품목", product_names, key="unified_manage_product")
-        selected_entry = next((x for x in active_catalog if x.get("name") == selected_manage_name), None)
-        if selected_entry:
-            # 품목별 고유 위젯 키를 사용해 드롭다운 선택을 바꾸면 해당 품목의 값이 즉시 로드됩니다.
-            edit_id = str(selected_entry.get("id") or selected_entry.get("name", "item"))
-            edit_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", edit_id)
-            with st.expander("✏️ 선택 품목 정보 수정", expanded=True):
-                with st.form(f"unified_edit_product_form_{edit_key}"):
-                    edited_name = st.text_input("품목명", value=selected_entry.get("name", ""), key=f"edit_product_name_{edit_key}")
-                    category_index = CATEGORY_LIST.index(selected_entry.get("category")) if selected_entry.get("category") in CATEGORY_LIST else 0
-                    edited_category = st.selectbox("카테고리", CATEGORY_LIST, index=category_index, key=f"edit_product_category_{edit_key}")
-                    mode_values = ["market", "manual", "mixed"]
-                    mode_labels = ["시장시세 자동 연동", "직접 단가 관리", "시장시세 + 직접단가 혼합"]
-                    current_mode_index = mode_values.index(selected_entry.get("price_mode", "market")) if selected_entry.get("price_mode", "market") in mode_values else 0
-                    edited_mode_label = st.selectbox("가격 관리 방식", mode_labels, index=current_mode_index, key=f"edit_product_mode_{edit_key}")
-                    edited_unit = st.text_input("규격 / 단위", value=selected_entry.get("unit", ""), key=f"edit_product_unit_{edit_key}")
-                    edited_supplier = st.text_input("공급처", value=selected_entry.get("supplier", ""), key=f"edit_product_supplier_{edit_key}")
-                    save_product_edit = st.form_submit_button("수정 내용 저장", use_container_width=True)
-                if save_product_edit:
-                    clean_new_name = edited_name.strip()
-                    if not clean_new_name:
-                        st.warning("품목명을 비워둘 수 없습니다.")
-                    elif any(x.get("id") != selected_entry.get("id") and x.get("active", True) and x.get("name", "").casefold() == clean_new_name.casefold() for x in all_catalog):
-                        st.warning("이미 같은 이름의 품목이 있습니다.")
-                    else:
-                        old_name = selected_entry.get("name", "")
-                        _old_edit_mode = selected_entry.get("price_mode", "market")
-                        _new_edit_mode = {
-                            "시장시세 자동 연동":"market",
-                            "직접 단가 관리":"manual",
-                            "시장시세 + 직접단가 혼합":"mixed",
-                        }[edited_mode_label]
-                        _has_existing_price_history = any(
-                            str(_history_row.get("item", "")).strip().casefold() == old_name.casefold()
-                            for _history_row in load_manual_price_history()
-                        )
-                        if (
-                            _has_existing_price_history
-                            and _old_edit_mode != _new_edit_mode
-                            and (_old_edit_mode in ("manual", "mixed") or _new_edit_mode in ("manual", "mixed"))
-                        ):
-                            st.error(
-                                "기존 직접가격 또는 사입 원가 이력이 있어 가격관리방식을 변경하면 "
-                                "이력의 의미가 바뀔 수 있습니다. 기존 이력을 보존하기 위해 변경을 차단했습니다."
-                            )
-                        else:
-                            selected_entry.update({"name": clean_new_name, "category": edited_category, "price_mode": _new_edit_mode, "unit": edited_unit.strip(), "supplier": edited_supplier.strip(), "updated_at": dt.datetime.now().isoformat(timespec="seconds")})
-                            if old_name != clean_new_name:
-                                # 이름 변경 시 기존 가격/구매 이력의 품목명도 함께 변경하여 이력을 보존합니다.
-                                history = load_manual_price_history()
-                                for row in history:
-                                    if row.get("item") == old_name:
-                                        row["item"] = clean_new_name
-                                save_manual_price_history(history)
-                                rename_purchase_item(old_name, clean_new_name)
-                            save_catalog(all_catalog)
-                            st.success("품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
-                            st.rerun()
-
-            st.warning("삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.")
-            confirm_delete = st.checkbox(f"'{selected_manage_name}' 품목을 삭제하겠습니다.", key="confirm_unified_delete")
-            if st.button("선택 품목 삭제", type="secondary", disabled=not confirm_delete, key="unified_delete_button"):
-                for row in all_catalog:
-                    if row.get("id") == selected_entry.get("id"):
-                        row["active"] = False
-                        row["deleted_at"] = dt.datetime.now().isoformat(timespec="seconds")
-                save_catalog(all_catalog)
-                st.success(f"{selected_manage_name} 품목을 삭제 처리했습니다. 이력은 보존됩니다.")
-                st.rerun()
-
-    deleted_catalog = [x for x in all_catalog if not x.get("active", True)]
-    if deleted_catalog:
-        with st.expander(f"♻️ 삭제한 품목 복구 ({len(deleted_catalog)}개)", expanded=False):
-            restore_name = st.selectbox("복구할 품목", [x.get("name", "") for x in deleted_catalog], key="restore_product_select")
-            if st.button("선택 품목 복구", key="restore_product_button"):
-                target = next((x for x in all_catalog if x.get("name") == restore_name and not x.get("active", True)), None)
-                if target:
-                    target["active"] = True
-                    target.pop("deleted_at", None)
-                    save_catalog(all_catalog)
-                    st.success(f"{restore_name} 품목을 복구했습니다.")
-                    st.rerun()
-else:
-    pass
 
