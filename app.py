@@ -646,8 +646,58 @@ def reorder_into_cart(items):
     return added
 
 
-def render_regular_login(key):
-    """단골 식당 로그인/지난 주문 UI. 로그인한 고객 dict(없으면 None)를 돌려줍니다."""
+def regular_purchase_history(phone, limit=200):
+    """완료 처리된 견적(= 구매 완료)을 최근순으로 돌려줍니다."""
+    return supabase_request(
+        "GET", "quote_requests",
+        params={
+            "select": "quote_code,created_at,delivery_date,items,quote_total,status",
+            "phone": f"eq.{phone}",
+            "status": "eq.completed",
+            "order": "created_at.desc",
+            "limit": str(limit),
+        },
+    ) or []
+
+
+def render_regular_history(customer, key):
+    """내 구매 현황: 구매가 완료된 주문을 일자별로 보여줍니다."""
+    st.markdown("##### 내 구매 현황")
+    try:
+        rows = regular_purchase_history(customer["phone"])
+    except Exception:
+        st.warning("구매 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
+        return
+    if not rows:
+        st.caption("구매가 완료된 주문이 아직 없습니다. 주문이 완료 처리되면 일자별로 쌓여요.")
+        return
+    by_date = {}
+    for row in rows:
+        day = str(row.get("delivery_date") or str(row.get("created_at", ""))[:10])
+        by_date.setdefault(day, []).append(row)
+    this_month = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m")
+    month_rows = [r for d, rs in by_date.items() if d.startswith(this_month) for r in rs]
+    month_total = sum(int(r.get("quote_total") or 0) for r in month_rows)
+    st.markdown(
+        f"이번 달 **{len(month_rows)}건**"
+        + (f" · 합계 **{month_total:,}원**" if month_total else "")
+    )
+    for day in sorted(by_date, reverse=True)[:60]:
+        day_rows = by_date[day]
+        day_total = sum(int(r.get("quote_total") or 0) for r in day_rows)
+        label = day.replace("-", ".") + f" · {len(day_rows)}건" + (f" · {day_total:,}원" if day_total else "")
+        with st.expander(label, expanded=False):
+            for r in day_rows:
+                st.caption(f"접수번호 {r.get('quote_code', '')}")
+                for it in r.get("items") or []:
+                    spec = " ".join(x for x in [str(it.get("grade", "")).strip(), str(it.get("unit", "")).strip()] if x)
+                    st.write(f"- {it.get('item', '')} {spec} × {int(it.get('quantity', 1) or 1):,}")
+                if r.get("quote_total"):
+                    st.write(f"견적 합계 **{int(r['quote_total']):,}원**")
+
+
+def render_regular_login(key, with_orders=True, with_history=False):
+    """단골 식당 로그인/지난 주문/내 구매 현황 UI. 로그인한 고객 dict(없으면 None)를 돌려줍니다."""
     customer = st.session_state.get("regular_customer")
     if customer:
         c1, c2 = st.columns([3, 1])
@@ -657,13 +707,17 @@ def render_regular_login(key):
             if st.button("로그아웃", key=f"{key}_logout", use_container_width=True):
                 st.session_state.regular_customer = None
                 st.rerun()
+        if with_history:
+            render_regular_history(customer, key)
+        if not with_orders:
+            return customer
         try:
             orders = regular_past_orders(customer["phone"])
         except Exception:
             orders = []
             st.warning("지난 주문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
         if orders:
-            st.markdown("##### 지난 주문")
+            st.markdown("##### 지난 주문 (다시 담기)")
             for order in orders:
                 items = order.get("items") or []
                 first = str(items[0].get("item", "")) if items else ""
@@ -682,8 +736,8 @@ def render_regular_login(key):
             st.caption("아직 지난 주문이 없습니다. 첫 견적을 보내면 여기에 표시됩니다.")
         return customer
 
-    with st.expander("단골 식당 로그인 (지난 주문 다시 담기)", expanded=False):
-        st.caption("사장님이 등록해 드린 단골 식당만 로그인할 수 있습니다. 등록이 필요하면 카카오톡으로 문의해 주세요.")
+    with st.expander("🔑 단골 식당 로그인", expanded=False):
+        st.caption("사장님이 등록해 드린 단골 식당만 로그인할 수 있습니다. 로그인하면 지난 주문을 다시 담고, 구매 현황을 볼 수 있어요. 등록이 필요하면 카카오톡으로 문의해 주세요.")
         with st.form(f"{key}_form"):
             phone = st.text_input("전화번호", placeholder="010-0000-0000", key=f"{key}_phone")
             pin = st.text_input("비밀번호", type="password", max_chars=8, key=f"{key}_pin")
@@ -3532,6 +3586,13 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .tj-board-row .c{margin-top:2px;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 .tj-board-row .c.up{color:#ff9f90}.tj-board-row .c.down{color:#8fc5ff}.tj-board-row .c.flat{color:#a9c0b0}
 .tj-board-row:nth-last-child(2){border-bottom:0}
+.stApp .st-key-home_search_row [data-testid="stForm"]{border:0 !important;padding:0 !important;background:transparent !important;box-shadow:none !important}
+.stApp .st-key-home_search_row [data-testid="InputInstructions"]{display:none !important}
+.stApp .st-key-home_search_row [data-testid="stHorizontalBlock"]{flex-wrap:nowrap !important;gap:8px !important;align-items:stretch !important}
+.stApp .st-key-home_search_row [data-testid="stColumn"]:first-child{flex:1 1 auto !important;min-width:0 !important}
+.stApp .st-key-home_search_row [data-testid="stColumn"]:last-child{flex:0 0 92px !important;min-width:92px !important}
+.stApp .st-key-home_search_row button{min-height:50px !important;font-size:18px !important;font-weight:900 !important}
+.stApp .st-key-home_search_row input{min-height:50px !important;font-size:17px !important}
 .tj-board-foot{margin:16px 0 0;font-size:13px;line-height:1.55;color:#b9cdbf;word-break:keep-all}
 .tj-home-strip{margin:26px 0 6px;max-width:460px}
 .tj-home-strip .tj-strip figcaption{color:var(--tj-ink);font-size:15px;margin-top:6px}
@@ -6610,6 +6671,9 @@ st.markdown("""
 _render_site_nav()
 
 _apply_tj_design()
+# 단골 식당 로그인은 모든 손님 화면 맨 위(메뉴 바로 아래)에서 찾을 수 있게 둡니다.
+if not ADMIN_MODE and not (st.session_state.get("regular_customer") and st.session_state.site_page == "order"):
+    render_regular_login("top_login", with_orders=False)
 
 def _home_board_html():
     """첫 화면 시세판: 실제 가락시장 최근 경매 시세로 대표 품목 몇 개만 보여줍니다."""
@@ -6698,7 +6762,8 @@ if st.session_state.site_page == "order":
     <div class="tj-step"><span class="tj-n">4</span><div><b>견적 확인과 상담</b><p>접수 후 안내되는 견적을 확인하고, 궁금한 점은 카카오톡으로 문의해 주세요.</p></div></div>
     <div class="tj-notice"><b>주문 전에 확인해 주세요</b><p>홈페이지의 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량, 받는 방법(픽업·배송)을 확인한 뒤 확정됩니다.</p></div>
     """, unsafe_allow_html=True)
-    render_regular_login("order_login")
+    if st.session_state.get("regular_customer"):
+        render_regular_login("order_login", with_orders=True, with_history=True)
     if st.session_state.get("regular_notice"):
         st.success(st.session_state.pop("regular_notice"))
     st.markdown("### 이미 요청한 견적 확인")
@@ -6786,8 +6851,19 @@ display_items = list(dict.fromkeys([x.get("name", "") for x in catalog_items if 
 if "home_category_filter" not in st.session_state: st.session_state.home_category_filter = "전체"
 with st.container(key="home_category_nav"):
     st.markdown('<div class="home-category-nav-head"><span class="home-category-nav-title">🥬 품목 카테고리</span><span class="home-category-nav-hint">원하는 품목군을 선택하세요</span></div>', unsafe_allow_html=True)
-    category_filter = st.radio("품목 카테고리", CATEGORY_OPTIONS, key="home_category_filter", horizontal=True, label_visibility="collapsed")
-    search_input = st.text_input("품목 검색", key="home_search_input", placeholder="🔎 품목명 검색")
+    def _clear_home_search():
+        # 카테고리를 새로 누르면 입력해 둔 품목명을 지워 해당 카테고리가 모두 보이게 합니다.
+        st.session_state.home_search_input = ""
+        st.session_state.home_search_query = ""
+
+    category_filter = st.radio("품목 카테고리", CATEGORY_OPTIONS, key="home_category_filter", horizontal=True, label_visibility="collapsed", on_change=_clear_home_search)
+    with st.container(key="home_search_row"):
+        with st.form("home_search_form", border=False, clear_on_submit=False):
+            _sc1, _sc2 = st.columns([3, 1], gap="small", vertical_alignment="bottom")
+            with _sc1:
+                search_input = st.text_input("품목 검색", key="home_search_input", placeholder="🔎 품목명 입력", label_visibility="collapsed")
+            with _sc2:
+                st.form_submit_button("검색", type="primary", use_container_width=True)
     st.session_state.home_search_query = (search_input or "").strip()
     search_text = st.session_state.home_search_query
 st.markdown('<div class="home-category-fixed-spacer" aria-hidden="true"></div>', unsafe_allow_html=True)
