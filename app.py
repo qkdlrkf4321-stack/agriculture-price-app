@@ -3498,7 +3498,8 @@ def _apply_tj_design():
 @media (max-width:480px){.stApp [class*="st-key-regular_login_box"] button{padding:4px 9px !important;min-height:36px !important}.stApp [class*="st-key-regular_login_box"] button p,.stApp [class*="st-key-regular_login_box"] button span{font-size:12.5px !important}.stApp [class*="st-key-regular_login_box"]{top:82px}}
 :root{--tj-deep:#0f3f2a;--tj-green:#17754a;--tj-soft:#eef5ef;--tj-surface:#f5f7f4;--tj-line:#d9e1db;--tj-ink:#14201a;--tj-mute:#4c5a52;--tj-up:#c42b2b;--tj-down:#1a5cc0;--tj-amber:#fff6dc}
 .stApp,.stApp p,.stApp label,.stApp input,.stApp textarea,.stApp button,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp [data-testid="stMarkdownContainer"]{font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif !important}
-.stApp{background:#fff;color:var(--tj-ink);font-variant-numeric:tabular-nums}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stHeader"],[data-testid="stMain"]{background:#f3f7e6 !important}
+.stApp{color:var(--tj-ink);font-variant-numeric:tabular-nums}
 .stApp p,.stApp label{letter-spacing:-.01em}
 .tj-point span,.tj-step p,.tj-notice p,.tj-info .v,.todayjang-hero p,.section-sub{word-break:keep-all;overflow-wrap:break-word}
 .stApp [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"]>style:only-child){display:none !important}
