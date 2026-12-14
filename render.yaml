@@ -1,0 +1,23 @@
+# Render 배포 설정 (Blueprint). 비밀키는 값 없이 이름만 등록하고, Render 화면에서 직접 입력합니다.
+services:
+  - type: web
+    name: todayjang
+    runtime: python
+    plan: starter
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    healthCheckPath: /_stcore/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEOUL_API_KEY
+        sync: false
