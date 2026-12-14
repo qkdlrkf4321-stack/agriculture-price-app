@@ -663,17 +663,18 @@ def render_regular_history(customer, key):
                     st.write(f"견적 합계 **{int(r['quote_total']):,}원**")
 
 
-def render_regular_login(key, with_orders=True, with_history=False):
+def render_regular_login(key, with_orders=True, with_history=False, show_status=True):
     """단골 식당 로그인/지난 주문/내 구매 현황 UI. 로그인한 고객 dict(없으면 None)를 돌려줍니다."""
     customer = st.session_state.get("regular_customer")
     if customer:
-        c1, c2 = st.columns([3, 1])
-        with c1:
-            st.markdown(f"**{customer['company_name']}** 단골 로그인 중")
-        with c2:
-            if st.button("로그아웃", key=f"{key}_logout", use_container_width=True):
-                st.session_state.regular_customer = None
-                st.rerun()
+        if show_status:
+            c1, c2 = st.columns([3, 1])
+            with c1:
+                st.markdown(f"**{customer['company_name']}** 단골 로그인 중")
+            with c2:
+                if st.button("로그아웃", key=f"{key}_logout", use_container_width=True):
+                    st.session_state.regular_customer = None
+                    st.rerun()
         if with_history:
             render_regular_history(customer, key)
         if not with_orders:
@@ -7023,7 +7024,7 @@ _render_site_nav()
 
 _apply_tj_design()
 # 단골 식당 로그인은 모든 손님 화면 맨 위(메뉴 바로 아래)에서 찾을 수 있게 둡니다.
-if not ADMIN_MODE and not (st.session_state.get("regular_customer") and st.session_state.site_page == "order"):
+if not ADMIN_MODE:
     render_regular_login("top_login", with_orders=False)
 
 def _home_board_html():
@@ -7115,14 +7116,21 @@ if st.session_state.site_page == "order":
     <div class="tj-notice"><b>주문 전에 확인해 주세요</b><p>홈페이지의 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량, 받는 방법(픽업·배송)을 확인한 뒤 확정됩니다.</p></div>
     """, unsafe_allow_html=True)
     if st.session_state.get("regular_customer"):
-        render_regular_login("order_login", with_orders=True, with_history=True)
+        render_regular_login("order_login", with_orders=True, with_history=True, show_status=False)
     if st.session_state.get("regular_notice"):
         st.success(st.session_state.pop("regular_notice"))
     st.markdown("### 이미 요청한 견적 확인")
-    st.caption("견적을 요청할 때 입력한 휴대전화 번호만 입력하면, 지금까지 요청한 견적과 담당자 회신을 한 번에 볼 수 있습니다.")
-    with st.form("customer_quote_lookup_form"):
-        _lookup_phone = st.text_input("요청한 휴대전화 번호", placeholder="010-0000-0000").strip()
-        _lookup_submit = st.form_submit_button("내 견적 확인하기", type="primary", use_container_width=True)
+    st.caption("로그인하지 않았다면 견적을 요청할 때 입력한 휴대전화 번호만 입력하면, 지금까지 요청한 견적과 담당자 회신을 한 번에 볼 수 있습니다." if not st.session_state.get("regular_customer") else "지금까지 요청한 견적과 담당자 회신을 한 번에 볼 수 있습니다.")
+    _logged_in_customer = st.session_state.get("regular_customer")
+    if _logged_in_customer:
+        # 로그인한 단골은 번호를 다시 입력하지 않고 바로 내 견적을 봅니다.
+        st.caption(f"{_logged_in_customer.get('company_name', '')} 로그인 번호로 요청한 견적입니다.")
+        _lookup_phone = str(_logged_in_customer.get("phone", ""))
+        _lookup_submit = True
+    else:
+        with st.form("customer_quote_lookup_form"):
+            _lookup_phone = st.text_input("요청한 휴대전화 번호", placeholder="010-0000-0000").strip()
+            _lookup_submit = st.form_submit_button("내 견적 확인하기", type="primary", use_container_width=True)
     if _lookup_submit:
         _lookup_digits = re.sub(r"\D", "", _lookup_phone)
         # 번호를 하나씩 바꿔 가며 남의 견적을 훑어보는 것을 막기 위해 한 접속에서 짧은 시간에 조회할 수 있는 횟수를 제한합니다.
@@ -7130,7 +7138,7 @@ if st.session_state.site_page == "order":
         _lookup_log = [t for t in st.session_state.get("quote_lookup_log", []) if _now_ts - t < 600]
         if not re.fullmatch(r"01[016789]\d{7,8}", _lookup_digits):
             st.warning("올바른 휴대전화 번호를 입력해 주세요.")
-        elif len(_lookup_log) >= 8:
+        elif len(_lookup_log) >= 8 and not _logged_in_customer:
             st.warning("조회를 너무 많이 하셨습니다. 10분 뒤에 다시 시도하거나 카카오톡으로 문의해 주세요.")
         else:
             _lookup_log.append(_now_ts)
