@@ -3802,6 +3802,8 @@ PRODUCE_PHOTOS = {
     "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
     "coriander": "coriander_user.webp",
     "radicchio": "https://commons.wikimedia.org/wiki/Special:FilePath/Radicchio.jpg",
+    "gosari_1kg": "gosari_1kg.webp",
+    "gosari_10kg": "gosari_10kg.webp",
     "gan_garlic": "gan_garlic.webp",
     "gan_ginger": "gan_ginger.webp",
     "manga_brown": "manga_brown.webp",
@@ -3842,6 +3844,7 @@ PRODUCE_PHOTOS = {
 }
 
 PHOTO_NAME_RULES = [
+    ("삶은고사리(10kg", "gosari_10kg"), ("삶은고사리", "gosari_1kg"),
     ("양상추소분", "lettuce_one"), ("양상추(수입", "lettuce_import"), ("양상추(국산", "lettuce_kr"),
     ("순두부", "soft_tofu"), ("팩두부", "pack_tofu"), ("곱슬이", "curly_kongnamul"),
     ("간마늘", "gan_garlic"), ("간생강", "gan_ginger"),
