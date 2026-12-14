@@ -273,6 +273,12 @@ def main():
                 new_by_date[day] = []
             continue
 
+        # 가락시장 행이 응답에 하나도 없는 날(일요일 등 휴장일에는 타 시장 자료만 내려옵니다)은
+        # 기존 기록이 없으면 거래가 없는 날로 처리합니다. 기존 기록이 있으면 아래 검증 오류로 남깁니다.
+        if day_rows and not valid and day_garak_rows == 0 and not old_by_date.get(day):
+            new_by_date[day] = []
+            continue
+
         # 원천 응답이 있었는데 유효 행이 하나도 없고 전부 0원도 아니면 데이터 이상
         if day_rows and not valid:
             validation_errors.append(

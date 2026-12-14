@@ -46,6 +46,7 @@ jobs:
 
       - name: Install browser for official Garak report
         id: install-report-browser
+        if: ${{ always() }}
         run: |
           python -m pip install --upgrade playwright
           python -m playwright install --with-deps chromium
