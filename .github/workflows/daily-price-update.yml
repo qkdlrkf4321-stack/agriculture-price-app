@@ -9,6 +9,8 @@ on:
   schedule:
     # 한국시간 05:37 실행: 기존 자동화(05:15)와 실행 시각 분리
     - cron: '37 20 * * *'
+    # 한국시간 19:07 추가 실행: 다음 경매일 시세가 전날 저녁에 올라오는지 확인 (변경이 없으면 커밋하지 않음)
+    - cron: '7 10 * * *'
   workflow_dispatch:
 
 permissions:
@@ -55,6 +57,10 @@ jobs:
         if: ${{ always() && steps.install-report-browser.outcome == 'success' }}
         run: python scripts/refresh_garak_report.py
 
+      - name: Record when prices first appeared
+        if: always()
+        run: python scripts/log_price_availability.py
+
       # Always save the status file, including when collection fails.
       - name: Commit collected data and status
         if: always()
@@ -63,6 +69,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -f prices_15days.json ]; then git add prices_15days.json; fi
           if [ -f price_update_status.json ]; then git add price_update_status.json; fi
+          if [ -f price_availability_log.json ]; then git add price_availability_log.json; fi
           if git diff --cached --quiet; then
             echo "No data or status changes to commit."
           else
