@@ -3547,6 +3547,12 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .todayjang-hero p b{color:#fff;font-weight:800}
 .todayjang-hero .todayjang-kicker{display:none}
 .tj-hero-sm{padding:30px 26px 28px !important}
+.tj-banner{display:flex;align-items:center;gap:12px;padding:0 0 18px;margin:0 0 20px;border-bottom:1px solid rgba(255,255,255,.22)}
+.tj-banner img{width:46px;height:46px;border-radius:12px;flex:0 0 46px;background:#fff;padding:3px;box-sizing:border-box}
+.tj-banner>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-width:0}
+.tj-banner b{color:#fff;font-size:24px;font-weight:900;letter-spacing:-.03em;line-height:1.15}
+.tj-banner span{color:#ffd35a;font-size:16px;font-weight:800;letter-spacing:-.02em;word-break:keep-all}
+.todayjang-hero p.tj-banner-sub{margin-top:14px !important;font-size:15px !important;color:#bcd6c4 !important;line-height:1.55 !important;word-break:keep-all}
 .tj-hero-sm h1{font-size:clamp(30px,7vw,46px) !important}
 .tj-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0}
 .tj-split{display:flex !important;flex-wrap:wrap;gap:28px;align-items:center}
@@ -3580,7 +3586,8 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .stApp .st-key-home_search_row button{min-height:50px !important;font-size:18px !important;font-weight:900 !important}
 .stApp .st-key-home_search_row input{min-height:50px !important;font-size:17px !important}
 .tj-board-foot{margin:16px 0 0;font-size:13px;line-height:1.55;color:#b9cdbf;word-break:keep-all}
-.tj-home-strip{margin:26px 0 6px;max-width:460px}
+.tj-home-strip{margin:26px 0 6px;max-width:none}
+@media (min-width:700px){.tj-home-strip .tj-strip{grid-template-columns:repeat(6,1fr)}}
 .tj-home-strip .tj-strip figcaption{color:var(--tj-ink);font-size:15px;margin-top:6px}
 .tj-points{margin:22px 0 0}
 .tj-points .tj-point{border:0;border-left:4px solid var(--tj-green);padding:2px 0 2px 16px;margin:0 0 22px}
@@ -7279,9 +7286,10 @@ if st.session_state.site_page == "brand":
     )
     st.stop()
 if st.session_state.site_page == "order":
-    st.markdown("""
-    <div class="todayjang-hero tj-hero-sm"><h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
-    <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p></div>
+    st.markdown('<div class="todayjang-hero tj-hero-sm"><div class="tj-banner"><img alt="" src="data:image/svg+xml;base64,' + _TJ_LOGO_B64 + '"><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>' + """
+    <h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
+    <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p>
+    <p class="tj-banner-sub">식당과 시장이 함께 좋아지는 거래를 만들고, 가락시장 경매 시세를 투명하게 보여드립니다.</p></div>
     <div class="tj-step"><span class="tj-n">1</span><div><b>품목 찾기</b><p>농산물 시세에서 카테고리나 검색으로 필요한 품목을 찾습니다.</p></div></div>
     <div class="tj-step"><span class="tj-n">2</span><div><b>장바구니에 담기</b><p>품목과 규격을 확인해 담습니다. 여러 품목을 한 번에 모아 요청할 수 있어요.</p></div></div>
     <div class="tj-step"><span class="tj-n">3</span><div><b>견적 요청하기</b><p>장바구니에서 주문 정보를 입력해 요청하면, 품목·수량·받는 방법에 따라 최종 공급가격을 안내해 드립니다.</p></div></div>
