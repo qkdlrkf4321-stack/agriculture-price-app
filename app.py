@@ -355,39 +355,6 @@ with st.container(key="admin_topbar"):
 
 ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authenticated)
 
-if ADMIN_MODE:
-    _refresh_col, _purchase_col, _status_col = st.columns([1, 1, 4])
-    with _refresh_col:
-        if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
-            with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
-                manual_result = refresh_prices(force=True)
-            if manual_result.get("ok"):
-                _latest_fetched_date = manual_result.get("latest_auction_date", "")
-                _expected_trade_date = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
-                if _latest_fetched_date:
-                    if _latest_fetched_date < _expected_trade_date:
-                        st.warning(
-                            f"수집은 완료됐지만 최신 거래일이 {_latest_fetched_date}입니다. "
-                            f"오늘 판매 참고가격에 필요한 {_expected_trade_date} 거래일 자료가 아직 없습니다. "
-                            "공식 보고서 반영 여부를 확인해 주세요. 기존 가격 데이터는 보존했습니다."
-                        )
-                    else:
-                        st.success(
-                            f"{manual_result.get('message', '업데이트 완료')} "
-                            f"(최신 거래일: {_latest_fetched_date})"
-                        )
-                else:
-                    st.warning("수집 응답은 성공했지만 최신 경매일을 확인하지 못했습니다.")
-                st.rerun()
-            else:
-                st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
-    with _purchase_col:
-        if st.button("📒 내 구매 현황", key="open_purchase_dashboard", use_container_width=True):
-            st.session_state.show_purchase_dashboard = True
-            st.session_state.selected_item = None
-            st.rerun()
-    with _status_col:
-        st.caption("앱은 먼저 화면을 표시합니다. 시세 새로고침 또는 구매 현황을 선택할 수 있습니다.")
 
 
 
@@ -3163,7 +3130,7 @@ if ADMIN_MODE:
         query_status_text = "조회 날짜 기록 없음"
         query_status_color = "#b7791f"
 
-    st.markdown(
+    _status_bar_html = (
         f'''<div style="display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;
         background:#f7fafc;border:1px solid #dce5ec;border-radius:11px;padding:10px 14px;
         margin:0 0 14px 0;font-size:13px;font-weight:700;color:#263746">
@@ -3173,15 +3140,15 @@ if ADMIN_MODE:
           <span>📦 {quality_rows:,}건 · {quality_items:,}개 품목 · {quality_dates:,}일</span>
           <span style="color:{query_status_color}">↻ {query_status_text}</span>
           <span style="color:{quality_color}">● {quality_label}</span>
-        </div>''',
-        unsafe_allow_html=True,
+        </div>'''
     )
+    _status_notes = []
     if query_failed_days:
-        st.warning(f"최근 자동 수집에서 {query_failed_days}일의 조회 오류가 기록되어 있습니다.")
+        _status_notes.append(("warning", f"최근 자동 수집에서 {query_failed_days}일의 조회 오류가 기록되어 있습니다."))
     if update_status.get("message"):
-        st.caption("수집 상태: " + str(update_status["message"])[:220])
+        _status_notes.append(("caption", "수집 상태: " + str(update_status["message"])[:220]))
     if update_status.get("last_attempt") and update_status.get("last_success") and update_status.get("last_attempt") != update_status.get("last_success"):
-        st.caption("최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220])
+        _status_notes.append(("caption", "최근 업데이트 시도에서 오류가 기록되어 있습니다: " + str(update_status.get("message", "세부 기록 확인 필요"))[:220]))
     # 판매 기준일은 마지막 경매일 다음 날로 고정하지 않고 실제 오늘 날짜로 표시합니다.
     # 휴장일에도 직전 실제 경매가격을 사용하되 판매 기준일은 오늘로 유지합니다.
 sales_date = pd.Timestamp(now_kst.date())
@@ -3755,6 +3722,302 @@ def _render_site_nav():
                 st.rerun()
 
 
+# 사진 라이브러리 (관리자 사진 정리 탭과 시세 화면이 함께 사용)
+@st.cache_data(ttl=60, show_spinner=False)
+def _load_photo_overrides():
+    try:
+        rows = supabase_request(
+            "GET", "product_photo_overrides",
+            params={"select": "item_name,photo_file", "limit": "1000"},
+        ) or []
+        return {str(r["item_name"]): str(r["photo_file"]) for r in rows if r.get("photo_file")}
+    except Exception:
+        return {}
+
+PHOTO_OVERRIDES = _load_photo_overrides()
+
+# 저장소 내부 농산물 사진을 사용해 외부 이미지 요청과 로딩 지연을 방지합니다.
+PRODUCE_PHOTOS = {
+    "tomato": "tomato.webp",
+    "potato": "potato_user.webp",
+    "onion": "onion_user.webp",
+    "carrot": "carrot_user.webp",
+    "spinach": "spinach_user.webp",
+    "lettuce": "lettuce_green_user.webp",
+    "lettuce_green": "lettuce_green_user.webp",
+    "lettuce_red": "lettuce_red_user.webp",
+    "cucumber": "cucumber_user.webp",
+    "eggplant": "eggplant_user.webp",
+    "button_mushroom": "button_mushroom.webp",
+    "oyster_mushroom": "oyster_mushroom_user.webp",
+    "king_oyster_mushroom": "king_oyster_user.webp",
+    "enoki_mushroom": "enoki_user.webp",
+    "shiitake_mushroom": "shiitake_user.webp",
+    "napa_cabbage": "napa_cabbage_user.webp",
+    "cabbage": "cabbage_user.webp",
+    "radish": "radish_user.webp",
+    "daikon": "daikon.webp",
+    "zucchini": "zucchini.webp",
+    "kabocha": "kabocha.webp",
+    "bell_pepper": "bell_pepper_user.webp",
+    "paprika": "paprika_user.webp",
+    "perilla": "perilla_user.webp",
+    "celery": "celery.webp",
+    "chives": "chives_user.webp",
+    "crown_daisy": "crown_daisy_user.webp",
+    "asparagus": "asparagus.webp",
+    "broccoli": "broccoli_user.webp",
+    "garlic": "garlic.webp",
+    "peeled_garlic": "peeled_garlic_user.webp",
+    "garlic_scape": "garlic_scape.webp",
+    "ginger": "ginger.webp",
+    "scallion": "scallion_user.webp",
+    "spring_onion": "spring_onion_user.webp",
+    "sweet_potato": "sweet_potato_user.webp",
+    "wood_ear": "wood_ear.webp",
+    "beet": "beet.webp",
+    "green_chili": "green_chili_user.webp",
+    "long_green_chili": "long_green_chili.webp",
+    "red_chili": "red_chili.webp",
+    "shishito_pepper": "shishito_user.webp",
+    "lotus_root": "lotus_root.webp",
+    "young_greens": "young_greens.webp",
+    "young_radish": "young_radish.webp",
+    # Wikimedia Commons에서 품목을 확인한 추가 실사 사진
+    "dolnamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Sedum_sarmentosum_Foliage.jpg/1280px-Sedum_sarmentosum_Foliage.jpg",
+    "bangpung": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg/1280px-Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg",
+    "minari": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Oenanthe_javanica.JPG/1280px-Oenanthe_javanica.JPG",
+    "aook": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/20140302Malva_verticillata.jpg/1280px-20140302Malva_verticillata.jpg",
+    "bokchoy": "bokchoy_user.webp",
+    "bireum": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Leaves_of_Amaranthus_tricolor.jpg/1280px-Leaves_of_Amaranthus_tricolor.jpg",
+    "chwinamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Aster_scaber_01.JPG/682px-Aster_scaber_01.JPG",
+    "sebalnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Sebalnamul_(Spergularia_marina).jpg",
+    "tot": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Hijiki2.JPG/960px-Hijiki2.JPG",
+    "swiss_chard": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/SwissChard.jpg/1024px-SwissChard.jpg",
+    "chamnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Chamnamul_flower_(Pimpinella_brachycarpa).jpg",
+    "water_spinach": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Water_spinach.jpg/960px-Water_spinach.jpg",
+    "oakleaf": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Oak_Leaf_Lettuce.JPG/1200px-Oak_Leaf_Lettuce.JPG",
+    "mustard_greens": "https://upload.wikimedia.org/wikipedia/commons/5/50/Mustard_greens.jpg",
+    "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
+    "coriander": "coriander_user.webp",
+    "radicchio": "https://commons.wikimedia.org/wiki/Special:FilePath/Radicchio.jpg",
+}
+
+def resolve_produce_photo(item_name):
+    # 품목 고유명만 연결합니다. 별도관리 품목과 비슷한 이름은 임의 매칭하지 않습니다.
+    import re
+    name = str(item_name or "").strip()
+    # 관리자가 직접 지정한 사진이 있으면 가장 먼저 사용합니다.
+    _override = PHOTO_OVERRIDES.get(name)
+    if _override:
+        return _override
+    compact = re.sub(r"\s+", "", name)
+    # 반홍 청양은 일반 청양과 사진 색상이 달라 홍고추 사진을 사용합니다.
+    if "청양" in compact and "반홍" in compact:
+        return PRODUCE_PHOTOS.get("red_chili", "")
+    compact = re.sub(r"\([^)]*\)", "", compact)
+    compact = re.sub(r"\[[^]]*\]", "", compact)
+    compact = re.sub(r"\d+(?:\.\d+)?(?:kg|g|개입|개|봉지|봉|단)", "", compact, flags=re.I)
+    compact = re.sub(r"/망$", "", compact)
+    compact = re.sub(r"(?:/|-)?(공장용|식당용|국산|수입|A급|B급|특품|특상|특|상|중|하|박스|소분|잔단)$", "", compact)
+    compact = compact.replace("/", "").replace(",", "").replace("+", "")
+    compact = re.sub(r"^(국산|수입|박스|봉지|팩|인큐)", "", compact)
+    aliases = {
+        "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
+        "감자": "potato", "수미감자": "potato", "햇감자": "potato",
+        "양파": "onion", "깐양파": "onion",
+        "당근": "carrot", "세척당근": "carrot",
+        "시금치": "spinach", "포항초": "spinach",
+        "상추": "lettuce_green", "청상추": "lettuce_green", "적상추": "lettuce_red",
+        "로메인": "lettuce", "로메인상추": "lettuce",
+        "오이": "cucumber", "백다다기오이": "cucumber",
+        "가지": "eggplant",
+        "양송이": "button_mushroom", "양송이버섯": "button_mushroom",
+        "느타리": "oyster_mushroom", "느타리버섯": "oyster_mushroom",
+        "팽이버섯": "enoki_mushroom", "팽이": "enoki_mushroom",
+        "새송이": "king_oyster_mushroom", "새송이버섯": "king_oyster_mushroom",
+        "표고": "shiitake_mushroom", "표고버섯": "shiitake_mushroom",
+        "배추": "napa_cabbage", "알배기배추": "napa_cabbage",
+        "양배추": "cabbage", "무": "radish", "무우": "radish",
+        "애호박": "zucchini", "주키니": "zucchini", "단호박": "kabocha",
+        "파프리카": "paprika", "피망": "bell_pepper", "깻잎": "perilla",
+        "셀러리": "celery", "샐러리": "celery", "부추": "chives",
+        "쑥갓": "crown_daisy", "브로콜리": "broccoli",
+        "마늘": "garlic", "깐마늘": "peeled_garlic", "생강": "ginger",
+        "대파": "scallion", "쪽파": "spring_onion",
+        "고구마": "sweet_potato", "목이버섯": "wood_ear",
+        "비트": "beet", "아스파라거스": "asparagus",
+        "연근": "lotus_root", "홍고추": "red_chili",
+        "청고추": "green_chili", "풋고추": "green_chili",
+        "꽈리고추": "shishito_pepper",
+        "얼갈이": "young_greens", "얼갈이배추": "young_greens",
+        "열무": "young_radish",
+        "돌나물": "dolnamul", "돈나물": "dolnamul",
+        "방풍나물": "bangpung", "방풍": "bangpung",
+        "미나리": "minari", "아욱": "aook",
+        "청경채": "bokchoy", "비름나물": "bireum", "비름": "bireum",
+        "취나물": "chwinamul", "취": "chwinamul",
+        "세발나물": "sebalnamul",
+        "톳": "tot", "톳나물": "tot",
+        "근대": "swiss_chard", "적근대": "swiss_chard",
+        "참나물": "chamnamul",
+        "단미나리": "minari", "단 미나리": "minari", "박스미나리": "minari",
+        "꽃상추": "lettuce", "쫑상추": "lettuce",
+        "깻순": "perilla", "깻바라": "perilla",
+        "노랑파프리카": "paprika", "홍파프리카": "paprika",
+        "봉지파프리카": "paprika", "청피망": "bell_pepper", "홍피망": "bell_pepper",
+        "롱그린": "long_green_chili", "아삭이": "long_green_chili",
+        "청양": "green_chili", "청양반홍": "red_chili",
+        "깐쪽파": "spring_onion", "흙쪽파": "spring_onion",
+        "깐대파": "scallion", "실파": "spring_onion",
+        "봄동": "napa_cabbage", "배추우거지": "napa_cabbage",
+        "공심채": "water_spinach", "오크리프": "oakleaf",
+        "적겨자": "mustard_greens", "청겨자": "mustard_greens",
+        "케일": "kale",
+        "고수": "coriander", "라디치오": "radicchio",
+        # Supabase 전품목 카탈로그의 상품명·포장명 표기를 기존 실사 사진에 연결합니다.
+        "흙당근": "carrot", "조림감자": "potato",
+        "꽈리": "shishito_pepper", "마늘쫑": "garlic_scape",
+        "파지마늘": "garlic", "깐생강": "ginger", "흙생강": "ginger",
+        "꽃쫑상추": "lettuce", "청쫑상추": "lettuce",
+        "참참이깻잎": "perilla", "깻순": "perilla",
+        "알배기": "napa_cabbage", "얼무": "young_radish",
+        "브로컬리": "broccoli", "깐양배추": "cabbage",
+        "백오이": "cucumber", "청오이": "cucumber",
+        "쥬키니": "zucchini", "쥬키니호박": "zucchini", "통로메인": "lettuce",
+        "햇무": "radish", "박스얼갈이": "young_greens",
+        "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
+        "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage",
+        # 같은 품목으로 확실한 표기만 기존 사진에 연결 (애매한 품목은 관리자 화면에서 직접 지정)
+        "쌈샐러리": "celery", "황소팽이": "enoki_mushroom", "누드애호박": "zucchini",
+        "튀김용밤고구마": "sweet_potato", "튀김용호박고구마": "sweet_potato",
+        # 사용자 제공 번호표(01~44) 기준 품목 별칭
+        "꽈리": "shishito_pepper", "꽈리고추": "shishito_pepper",
+        "오이고추": "long_green_chili", "청양고추": "green_chili",
+        "시금치": "spinach", "상추": "lettuce", "청상추": "lettuce",
+        "깻잎": "perilla", "부추": "chives", "고수": "coriander",
+        "얼갈이": "young_greens", "손질대파": "scallion",
+        "흙쪽파": "spring_onion", "깐쪽파": "spring_onion",
+        "청경채": "bokchoy", "마늘": "garlic", "생강": "ginger",
+        "쑥갓": "crown_daisy", "치커리": "oakleaf",
+        "느타리": "oyster_mushroom", "수입표고": "shiitake_mushroom",
+        "새송이": "king_oyster_mushroom", "팽이": "enoki_mushroom",
+        "양송이": "button_mushroom", "감자": "potato",
+        "고구마": "sweet_potato", "애호박": "zucchini",
+        "쥬키니": "zucchini", "단호박": "kabocha", "무": "radish",
+        "수입브로콜리": "broccoli", "오이": "cucumber",
+        "청오이": "cucumber", "수입당근": "carrot", "가지": "eggplant",
+        "알배기": "napa_cabbage", "빨간파프리카": "paprika",
+        "노랑파프리카": "paprika", "청피망": "bell_pepper",
+        "홍피망": "bell_pepper", "통배추": "napa_cabbage",
+        "샬롯": "onion", "양파": "onion", "양배추": "cabbage",
+        "적채": "cabbage"
+    }
+    # 사용자 제공 45장 사진: 번호표의 각 사진을 별도 파일로 보존하고 정확한 품목에 우선 연결
+    PRODUCE_PHOTOS.update({
+        "user_quari": "01_꽈리.webp",
+        "user_cheongyang": "02_청양.webp",
+        "user_oi_pepper": "03_오이고추.webp",
+        "user_red_chili": "04_홍고추.webp",
+        "user_spinach": "05_시금치.webp",
+        "user_red_leaf": "06_상추.webp",
+        "user_green_leaf": "06_청상추.webp",
+        "user_perilla": "07_깻잎.webp",
+        "user_chives": "08_부추.webp",
+        "user_coriander": "09_고수.webp",
+        "user_young_greens": "10_얼갈이.webp",
+        "user_trimmed_scallion": "11_손질대파.webp",
+        "user_soil_scallion": "12_흙쪽파.webp",
+        "user_peeled_scallion": "13_깐쪽파.webp",
+        "user_bokchoy": "14_청경채.webp",
+        "user_garlic": "15_마늘.webp",
+        "user_ginger": "16_생강.webp",
+        "user_crown_daisy": "17_쑥갓.webp",
+        "user_chicory": "18_치커리.webp",
+        "user_oyster": "19_느타리.webp",
+        "user_shiitake": "20_수입표고.webp",
+        "user_king_oyster": "21_새송이.webp",
+        "user_enoki": "22_팽이.webp",
+        "user_button_mushroom": "23_양송이.webp",
+        "user_potato": "24_감자.webp",
+        "user_sweet_potato": "25_고구마.webp",
+        "user_aeho": "26_애호박.webp",
+        "user_zucchini": "27_쥬키니.webp",
+        "user_kabocha": "28_단호박.webp",
+        "user_radish": "29_무.webp",
+        "user_broccoli": "30_수입브로콜리.webp",
+        "user_cucumber": "31_오이.webp",
+        "user_dark_cucumber": "32_청오이.webp",
+        "user_carrot": "33_수입당근.webp",
+        "user_eggplant": "34_가지.webp",
+        "user_napa": "35_알배기.webp",
+        "user_red_paprika": "36_빨강파프리카.webp",
+        "user_yellow_paprika": "37_노랑파프리카.webp",
+        "user_green_bell": "38_청피망.webp",
+        "user_red_bell": "39_홍피망.webp",
+        "user_whole_napa": "40_통배추.webp",
+        "user_shallot": "41_샬롯.webp",
+        "user_onion": "42_양파.webp",
+        "user_cabbage": "43_양배추.webp",
+        "user_red_cabbage": "44_적채.webp",
+    })
+    # 사진 번호표에 명시된 품목은 기존 일반 사진보다 사용자 사진을 우선합니다.
+    aliases.update({
+        "꽈리": "user_quari", "꽈리고추": "user_quari",
+        "청양": "user_cheongyang", "청양고추": "user_cheongyang",
+        "오이고추": "user_oi_pepper",
+        "홍고추": "user_red_chili",
+        "시금치": "user_spinach",
+        "상추": "user_red_leaf",
+        "청상추": "user_green_leaf",
+        "깻잎": "user_perilla",
+        "부추": "user_chives",
+        "고수": "user_coriander",
+        "얼갈이": "user_young_greens", "얼갈이배추": "user_young_greens",
+        "손질대파": "user_trimmed_scallion", "대파": "user_trimmed_scallion",
+        "흙쪽파": "user_soil_scallion", "깐쪽파": "user_peeled_scallion",
+        "청경채": "user_bokchoy",
+        "마늘": "user_garlic", "생강": "user_ginger",
+        "쑥갓": "user_crown_daisy",
+        "치커리": "user_chicory",
+        "느타리": "user_oyster", "느타리버섯": "user_oyster",
+        "수입표고": "user_shiitake", "표고": "user_shiitake", "표고버섯": "user_shiitake",
+        "새송이": "user_king_oyster", "새송이버섯": "user_king_oyster",
+        "팽이": "user_enoki", "팽이버섯": "user_enoki",
+        "양송이": "user_button_mushroom", "양송이버섯": "user_button_mushroom",
+        "감자": "user_potato", "고구마": "user_sweet_potato",
+        "애호박": "user_aeho", "쥬키니": "user_zucchini", "쥬키니호박": "user_zucchini",
+        "단호박": "user_kabocha", "무": "user_radish", "무우": "user_radish",
+        "수입브로콜리": "user_broccoli", "브로콜리": "user_broccoli", "브로컬리": "user_broccoli",
+        "오이": "user_cucumber", "백다다기오이": "user_cucumber",
+        "청오이": "user_dark_cucumber",
+        "수입당근": "user_carrot", "당근": "user_carrot",
+        "가지": "user_eggplant",
+        "알배기": "user_napa", "알배기배추": "user_napa",
+        "빨간파프리카": "user_red_paprika", "빨강파프리카": "user_red_paprika",
+        "노랑파프리카": "user_yellow_paprika",
+        "청피망": "user_green_bell", "홍피망": "user_red_bell",
+        "통배추": "user_whole_napa",
+        "샬롯": "user_shallot", "양파": "user_onion",
+        "양배추": "user_cabbage", "적채": "user_red_cabbage",
+    })
+    key = aliases.get(compact)
+    return PRODUCE_PHOTOS.get(key, "") if key else ""
+
+def produce_photo_data_uri(photo_file):
+    # Streamlit의 HTML sanitizer는 data: 이미지 URI를 차단할 수 있으므로
+    # 저장소에 포함된 정적 WebP 파일을 HTTPS 원본 주소로 제공합니다.
+    if not photo_file:
+        return ""
+    if str(photo_file).startswith(("https://", "http://")):
+        return photo_file
+    return (
+        "https://raw.githubusercontent.com/"
+        "qkdlrkf4321-stack/agriculture-price-app/main/"
+        f"assets/produce/{photo_file}"
+    )
+
+
 # ============================================================
 # 관리자 전용 페이지: 견적 요청 · 단골 식당 · 1:1 상담 · 품목 관리 · 데이터 상태
 # ============================================================
@@ -3763,8 +4026,8 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
     _render_site_nav()
     st.markdown("## 관리자")
     st.caption("로그인한 관리자에게만 보이는 화면입니다.")
-    _tab_quote, _tab_regular, _tab_chat, _tab_catalog, _tab_data = st.tabs(
-        ["견적 요청", "단골 식당", "1:1 상담", "품목 관리", "데이터 상태"]
+    _tab_quote, _tab_regular, _tab_chat, _tab_catalog, _tab_photo, _tab_data = st.tabs(
+        ["견적 요청", "단골 식당", "1:1 상담", "품목 관리", "사진 정리", "데이터 상태"]
     )
     with _tab_quote:
         with st.expander("📨 비회원 견적 요청 내역", expanded=False):
@@ -5207,7 +5470,86 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
                         save_catalog(all_catalog)
                         st.success(f"{restore_name} 품목을 복구했습니다.")
                         st.rerun()
+    with _tab_photo:
+        with st.expander("🖼 사진 없는 품목 정리", expanded=False):
+            _photo_dir = Path(__file__).parent / "assets" / "produce"
+            _photo_files = sorted(f.name for f in _photo_dir.glob("*.webp")) if _photo_dir.exists() else []
+            _no_photo = [n for n in dict.fromkeys(x.get("name", "") for x in load_catalog() if x.get("active", True) and x.get("name")) if not resolve_produce_photo(n)]
+            if not _no_photo:
+                st.success("사진이 없는 품목이 없습니다.")
+            else:
+                st.caption(f"사진이 없는 품목 {len(_no_photo)}개입니다. 품목을 고르고 어울리는 사진을 직접 지정해 주세요. 맞는 사진이 없으면 그대로 두세요.")
+                _pick_item = st.selectbox("품목", _no_photo, key="photo_fix_item")
+                _pick_file = st.selectbox(
+                    "사진 선택", [""] + _photo_files, key=f"photo_fix_file_{_pick_item}",
+                    format_func=lambda f: f.rsplit(".", 1)[0] if f else "— 사진을 골라 주세요 —",
+                )
+                if _pick_file:
+                    st.image(produce_photo_data_uri(_pick_file), width=160)
+                if st.button("이 사진으로 지정", key="photo_fix_save", type="primary", use_container_width=True, disabled=not _pick_file):
+                    try:
+                        supabase_request(
+                            "POST", "product_photo_overrides",
+                            params={"on_conflict": "item_name"},
+                            payload={"item_name": _pick_item, "photo_file": _pick_file},
+                            prefer="resolution=merge-duplicates",
+                        )
+                        _load_photo_overrides.clear()
+                        st.success(f"{_pick_item}에 사진을 지정했습니다.")
+                        st.rerun()
+                    except Exception:
+                        st.error("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
+            if PHOTO_OVERRIDES:
+                st.markdown("##### 직접 지정한 사진")
+                for _oi, (_oname, _ofile) in enumerate(sorted(PHOTO_OVERRIDES.items())):
+                    _oc1, _oc2 = st.columns([4, 1.3])
+                    with _oc1:
+                        st.caption(f"{_oname} → {str(_ofile).rsplit('.', 1)[0]}")
+                    with _oc2:
+                        if st.button("해제", key=f"photo_unset_{_oi}", use_container_width=True):
+                            supabase_request("DELETE", "product_photo_overrides", params={"item_name": f"eq.{_oname}"})
+                            _load_photo_overrides.clear()
+                            st.rerun()
+
+
     with _tab_data:
+        st.markdown("##### 시세 수집 상태")
+        st.markdown(_status_bar_html, unsafe_allow_html=True)
+        for _kind, _text in _status_notes:
+            (st.warning if _kind == "warning" else st.caption)(_text)
+        _refresh_col, _purchase_col, _status_col = st.columns([1, 1, 4])
+        with _refresh_col:
+            if st.button("🔄 시세 새로고침", key="manual_price_refresh", use_container_width=True):
+                with st.spinner("서울시 시세 API 연결 및 데이터 수집 중..."):
+                    manual_result = refresh_prices(force=True)
+                if manual_result.get("ok"):
+                    _latest_fetched_date = manual_result.get("latest_auction_date", "")
+                    _expected_trade_date = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
+                    if _latest_fetched_date:
+                        if _latest_fetched_date < _expected_trade_date:
+                            st.warning(
+                                f"수집은 완료됐지만 최신 거래일이 {_latest_fetched_date}입니다. "
+                                f"오늘 판매 참고가격에 필요한 {_expected_trade_date} 거래일 자료가 아직 없습니다. "
+                                "공식 보고서 반영 여부를 확인해 주세요. 기존 가격 데이터는 보존했습니다."
+                            )
+                        else:
+                            st.success(
+                                f"{manual_result.get('message', '업데이트 완료')} "
+                                f"(최신 거래일: {_latest_fetched_date})"
+                            )
+                    else:
+                        st.warning("수집 응답은 성공했지만 최신 경매일을 확인하지 못했습니다.")
+                    st.rerun()
+                else:
+                    st.error("시세 업데이트 실패: " + manual_result.get("message", "알 수 없는 오류"))
+        with _purchase_col:
+            if st.button("📒 내 구매 현황", key="open_purchase_dashboard", use_container_width=True):
+                st.session_state.show_purchase_dashboard = True
+                st.session_state.selected_item = None
+                st.rerun()
+        with _status_col:
+            st.caption("시세 새로고침과 내 구매 현황은 관리자만 사용할 수 있습니다.")
+
         if update_status.get("errors"):
             with st.expander("자동 업데이트 일부 오류 기록 보기"):
                 for err in update_status.get("errors", [])[:8]:
@@ -6685,7 +7027,7 @@ if not ADMIN_MODE and not (st.session_state.get("regular_customer") and st.sessi
 
 def _home_board_html():
     """첫 화면 시세판: 실제 가락시장 최근 경매 시세로 대표 품목 몇 개만 보여줍니다."""
-    prefixes = ["양파", "대파", "시금치", "애호박", "양송이", "깐쪽파", "가지", "청경채", "오이", "감자"]
+    prefixes = ["오이", "애호박", "가지", "대파", "양파", "시금치", "깐쪽파"]
     try:
         names = [str(x.get("name", "")) for x in load_catalog()
                  if x.get("active", True) and x.get("price_mode", "market") == "market"]
@@ -6696,7 +7038,8 @@ def _home_board_html():
     for prefix in prefixes:
         if used >= 5:
             break
-        name = next((n for n in names if n.startswith(prefix)), None)
+        _cands = [n for n in names if n.startswith(prefix) and "지오이" not in n and "장아찌" not in n]
+        name = next((n for n in _cands if re.sub(r"\s*[\(/].*$", "", n).strip() == prefix), None) or (_cands[0] if _cands else None)
         if not name:
             continue
         try:
@@ -7078,341 +7421,6 @@ with st.container(key="produce_section"):
         '</div>',
         unsafe_allow_html=True,
     )
-
-    @st.cache_data(ttl=60, show_spinner=False)
-    def _load_photo_overrides():
-        try:
-            rows = supabase_request(
-                "GET", "product_photo_overrides",
-                params={"select": "item_name,photo_file", "limit": "1000"},
-            ) or []
-            return {str(r["item_name"]): str(r["photo_file"]) for r in rows if r.get("photo_file")}
-        except Exception:
-            return {}
-
-    PHOTO_OVERRIDES = _load_photo_overrides()
-
-    # 저장소 내부 농산물 사진을 사용해 외부 이미지 요청과 로딩 지연을 방지합니다.
-    PRODUCE_PHOTOS = {
-        "tomato": "tomato.webp",
-        "potato": "potato_user.webp",
-        "onion": "onion_user.webp",
-        "carrot": "carrot_user.webp",
-        "spinach": "spinach_user.webp",
-        "lettuce": "lettuce_green_user.webp",
-        "lettuce_green": "lettuce_green_user.webp",
-        "lettuce_red": "lettuce_red_user.webp",
-        "cucumber": "cucumber_user.webp",
-        "eggplant": "eggplant_user.webp",
-        "button_mushroom": "button_mushroom.webp",
-        "oyster_mushroom": "oyster_mushroom_user.webp",
-        "king_oyster_mushroom": "king_oyster_user.webp",
-        "enoki_mushroom": "enoki_user.webp",
-        "shiitake_mushroom": "shiitake_user.webp",
-        "napa_cabbage": "napa_cabbage_user.webp",
-        "cabbage": "cabbage_user.webp",
-        "radish": "radish_user.webp",
-        "daikon": "daikon.webp",
-        "zucchini": "zucchini.webp",
-        "kabocha": "kabocha.webp",
-        "bell_pepper": "bell_pepper_user.webp",
-        "paprika": "paprika_user.webp",
-        "perilla": "perilla_user.webp",
-        "celery": "celery.webp",
-        "chives": "chives_user.webp",
-        "crown_daisy": "crown_daisy_user.webp",
-        "asparagus": "asparagus.webp",
-        "broccoli": "broccoli_user.webp",
-        "garlic": "garlic.webp",
-        "peeled_garlic": "peeled_garlic_user.webp",
-        "garlic_scape": "garlic_scape.webp",
-        "ginger": "ginger.webp",
-        "scallion": "scallion_user.webp",
-        "spring_onion": "spring_onion_user.webp",
-        "sweet_potato": "sweet_potato_user.webp",
-        "wood_ear": "wood_ear.webp",
-        "beet": "beet.webp",
-        "green_chili": "green_chili_user.webp",
-        "long_green_chili": "long_green_chili.webp",
-        "red_chili": "red_chili.webp",
-        "shishito_pepper": "shishito_user.webp",
-        "lotus_root": "lotus_root.webp",
-        "young_greens": "young_greens.webp",
-        "young_radish": "young_radish.webp",
-        # Wikimedia Commons에서 품목을 확인한 추가 실사 사진
-        "dolnamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Sedum_sarmentosum_Foliage.jpg/1280px-Sedum_sarmentosum_Foliage.jpg",
-        "bangpung": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg/1280px-Peucedanum_japonicum_Leaflets_with_obtuse_tip_and_obtuse_base_planted_on_the_field_in_Ishigaki%2C_Okinawa.jpg",
-        "minari": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Oenanthe_javanica.JPG/1280px-Oenanthe_javanica.JPG",
-        "aook": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/20140302Malva_verticillata.jpg/1280px-20140302Malva_verticillata.jpg",
-        "bokchoy": "bokchoy_user.webp",
-        "bireum": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Leaves_of_Amaranthus_tricolor.jpg/1280px-Leaves_of_Amaranthus_tricolor.jpg",
-        "chwinamul": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Aster_scaber_01.JPG/682px-Aster_scaber_01.JPG",
-        "sebalnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Sebalnamul_(Spergularia_marina).jpg",
-        "tot": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Hijiki2.JPG/960px-Hijiki2.JPG",
-        "swiss_chard": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/SwissChard.jpg/1024px-SwissChard.jpg",
-        "chamnamul": "https://commons.wikimedia.org/wiki/Special:FilePath/Chamnamul_flower_(Pimpinella_brachycarpa).jpg",
-        "water_spinach": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Water_spinach.jpg/960px-Water_spinach.jpg",
-        "oakleaf": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Oak_Leaf_Lettuce.JPG/1200px-Oak_Leaf_Lettuce.JPG",
-        "mustard_greens": "https://upload.wikimedia.org/wikipedia/commons/5/50/Mustard_greens.jpg",
-        "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
-        "coriander": "coriander_user.webp",
-        "radicchio": "https://commons.wikimedia.org/wiki/Special:FilePath/Radicchio.jpg",
-    }
-
-    def resolve_produce_photo(item_name):
-        # 품목 고유명만 연결합니다. 별도관리 품목과 비슷한 이름은 임의 매칭하지 않습니다.
-        import re
-        name = str(item_name or "").strip()
-        # 관리자가 직접 지정한 사진이 있으면 가장 먼저 사용합니다.
-        _override = PHOTO_OVERRIDES.get(name)
-        if _override:
-            return _override
-        compact = re.sub(r"\s+", "", name)
-        # 반홍 청양은 일반 청양과 사진 색상이 달라 홍고추 사진을 사용합니다.
-        if "청양" in compact and "반홍" in compact:
-            return PRODUCE_PHOTOS.get("red_chili", "")
-        compact = re.sub(r"\([^)]*\)", "", compact)
-        compact = re.sub(r"\[[^]]*\]", "", compact)
-        compact = re.sub(r"\d+(?:\.\d+)?(?:kg|g|개입|개|봉지|봉|단)", "", compact, flags=re.I)
-        compact = re.sub(r"/망$", "", compact)
-        compact = re.sub(r"(?:/|-)?(공장용|식당용|국산|수입|A급|B급|특품|특상|특|상|중|하|박스|소분|잔단)$", "", compact)
-        compact = compact.replace("/", "").replace(",", "").replace("+", "")
-        compact = re.sub(r"^(국산|수입|박스|봉지|팩|인큐)", "", compact)
-        aliases = {
-            "토마토": "tomato", "완숙토마토": "tomato", "방울토마토": "tomato",
-            "감자": "potato", "수미감자": "potato", "햇감자": "potato",
-            "양파": "onion", "깐양파": "onion",
-            "당근": "carrot", "세척당근": "carrot",
-            "시금치": "spinach", "포항초": "spinach",
-            "상추": "lettuce_green", "청상추": "lettuce_green", "적상추": "lettuce_red",
-            "로메인": "lettuce", "로메인상추": "lettuce",
-            "오이": "cucumber", "백다다기오이": "cucumber",
-            "가지": "eggplant",
-            "양송이": "button_mushroom", "양송이버섯": "button_mushroom",
-            "느타리": "oyster_mushroom", "느타리버섯": "oyster_mushroom",
-            "팽이버섯": "enoki_mushroom", "팽이": "enoki_mushroom",
-            "새송이": "king_oyster_mushroom", "새송이버섯": "king_oyster_mushroom",
-            "표고": "shiitake_mushroom", "표고버섯": "shiitake_mushroom",
-            "배추": "napa_cabbage", "알배기배추": "napa_cabbage",
-            "양배추": "cabbage", "무": "radish", "무우": "radish",
-            "애호박": "zucchini", "주키니": "zucchini", "단호박": "kabocha",
-            "파프리카": "paprika", "피망": "bell_pepper", "깻잎": "perilla",
-            "셀러리": "celery", "샐러리": "celery", "부추": "chives",
-            "쑥갓": "crown_daisy", "브로콜리": "broccoli",
-            "마늘": "garlic", "깐마늘": "peeled_garlic", "생강": "ginger",
-            "대파": "scallion", "쪽파": "spring_onion",
-            "고구마": "sweet_potato", "목이버섯": "wood_ear",
-            "비트": "beet", "아스파라거스": "asparagus",
-            "연근": "lotus_root", "홍고추": "red_chili",
-            "청고추": "green_chili", "풋고추": "green_chili",
-            "꽈리고추": "shishito_pepper",
-            "얼갈이": "young_greens", "얼갈이배추": "young_greens",
-            "열무": "young_radish",
-            "돌나물": "dolnamul", "돈나물": "dolnamul",
-            "방풍나물": "bangpung", "방풍": "bangpung",
-            "미나리": "minari", "아욱": "aook",
-            "청경채": "bokchoy", "비름나물": "bireum", "비름": "bireum",
-            "취나물": "chwinamul", "취": "chwinamul",
-            "세발나물": "sebalnamul",
-            "톳": "tot", "톳나물": "tot",
-            "근대": "swiss_chard", "적근대": "swiss_chard",
-            "참나물": "chamnamul",
-            "단미나리": "minari", "단 미나리": "minari", "박스미나리": "minari",
-            "꽃상추": "lettuce", "쫑상추": "lettuce",
-            "깻순": "perilla", "깻바라": "perilla",
-            "노랑파프리카": "paprika", "홍파프리카": "paprika",
-            "봉지파프리카": "paprika", "청피망": "bell_pepper", "홍피망": "bell_pepper",
-            "롱그린": "long_green_chili", "아삭이": "long_green_chili",
-            "청양": "green_chili", "청양반홍": "red_chili",
-            "깐쪽파": "spring_onion", "흙쪽파": "spring_onion",
-            "깐대파": "scallion", "실파": "spring_onion",
-            "봄동": "napa_cabbage", "배추우거지": "napa_cabbage",
-            "공심채": "water_spinach", "오크리프": "oakleaf",
-            "적겨자": "mustard_greens", "청겨자": "mustard_greens",
-            "케일": "kale",
-            "고수": "coriander", "라디치오": "radicchio",
-            # Supabase 전품목 카탈로그의 상품명·포장명 표기를 기존 실사 사진에 연결합니다.
-            "흙당근": "carrot", "조림감자": "potato",
-            "꽈리": "shishito_pepper", "마늘쫑": "garlic_scape",
-            "파지마늘": "garlic", "깐생강": "ginger", "흙생강": "ginger",
-            "꽃쫑상추": "lettuce", "청쫑상추": "lettuce",
-            "참참이깻잎": "perilla", "깻순": "perilla",
-            "알배기": "napa_cabbage", "얼무": "young_radish",
-            "브로컬리": "broccoli", "깐양배추": "cabbage",
-            "백오이": "cucumber", "청오이": "cucumber",
-            "쥬키니": "zucchini", "쥬키니호박": "zucchini", "통로메인": "lettuce",
-            "햇무": "radish", "박스얼갈이": "young_greens",
-            "박스얼무": "young_radish", "총알새송이": "king_oyster_mushroom",
-            "팩느타리": "oyster_mushroom", "쌈추": "napa_cabbage",
-            # 같은 품목으로 확실한 표기만 기존 사진에 연결 (애매한 품목은 관리자 화면에서 직접 지정)
-            "쌈샐러리": "celery", "황소팽이": "enoki_mushroom", "누드애호박": "zucchini",
-            "튀김용밤고구마": "sweet_potato", "튀김용호박고구마": "sweet_potato",
-            # 사용자 제공 번호표(01~44) 기준 품목 별칭
-            "꽈리": "shishito_pepper", "꽈리고추": "shishito_pepper",
-            "오이고추": "long_green_chili", "청양고추": "green_chili",
-            "시금치": "spinach", "상추": "lettuce", "청상추": "lettuce",
-            "깻잎": "perilla", "부추": "chives", "고수": "coriander",
-            "얼갈이": "young_greens", "손질대파": "scallion",
-            "흙쪽파": "spring_onion", "깐쪽파": "spring_onion",
-            "청경채": "bokchoy", "마늘": "garlic", "생강": "ginger",
-            "쑥갓": "crown_daisy", "치커리": "oakleaf",
-            "느타리": "oyster_mushroom", "수입표고": "shiitake_mushroom",
-            "새송이": "king_oyster_mushroom", "팽이": "enoki_mushroom",
-            "양송이": "button_mushroom", "감자": "potato",
-            "고구마": "sweet_potato", "애호박": "zucchini",
-            "쥬키니": "zucchini", "단호박": "kabocha", "무": "radish",
-            "수입브로콜리": "broccoli", "오이": "cucumber",
-            "청오이": "cucumber", "수입당근": "carrot", "가지": "eggplant",
-            "알배기": "napa_cabbage", "빨간파프리카": "paprika",
-            "노랑파프리카": "paprika", "청피망": "bell_pepper",
-            "홍피망": "bell_pepper", "통배추": "napa_cabbage",
-            "샬롯": "onion", "양파": "onion", "양배추": "cabbage",
-            "적채": "cabbage"
-        }
-        # 사용자 제공 45장 사진: 번호표의 각 사진을 별도 파일로 보존하고 정확한 품목에 우선 연결
-        PRODUCE_PHOTOS.update({
-            "user_quari": "01_꽈리.webp",
-            "user_cheongyang": "02_청양.webp",
-            "user_oi_pepper": "03_오이고추.webp",
-            "user_red_chili": "04_홍고추.webp",
-            "user_spinach": "05_시금치.webp",
-            "user_red_leaf": "06_상추.webp",
-            "user_green_leaf": "06_청상추.webp",
-            "user_perilla": "07_깻잎.webp",
-            "user_chives": "08_부추.webp",
-            "user_coriander": "09_고수.webp",
-            "user_young_greens": "10_얼갈이.webp",
-            "user_trimmed_scallion": "11_손질대파.webp",
-            "user_soil_scallion": "12_흙쪽파.webp",
-            "user_peeled_scallion": "13_깐쪽파.webp",
-            "user_bokchoy": "14_청경채.webp",
-            "user_garlic": "15_마늘.webp",
-            "user_ginger": "16_생강.webp",
-            "user_crown_daisy": "17_쑥갓.webp",
-            "user_chicory": "18_치커리.webp",
-            "user_oyster": "19_느타리.webp",
-            "user_shiitake": "20_수입표고.webp",
-            "user_king_oyster": "21_새송이.webp",
-            "user_enoki": "22_팽이.webp",
-            "user_button_mushroom": "23_양송이.webp",
-            "user_potato": "24_감자.webp",
-            "user_sweet_potato": "25_고구마.webp",
-            "user_aeho": "26_애호박.webp",
-            "user_zucchini": "27_쥬키니.webp",
-            "user_kabocha": "28_단호박.webp",
-            "user_radish": "29_무.webp",
-            "user_broccoli": "30_수입브로콜리.webp",
-            "user_cucumber": "31_오이.webp",
-            "user_dark_cucumber": "32_청오이.webp",
-            "user_carrot": "33_수입당근.webp",
-            "user_eggplant": "34_가지.webp",
-            "user_napa": "35_알배기.webp",
-            "user_red_paprika": "36_빨강파프리카.webp",
-            "user_yellow_paprika": "37_노랑파프리카.webp",
-            "user_green_bell": "38_청피망.webp",
-            "user_red_bell": "39_홍피망.webp",
-            "user_whole_napa": "40_통배추.webp",
-            "user_shallot": "41_샬롯.webp",
-            "user_onion": "42_양파.webp",
-            "user_cabbage": "43_양배추.webp",
-            "user_red_cabbage": "44_적채.webp",
-        })
-        # 사진 번호표에 명시된 품목은 기존 일반 사진보다 사용자 사진을 우선합니다.
-        aliases.update({
-            "꽈리": "user_quari", "꽈리고추": "user_quari",
-            "청양": "user_cheongyang", "청양고추": "user_cheongyang",
-            "오이고추": "user_oi_pepper",
-            "홍고추": "user_red_chili",
-            "시금치": "user_spinach",
-            "상추": "user_red_leaf",
-            "청상추": "user_green_leaf",
-            "깻잎": "user_perilla",
-            "부추": "user_chives",
-            "고수": "user_coriander",
-            "얼갈이": "user_young_greens", "얼갈이배추": "user_young_greens",
-            "손질대파": "user_trimmed_scallion", "대파": "user_trimmed_scallion",
-            "흙쪽파": "user_soil_scallion", "깐쪽파": "user_peeled_scallion",
-            "청경채": "user_bokchoy",
-            "마늘": "user_garlic", "생강": "user_ginger",
-            "쑥갓": "user_crown_daisy",
-            "치커리": "user_chicory",
-            "느타리": "user_oyster", "느타리버섯": "user_oyster",
-            "수입표고": "user_shiitake", "표고": "user_shiitake", "표고버섯": "user_shiitake",
-            "새송이": "user_king_oyster", "새송이버섯": "user_king_oyster",
-            "팽이": "user_enoki", "팽이버섯": "user_enoki",
-            "양송이": "user_button_mushroom", "양송이버섯": "user_button_mushroom",
-            "감자": "user_potato", "고구마": "user_sweet_potato",
-            "애호박": "user_aeho", "쥬키니": "user_zucchini", "쥬키니호박": "user_zucchini",
-            "단호박": "user_kabocha", "무": "user_radish", "무우": "user_radish",
-            "수입브로콜리": "user_broccoli", "브로콜리": "user_broccoli", "브로컬리": "user_broccoli",
-            "오이": "user_cucumber", "백다다기오이": "user_cucumber",
-            "청오이": "user_dark_cucumber",
-            "수입당근": "user_carrot", "당근": "user_carrot",
-            "가지": "user_eggplant",
-            "알배기": "user_napa", "알배기배추": "user_napa",
-            "빨간파프리카": "user_red_paprika", "빨강파프리카": "user_red_paprika",
-            "노랑파프리카": "user_yellow_paprika",
-            "청피망": "user_green_bell", "홍피망": "user_red_bell",
-            "통배추": "user_whole_napa",
-            "샬롯": "user_shallot", "양파": "user_onion",
-            "양배추": "user_cabbage", "적채": "user_red_cabbage",
-        })
-        key = aliases.get(compact)
-        return PRODUCE_PHOTOS.get(key, "") if key else ""
-
-    def produce_photo_data_uri(photo_file):
-        # Streamlit의 HTML sanitizer는 data: 이미지 URI를 차단할 수 있으므로
-        # 저장소에 포함된 정적 WebP 파일을 HTTPS 원본 주소로 제공합니다.
-        if not photo_file:
-            return ""
-        if str(photo_file).startswith(("https://", "http://")):
-            return photo_file
-        return (
-            "https://raw.githubusercontent.com/"
-            "qkdlrkf4321-stack/agriculture-price-app/main/"
-            f"assets/produce/{photo_file}"
-        )
-
-    if ADMIN_MODE:
-        with st.expander("🖼 사진 없는 품목 정리", expanded=False):
-            _photo_dir = Path(__file__).parent / "assets" / "produce"
-            _photo_files = sorted(f.name for f in _photo_dir.glob("*.webp")) if _photo_dir.exists() else []
-            _no_photo = [n for n in dict.fromkeys(x.get("name", "") for x in catalog_items if x.get("name")) if not resolve_produce_photo(n)]
-            if not _no_photo:
-                st.success("사진이 없는 품목이 없습니다.")
-            else:
-                st.caption(f"사진이 없는 품목 {len(_no_photo)}개입니다. 품목을 고르고 어울리는 사진을 직접 지정해 주세요. 맞는 사진이 없으면 그대로 두세요.")
-                _pick_item = st.selectbox("품목", _no_photo, key="photo_fix_item")
-                _pick_file = st.selectbox(
-                    "사진 선택", [""] + _photo_files, key=f"photo_fix_file_{_pick_item}",
-                    format_func=lambda f: f.rsplit(".", 1)[0] if f else "— 사진을 골라 주세요 —",
-                )
-                if _pick_file:
-                    st.image(produce_photo_data_uri(_pick_file), width=160)
-                if st.button("이 사진으로 지정", key="photo_fix_save", type="primary", use_container_width=True, disabled=not _pick_file):
-                    try:
-                        supabase_request(
-                            "POST", "product_photo_overrides",
-                            params={"on_conflict": "item_name"},
-                            payload={"item_name": _pick_item, "photo_file": _pick_file},
-                            prefer="resolution=merge-duplicates",
-                        )
-                        _load_photo_overrides.clear()
-                        st.success(f"{_pick_item}에 사진을 지정했습니다.")
-                        st.rerun()
-                    except Exception:
-                        st.error("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.")
-            if PHOTO_OVERRIDES:
-                st.markdown("##### 직접 지정한 사진")
-                for _oi, (_oname, _ofile) in enumerate(sorted(PHOTO_OVERRIDES.items())):
-                    _oc1, _oc2 = st.columns([4, 1.3])
-                    with _oc1:
-                        st.caption(f"{_oname} → {str(_ofile).rsplit('.', 1)[0]}")
-                    with _oc2:
-                        if st.button("해제", key=f"photo_unset_{_oi}", use_container_width=True):
-                            supabase_request("DELETE", "product_photo_overrides", params={"item_name": f"eq.{_oname}"})
-                            _load_photo_overrides.clear()
-                            st.rerun()
 
     # ============================================================
     # 품목별 이상 가격 / 데이터 지연 사전 점검
