@@ -3467,11 +3467,11 @@ if "quote_cart_last_added" not in st.session_state:
 def _produce_strip():
     import base64
     cells = ""
-    for name in ("06_청상추", "04_홍고추", "14_청경채"):
+    for name, label in (("06_청상추", "청상추"), ("04_홍고추", "홍고추"), ("14_청경채", "청경채"),
+                        ("37_노랑파프리카", "노랑 파프리카"), ("33_수입당근", "당근"), ("34_가지", "가지")):
         path = Path(__file__).parent / "assets" / "produce" / f"{name}.webp"
         if path.exists():
             data = base64.b64encode(path.read_bytes()).decode()
-            label = name[3:]
             cells += f'<figure><img alt="{label}" src="data:image/webp;base64,{data}"><figcaption>{label}</figcaption></figure>'
     return f'<div class="tj-strip">{cells}</div>'
 
