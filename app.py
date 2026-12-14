@@ -736,21 +736,22 @@ def render_regular_login(key, with_orders=True, with_history=False):
             st.caption("아직 지난 주문이 없습니다. 첫 견적을 보내면 여기에 표시됩니다.")
         return customer
 
-    with st.expander("🔑 단골 식당 로그인", expanded=False):
-        st.caption("사장님이 등록해 드린 단골 식당만 로그인할 수 있습니다. 로그인하면 지난 주문을 다시 담고, 구매 현황을 볼 수 있어요. 등록이 필요하면 카카오톡으로 문의해 주세요.")
-        with st.form(f"{key}_form"):
-            phone = st.text_input("전화번호", placeholder="010-0000-0000", key=f"{key}_phone")
-            pin = st.text_input("비밀번호", type="password", max_chars=8, key=f"{key}_pin")
-            go = st.form_submit_button("로그인", type="primary", use_container_width=True)
-        if go:
-            try:
-                customer, err = regular_login(phone, pin)
-            except Exception:
-                customer, err = None, "로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요."
-            if customer:
-                st.session_state.regular_customer = customer
-                st.rerun()
-            st.error(err)
+    with st.container(key="regular_login_box"):
+        with st.expander("🔑 단골 식당 로그인", expanded=False):
+            st.caption("사장님이 등록해 드린 단골 식당만 로그인할 수 있습니다. 로그인하면 지난 주문을 다시 담고, 구매 현황을 볼 수 있어요. 등록이 필요하면 카카오톡으로 문의해 주세요.")
+            with st.form(f"{key}_form"):
+                phone = st.text_input("전화번호", placeholder="010-0000-0000", key=f"{key}_phone")
+                pin = st.text_input("비밀번호", type="password", max_chars=8, key=f"{key}_pin")
+                go = st.form_submit_button("로그인", type="primary", use_container_width=True)
+            if go:
+                try:
+                    customer, err = regular_login(phone, pin)
+                except Exception:
+                    customer, err = None, "로그인 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요."
+                if customer:
+                    st.session_state.regular_customer = customer
+                    st.rerun()
+                st.error(err)
     return None
 
 
@@ -3511,6 +3512,11 @@ def _brandbar_html():
 def _apply_tj_design():
     st.markdown("<style>@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');</style>", unsafe_allow_html=True)
     st.markdown("""<style>
+.stApp .st-key-regular_login_box [data-testid="stExpander"]{background:#0f3f2a !important;border:0 !important;border-radius:14px !important}
+.stApp .st-key-regular_login_box [data-testid="stExpander"] summary{background:#0f3f2a !important;border-radius:14px !important;padding:14px 16px !important}
+.stApp .st-key-regular_login_box [data-testid="stExpander"] summary,.stApp .st-key-regular_login_box [data-testid="stExpander"] summary *{color:#fff !important;font-weight:800 !important;font-size:17px !important}
+.stApp .st-key-regular_login_box [data-testid="stExpander"] summary svg{fill:#ffd35a !important;color:#ffd35a !important}
+.stApp .st-key-regular_login_box [data-testid="stExpanderDetails"]{background:#fff !important;border-radius:0 0 14px 14px !important}
 :root{--tj-deep:#0f3f2a;--tj-green:#17754a;--tj-soft:#eef5ef;--tj-surface:#f5f7f4;--tj-line:#d9e1db;--tj-ink:#14201a;--tj-mute:#4c5a52;--tj-up:#c42b2b;--tj-down:#1a5cc0;--tj-amber:#fff6dc}
 .stApp,.stApp p,.stApp label,.stApp input,.stApp textarea,.stApp button,.stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp [data-testid="stMarkdownContainer"]{font-family:'Pretendard','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif !important}
 .stApp{background:#fff;color:var(--tj-ink);font-variant-numeric:tabular-nums}
