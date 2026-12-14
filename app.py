@@ -3548,6 +3548,8 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .todayjang-hero .todayjang-kicker{display:none}
 .tj-hero-sm{padding:30px 26px 28px !important}
 .tj-banner{display:flex;align-items:center;gap:12px;padding:0 0 18px;margin:0 0 20px;border-bottom:1px solid rgba(255,255,255,.22)}
+.tj-slogan-bar{background:var(--tj-deep);border-radius:16px;padding:14px 18px;margin:16px 0 18px}
+.tj-slogan-bar .tj-banner{padding:0;margin:0;border:0}
 .tj-banner img{width:46px;height:46px;border-radius:12px;flex:0 0 46px;background:#fff;padding:3px;box-sizing:border-box}
 .tj-banner>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-width:0}
 .tj-banner b{color:#fff;font-size:24px;font-weight:900;letter-spacing:-.03em;line-height:1.15}
@@ -7262,6 +7264,7 @@ if st.session_state.site_page == "brand":
     st.markdown(
         '<h1 class="tj-home-h1">좋은 식재료,<br>더 나은 오늘.</h1>'
         '<p class="tj-home-sub">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>'
+        '<div class="tj-slogan-bar"><div class="tj-banner"><img alt="" src="data:image/svg+xml;base64,' + _TJ_LOGO_B64 + '"><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div></div>'
         + _home_board_html(),
         unsafe_allow_html=True,
     )
