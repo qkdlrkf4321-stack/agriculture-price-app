@@ -3690,6 +3690,16 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .stApp .st-key-produce_section [class*="st-key-product_actions_"] [class*="st-key-quote_add_"] [data-testid="stBaseButton-secondary"]{background:var(--tj-green) !important;border:0 !important}
 .stApp .st-key-produce_section .mobile-produce-info{padding-right:54px !important}
 .stApp .st-key-produce_section .mobile-produce-card{min-height:116px !important}
+/* 가격 글씨가 잘리지 않도록: 가격 칸은 내용만큼 넓히고, 좁은 화면에서는 글씨를 줄임 */
+.stApp .st-key-produce_section .mobile-produce-pricebox{flex:0 0 auto !important;width:auto !important;min-width:96px !important;max-width:none !important;overflow:visible !important}
+.stApp .st-key-produce_section .mobile-produce-price{white-space:nowrap !important}
+@media (max-width:640px){
+  .stApp .mobile-produce-price{font-size:19px !important;letter-spacing:-.05em !important}
+  .stApp .mobile-produce-name{font-size:18px !important}
+}
+@media (max-width:380px){
+  .stApp .mobile-produce-price{font-size:17px !important}
+}
 
 /* 제목·안내 글 */
 .stApp h2,.stApp h3{font-size:24px !important;font-weight:900 !important;color:var(--tj-deep) !important;letter-spacing:-.03em}
