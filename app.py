@@ -5546,6 +5546,7 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
             if st.button("📒 내 구매 현황", key="open_purchase_dashboard", use_container_width=True):
                 st.session_state.show_purchase_dashboard = True
                 st.session_state.selected_item = None
+                st.session_state.site_page = "market"
                 st.rerun()
         with _status_col:
             st.caption("시세 새로고침과 내 구매 현황은 관리자만 사용할 수 있습니다.")
