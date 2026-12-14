@@ -21,7 +21,7 @@
 - `NHN_USER_ACCESS_KEY_ID`: NHN Cloud API Security Settings에서 만든 User Access Key ID
 - `NHN_SECRET_ACCESS_KEY`: 위 User Access Key의 Secret Access Key
 - `NHN_NOTIFICATION_HUB_APP_KEY`: NHN Cloud Notification Hub 프로젝트 AppKey
-- `NHN_ALIMTALK_SENDER_KEY`: NHN에 등록·활성화한 풍경농산 카카오톡 채널 발신키
+- `NHN_ALIMTALK_SENDER_KEY`: NHN에 등록·활성화한 햇살팜 카카오톡 채널 발신키
 - `NHN_ALIMTALK_TEMPLATE_ID`: 카카오 검수가 승인된 NORMAL 알림톡 견적 회신 템플릿 ID
 
 ### GitHub Actions Repository Secret
@@ -65,7 +65,7 @@
 ### NHN Cloud / 카카오 사전 준비
 
 1. NHN Cloud 콘솔에서 프로젝트를 만들고 Notification Hub를 활성화한 뒤 본인 인증을 완료합니다.
-2. 카카오톡 채널 관리자센터에서 풍경농산 채널의 비즈니스 인증을 완료합니다. 채널 공개와 검색 허용을 켭니다.
+2. 카카오톡 채널 관리자센터에서 햇살팜 채널의 비즈니스 인증을 완료합니다. 채널 공개와 검색 허용을 켭니다.
 3. NHN Cloud 콘솔 > Notification Hub > 발신 정보 > 발신 프로필 관리에서 채널 ID, 관리자 휴대전화, 카테고리를 입력하고 휴대전화 인증 토큰으로 발신 프로필을 등록합니다.
 4. Notification Hub > 템플릿에서 docs/nhn-alimtalk-quote-template.md의 문구와 변수명을 이용해 ALIMTALK / NORMAL 견적 회신 템플릿을 등록하고 카카오 검수 승인을 받습니다. 승인 전에는 발송할 수 없습니다.
 5. NHN Cloud 계정 메뉴 > API Security Settings에서 User Access Key ID / Secret Access Key를 발급합니다. Secret Access Key는 생성 직후 안전한 곳에 보관합니다.
@@ -109,5 +109,5 @@ NHN_ALIMTALK_TEMPLATE_ID = "카카오 승인 견적 템플릿 ID"
 - 고객 알림톡은 별도 승인 템플릿 ID와 고객의 선택 동의가 확인된 뒤 연결합니다. 기존 견적 알림톡 템플릿을 임의로 재사용하지 않습니다.
 
 - 카카오 고객 답변 알림톡은 별도 검수 승인된 템플릿을 사용합니다. Streamlit Secrets에 `NHN_CUSTOMER_MESSAGE_TEMPLATE_ID`를 추가로 등록해야 하며, 기존 견적 회신 템플릿과 공유하지 않습니다.
-- 고객 답변 알림톡 템플릿 변수: `customer_name`, `message_preview`, `portal_url`. 예시 문구: "#{customer_name}님, 풍경농산에서 새 답변이 도착했습니다. 내용: #{message_preview} 홈페이지에서 확인해 주세요: #{portal_url}"
+- 고객 답변 알림톡 템플릿 변수: `customer_name`, `message_preview`, `portal_url`. 예시 문구: "#{customer_name}님, 햇살팜에서 새 답변이 도착했습니다. 내용: #{message_preview} 홈페이지에서 확인해 주세요: #{portal_url}"
 - Supabase Auth Kakao Provider 설정: Provider Client ID/Secret 입력, Kakao Developers Redirect URI는 `https://rkgkyrmtkklvmqkkghnr.supabase.co/auth/v1/callback`, 추가 허용 Redirect URL은 `https://agriculture-price-app-gagnahqmpestqsgiyyo9qw.streamlit.app/app/static/customer.html`입니다.
