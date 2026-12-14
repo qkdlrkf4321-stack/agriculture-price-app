@@ -111,3 +111,5 @@ NHN_ALIMTALK_TEMPLATE_ID = "카카오 승인 견적 템플릿 ID"
 - 카카오 고객 답변 알림톡은 별도 검수 승인된 템플릿을 사용합니다. Streamlit Secrets에 `NHN_CUSTOMER_MESSAGE_TEMPLATE_ID`를 추가로 등록해야 하며, 기존 견적 회신 템플릿과 공유하지 않습니다.
 - 고객 답변 알림톡 템플릿 변수: `customer_name`, `message_preview`, `portal_url`. 예시 문구: "#{customer_name}님, 햇살팜에서 새 답변이 도착했습니다. 내용: #{message_preview} 홈페이지에서 확인해 주세요: #{portal_url}"
 - Supabase Auth Kakao Provider 설정: Provider Client ID/Secret 입력, Kakao Developers Redirect URI는 `https://rkgkyrmtkklvmqkkghnr.supabase.co/auth/v1/callback`, 추가 허용 Redirect URL은 `https://agriculture-price-app-gagnahqmpestqsgiyyo9qw.streamlit.app/app/static/customer.html`입니다.
+
+<!-- Render 자동 배포 확인용 -->
