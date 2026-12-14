@@ -6767,16 +6767,22 @@ if st.session_state.site_page == "order":
     if st.session_state.get("regular_notice"):
         st.success(st.session_state.pop("regular_notice"))
     st.markdown("### 이미 요청한 견적 확인")
-    st.caption("견적 접수번호와 요청 당시 입력한 휴대전화 번호를 입력하면 진행 상태와 담당자 회신 내용을 확인할 수 있습니다.")
+    st.caption("견적을 요청할 때 입력한 휴대전화 번호만 입력하면, 지금까지 요청한 견적과 담당자 회신을 한 번에 볼 수 있습니다.")
     with st.form("customer_quote_lookup_form"):
-        _lookup_code = st.text_input("견적 접수번호", placeholder="예: Q261213-ABC123").strip().upper()
         _lookup_phone = st.text_input("요청한 휴대전화 번호", placeholder="010-0000-0000").strip()
         _lookup_submit = st.form_submit_button("내 견적 확인하기", type="primary", use_container_width=True)
     if _lookup_submit:
         _lookup_digits = re.sub(r"\D", "", _lookup_phone)
-        if not _lookup_code or not re.fullmatch(r"01[016789]\d{7,8}", _lookup_digits):
-            st.warning("견적 접수번호와 올바른 휴대전화 번호를 입력해 주세요.")
+        # 번호를 하나씩 바꿔 가며 남의 견적을 훑어보는 것을 막기 위해 한 접속에서 짧은 시간에 조회할 수 있는 횟수를 제한합니다.
+        _now_ts = dt.datetime.now().timestamp()
+        _lookup_log = [t for t in st.session_state.get("quote_lookup_log", []) if _now_ts - t < 600]
+        if not re.fullmatch(r"01[016789]\d{7,8}", _lookup_digits):
+            st.warning("올바른 휴대전화 번호를 입력해 주세요.")
+        elif len(_lookup_log) >= 8:
+            st.warning("조회를 너무 많이 하셨습니다. 10분 뒤에 다시 시도하거나 카카오톡으로 문의해 주세요.")
         else:
+            _lookup_log.append(_now_ts)
+            st.session_state.quote_lookup_log = _lookup_log
             _lookup_formatted_phone = (
                 f"{_lookup_digits[:3]}-{_lookup_digits[3:7]}-{_lookup_digits[7:]}"
                 if len(_lookup_digits) == 11
@@ -6787,48 +6793,57 @@ if st.session_state.site_page == "order":
                     "GET",
                     "quote_requests",
                     params={
-                        "select": "quote_code,company_name,phone,items,status,quote_total,quote_message,quote_prepared_at,created_at",
-                        "quote_code": f"eq.{_lookup_code}",
+                        "select": "quote_code,company_name,delivery_date,items,status,quote_total,quote_message,quote_prepared_at,created_at",
                         "phone": f"eq.{_lookup_formatted_phone}",
-                        "limit": "1",
+                        "order": "created_at.desc",
+                        "limit": "20",
                     },
                 )
                 if not _customer_quote_rows:
-                    st.info("일치하는 견적을 찾지 못했습니다. 접수번호와 연락처를 다시 확인해 주세요.")
+                    st.info("이 번호로 요청한 견적을 찾지 못했습니다. 요청할 때 입력한 번호가 맞는지 확인해 주세요.")
                 else:
-                    _customer_quote = _customer_quote_rows[0]
-                    _customer_status = {
+                    _status_names = {
                         "new": "신규 접수",
                         "reviewing": "담당자 확인 중",
                         "quoted": "견적 회신 완료",
                         "completed": "완료",
                         "cancelled": "취소",
-                    }.get(str(_customer_quote.get("status", "new")), "진행 상태 확인 중")
-                    st.success(f"견적 상태: {_customer_status}")
-                    st.markdown(f"**상호명:** {_customer_quote.get('company_name', '')}")
-                    st.markdown(f"**접수번호:** {_customer_quote.get('quote_code', '')}")
-                    if _customer_quote.get("quote_total") is not None:
-                        st.metric("견적 합계", format_price(_customer_quote.get("quote_total")))
-                    if _customer_quote.get("quote_message"):
-                        st.markdown("#### 담당자 안내")
-                        st.write(_customer_quote.get("quote_message"))
-                    if _customer_quote.get("items"):
-                        st.markdown("#### 요청 품목")
-                        _quote_display_rows = []
-                        for _requested_item in (_customer_quote.get("items") or []):
-                            _quote_display_rows.append({
-                                "품목": _requested_item.get("item", ""),
-                                "등급 / 규격": " · ".join(x for x in [
-                                    _requested_item.get("grade", ""),
-                                    _requested_item.get("unit", ""),
-                                ] if x),
-                                "수량": _requested_item.get("quantity", ""),
-                            })
-                        st.dataframe(pd.DataFrame(_quote_display_rows), use_container_width=True, hide_index=True)
-                    if _customer_quote.get("quote_prepared_at"):
-                        st.caption(f"견적 작성 시각: {str(_customer_quote.get('quote_prepared_at'))[:16].replace('T', ' ')}")
-            except Exception as _quote_lookup_error:
-                st.error(f"견적 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요. ({_quote_lookup_error})")
+                    }
+                    st.success(f"요청한 견적 {len(_customer_quote_rows)}건")
+                    for _qi, _customer_quote in enumerate(_customer_quote_rows):
+                        _q_status = _status_names.get(str(_customer_quote.get("status", "new")), "진행 상태 확인 중")
+                        _q_day = str(_customer_quote.get("created_at", ""))[:10].replace("-", ".")
+                        _q_items = _customer_quote.get("items") or []
+                        _q_first = str(_q_items[0].get("item", "")) if _q_items else "품목 없음"
+                        _q_summary = _q_first + (f" 외 {len(_q_items) - 1}건" if len(_q_items) > 1 else "")
+                        with st.expander(f"{_q_day} · {_q_summary} · {_q_status}", expanded=(_qi == 0)):
+                            st.markdown(f"**상태:** {_q_status}")
+                            st.markdown(f"**상호명:** {_customer_quote.get('company_name', '')}")
+                            st.caption(f"접수번호 {_customer_quote.get('quote_code', '')}")
+                            if _customer_quote.get("delivery_date"):
+                                st.markdown(f"**희망 수령일:** {str(_customer_quote.get('delivery_date')).replace('-', '.')}")
+                            if _customer_quote.get("quote_total") is not None:
+                                st.metric("견적 합계", format_price(_customer_quote.get("quote_total")))
+                            if _customer_quote.get("quote_message"):
+                                st.markdown("#### 담당자 안내")
+                                st.write(_customer_quote.get("quote_message"))
+                            if _q_items:
+                                st.markdown("#### 요청 품목")
+                                _quote_display_rows = []
+                                for _requested_item in _q_items:
+                                    _quote_display_rows.append({
+                                        "품목": _requested_item.get("item", ""),
+                                        "등급 / 규격": " · ".join(x for x in [
+                                            _requested_item.get("grade", ""),
+                                            _requested_item.get("unit", ""),
+                                        ] if x),
+                                        "수량": _requested_item.get("quantity", ""),
+                                    })
+                                st.dataframe(pd.DataFrame(_quote_display_rows), use_container_width=True, hide_index=True)
+                            if _customer_quote.get("quote_prepared_at"):
+                                st.caption(f"견적 작성 시각: {str(_customer_quote.get('quote_prepared_at'))[:16].replace('T', ' ')}")
+            except Exception:
+                st.error("견적 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.")
     if KAKAO_CHANNEL_URL:
         st.markdown(f'<a href="{KAKAO_CHANNEL_URL}" target="_blank" rel="noopener" style="display:block;text-align:center;padding:14px;border-radius:12px;background:#fee500;color:#222;font-weight:900;text-decoration:none;margin:12px 0">💬 카카오톡으로 주문 문의하기</a>', unsafe_allow_html=True)
     if st.button("품목을 선택하고 견적 요청하기 →", key="order_to_market", type="primary", use_container_width=True):
