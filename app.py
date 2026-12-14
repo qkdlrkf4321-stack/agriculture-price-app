@@ -849,9 +849,9 @@ def build_quote_kakao_message(quote, items, total_amount):
     contact = str(quote.get("contact_name", "")).strip()
     greeting_name = f"{company} {contact}님" if contact else f"{company}님"
     lines = [
-        "[풍경농산 견적 안내]",
+        "[햇살팜 견적 안내]",
         "",
-        f"{greeting_name}, 안녕하세요. 풍경농산입니다.",
+        f"{greeting_name}, 안녕하세요. 햇살팜입니다.",
         "요청하신 농산물 견적을 안내드립니다.",
         "",
     ]
@@ -878,7 +878,7 @@ def build_quote_kakao_message(quote, items, total_amount):
     lines.extend([
         "",
         "※ 실제 납품 단가와 수량은 재고 및 배송 조건 확인 후 최종 확정됩니다.",
-        "감사합니다. 풍경농산 드림",
+        "감사합니다. 햇살팜 드림",
     ])
     return "\n".join(lines)
 
@@ -4566,7 +4566,7 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
                                 "order": "created_at.asc", "limit": "300"},
                     )
                     for _thread_msg in (_thread_messages or []):
-                        _who = "고객" if _thread_msg.get("sender_type") == "customer" else "풍경농산"
+                        _who = "고객" if _thread_msg.get("sender_type") == "customer" else "햇살팜"
                         _stamp = str(_thread_msg.get("created_at") or "")[:16].replace("T", " ")
                         with st.chat_message("user" if _who == "고객" else "assistant"):
                             st.caption(f"{_who} · {_stamp}")

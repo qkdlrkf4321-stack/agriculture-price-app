@@ -2,7 +2,7 @@
 
 Use this as the proposed **NORMAL / information-only** template in NHN Cloud Notification Hub. Submit it for Kakao review and use it only after approval.
 
-**Template name:** 풍경농산_견적회신  
+**Template name:** 햇살팜_견적회신  
 **Message purpose:** NORMAL  
 **Channel:** ALIMTALK  
 **Sender profile type:** NORMAL
@@ -10,7 +10,7 @@ Use this as the proposed **NORMAL / information-only** template in NHN Cloud Not
 ## Message body
 
 ```text
-[풍경농산 견적 안내]
+[햇살팜 견적 안내]
 #{company_name}님, 요청하신 견적 신청에 대한 회신입니다.
 
 #{quote_items}
