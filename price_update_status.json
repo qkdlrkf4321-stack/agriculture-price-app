@@ -1,33 +1,32 @@
 {
-  "last_success": "2026-12-14T12:21:02.883953+09:00",
-  "last_attempt": "2026-12-14T12:29:27.822239+09:00",
-  "row_count": 10265,
-  "message": "일부 날짜 수집 또는 검증 실패 15건. 기존 데이터는 보존했습니다.",
-  "diagnostic": "일부 날짜 수집 또는 검증 실패 15건. 기존 데이터는 보존했습니다.",
-  "errors": [
-    "2026-12-12: 2026-12-12: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-12/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46556ee900>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-13: 2026-12-13: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-13/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46556edeb0>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-14: 2026-12-14: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-14/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46556ee1e0>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-10: 2026-12-10: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-10/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655708b30>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-09: 2026-12-09: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-09/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655709c70>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-11: 2026-12-11: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-11/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655709340>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-07: 2026-12-07: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-07/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46557542c0>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-08: 2026-12-08: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-08/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f465570b920>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-06: 2026-12-06: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-06/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655754c20>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-04: 2026-12-04: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-04/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655756810>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-03: 2026-12-03: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-03/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46557571d0>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-05: 2026-12-05: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-05/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655757b30>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-02: 2026-12-02: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-02/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655782060>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-12-01: 2026-12-01: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-12-01/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f46557829c0>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))",
-    "2026-11-30: 2026-11-30: HTTPConnectionPool(host='openapi.seoul.go.kr', port=8088): Max retries exceeded with url: /567673756a6464643233424954495a/json/foodAuctionItemPrice/1/1000/%20/2026-11-30/ (Caused by ConnectTimeoutError(<HTTPConnection(host='openapi.seoul.go.kr', port=8088) at 0x7f4655783320>, 'Connection to openapi.seoul.go.kr timed out. (connect timeout=5)'))"
-  ],
+  "last_success": "2026-12-14T16:31:10.342412+09:00",
+  "last_attempt": "2026-12-14T16:31:10.342412+09:00",
+  "row_count": 10264,
+  "message": "API 수집 완료: 14/14일. 2026-12-14 날짜는 공식 가락시장 보고서에서 반영합니다.",
+  "diagnostic": "API 조회 14일, API 완료 14일, 공식 보고서 대기 1일, 실패/검증 이상 0건, 최신 경매일 2026-12-14, 유효성 제외 0건, 현재가 0원 제외 10758건",
+  "errors": [],
   "latest_auction_date": "2026-12-14",
   "unique_item_count": 294,
   "auction_date_count": 12,
-  "successful_query_days": 0,
-  "failed_query_days": 15,
-  "lookback_days": 15,
-  "daily_fetched_counts": {},
+  "successful_query_days": 14,
+  "failed_query_days": 0,
+  "lookback_days": 14,
+  "daily_fetched_counts": {
+    "2026-11-30": 1636,
+    "2026-12-01": 1642,
+    "2026-12-02": 1640,
+    "2026-12-03": 1642,
+    "2026-12-04": 1644,
+    "2026-12-05": 1644,
+    "2026-12-06": 0,
+    "2026-12-07": 1648,
+    "2026-12-08": 1652,
+    "2026-12-09": 1644,
+    "2026-12-10": 1646,
+    "2026-12-11": 1648,
+    "2026-12-12": 0,
+    "2026-12-13": 0
+  },
   "daily_saved_counts": {
     "2026-11-30": 818,
     "2026-12-01": 821,
@@ -37,32 +36,552 @@
     "2026-12-05": 822,
     "2026-12-07": 825,
     "2026-12-08": 827,
-    "2026-12-09": 822,
-    "2026-12-10": 824,
-    "2026-12-11": 825,
+    "2026-12-09": 823,
+    "2026-12-10": 823,
+    "2026-12-11": 824,
     "2026-12-14": 1218
   },
   "invalid_rows_removed": 0,
-  "validation": "최종 10,265건, 품목 294개, 경매일 12일, 조회 성공 0/15일, 유효성 제외 0건, 현재가 0원 제외 0건",
+  "validation": "최종 10,264건, 품목 294개, 경매일 12일, 조회 성공 14/14일, 유효성 제외 0건, 현재가 0원 제외 10758건",
   "source": "GitHub Actions scheduled workflow",
-  "api_response_date_counts": {},
-  "api_response_samples": {},
-  "invalid_reason_counts": {},
-  "invalid_row_samples": {},
-  "duplicate_group_count": 0,
-  "duplicate_rows_removed": 0,
-  "duplicate_group_samples": [],
-  "zero_price_rows_excluded": 0,
+  "api_response_date_counts": {
+    "2026-12-13": {
+      "2026-12-13": 2000
+    },
+    "2026-12-11": {
+      "2026-12-11": 4000
+    },
+    "2026-12-12": {
+      "2026-12-12": 4000
+    },
+    "2026-12-10": {
+      "2026-12-10": 4000
+    },
+    "2026-12-09": {
+      "2026-12-09": 4000
+    },
+    "2026-12-08": {
+      "2026-12-08": 4000
+    },
+    "2026-12-07": {
+      "2026-12-07": 4000
+    },
+    "2026-12-06": {
+      "2026-12-06": 4000
+    },
+    "2026-12-05": {
+      "2026-12-05": 4000
+    },
+    "2026-12-04": {
+      "2026-12-04": 4000
+    },
+    "2026-12-03": {
+      "2026-12-03": 4000
+    },
+    "2026-12-02": {
+      "2026-12-02": 4000
+    },
+    "2026-12-01": {
+      "2026-12-01": 4000
+    },
+    "2026-11-30": {
+      "2026-11-30": 4000
+    }
+  },
+  "api_response_samples": {
+    "2026-12-13": [
+      {
+        "GET_DATE": "2026-12-13",
+        "P_PS_GUBUN": "강서시장(경매)",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-13",
+        "P_PS_GUBUN": "강서시장(경매)",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-13",
+        "P_PS_GUBUN": "강서시장(경매)",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-11": [
+      {
+        "GET_DATE": "2026-12-11",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-11",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-11",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-12": [
+      {
+        "GET_DATE": "2026-12-12",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-12",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-12",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-10": [
+      {
+        "GET_DATE": "2026-12-10",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-10",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-10",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-09": [
+      {
+        "GET_DATE": "2026-12-09",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-09",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-09",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-08": [
+      {
+        "GET_DATE": "2026-12-08",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-08",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-08",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-07": [
+      {
+        "GET_DATE": "2026-12-07",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-07",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-07",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-06": [
+      {
+        "GET_DATE": "2026-12-06",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-06",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-06",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-05": [
+      {
+        "GET_DATE": "2026-12-05",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-05",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-05",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-04": [
+      {
+        "GET_DATE": "2026-12-04",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-04",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-04",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-03": [
+      {
+        "GET_DATE": "2026-12-03",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-03",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-03",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-02": [
+      {
+        "GET_DATE": "2026-12-02",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-02",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-02",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-12-01": [
+      {
+        "GET_DATE": "2026-12-01",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-01",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-12-01",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ],
+    "2026-11-30": [
+      {
+        "GET_DATE": "2026-11-30",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-11-30",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      },
+      {
+        "GET_DATE": "2026-11-30",
+        "P_PS_GUBUN": "가락시장",
+        "PUM_MN_A": "고구마"
+      }
+    ]
+  },
+  "invalid_reason_counts": {
+    "2026-12-13": {},
+    "2026-12-11": {},
+    "2026-12-12": {},
+    "2026-12-10": {},
+    "2026-12-09": {},
+    "2026-12-08": {},
+    "2026-12-07": {},
+    "2026-12-06": {},
+    "2026-12-05": {},
+    "2026-12-04": {},
+    "2026-12-03": {},
+    "2026-12-02": {},
+    "2026-12-01": {},
+    "2026-11-30": {}
+  },
+  "invalid_row_samples": {
+    "2026-12-13": [],
+    "2026-12-11": [],
+    "2026-12-12": [],
+    "2026-12-10": [],
+    "2026-12-09": [],
+    "2026-12-08": [],
+    "2026-12-07": [],
+    "2026-12-06": [],
+    "2026-12-05": [],
+    "2026-12-04": [],
+    "2026-12-03": [],
+    "2026-12-02": [],
+    "2026-12-01": [],
+    "2026-11-30": []
+  },
+  "duplicate_group_count": 9040,
+  "duplicate_rows_removed": 9040,
+  "duplicate_group_samples": [
+    {
+      "count": 2,
+      "rows": [
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "상",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "21932",
+          "PAV_P_A": "25001",
+          "PAV_PY_A": "22720",
+          "A_B": "88",
+          "A_C": "97",
+          "E_NAME": "상",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "1",
+          "UNIT_CD": "01"
+        },
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "상",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "21932",
+          "PAV_P_A": "25001",
+          "PAV_PY_A": "22720",
+          "A_B": "88",
+          "A_C": "97",
+          "E_NAME": "상",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "1",
+          "UNIT_CD": "01"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "rows": [
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "하",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "7573",
+          "PAV_P_A": "8317",
+          "PAV_PY_A": "7593",
+          "A_B": "91",
+          "A_C": "100",
+          "E_NAME": "하",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "3",
+          "UNIT_CD": "01"
+        },
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "하",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "7573",
+          "PAV_P_A": "8317",
+          "PAV_PY_A": "7593",
+          "A_B": "91",
+          "A_C": "100",
+          "E_NAME": "하",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "3",
+          "UNIT_CD": "01"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "rows": [
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "특",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "39802",
+          "PAV_P_A": "40618",
+          "PAV_PY_A": "34581",
+          "A_B": "98",
+          "A_C": "115",
+          "E_NAME": "특",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "0",
+          "UNIT_CD": "01"
+        },
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "특",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "39802",
+          "PAV_P_A": "40618",
+          "PAV_PY_A": "34581",
+          "A_B": "98",
+          "A_C": "115",
+          "E_NAME": "특",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "0",
+          "UNIT_CD": "01"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "rows": [
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "중",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "15401",
+          "PAV_P_A": "16749",
+          "PAV_PY_A": "14644",
+          "A_B": "92",
+          "A_C": "105",
+          "E_NAME": "중",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "2",
+          "UNIT_CD": "01"
+        },
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15100",
+          "G_NAME_A": "중",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "15401",
+          "PAV_P_A": "16749",
+          "PAV_PY_A": "14644",
+          "A_B": "92",
+          "A_C": "105",
+          "E_NAME": "중",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "2",
+          "UNIT_CD": "01"
+        }
+      ]
+    },
+    {
+      "count": 2,
+      "rows": [
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "호박밤 고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15103",
+          "G_NAME_A": "상",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "24530",
+          "PAV_P_A": "29599",
+          "PAV_PY_A": "25721",
+          "A_B": "83",
+          "A_C": "95",
+          "E_NAME": "상",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "1",
+          "UNIT_CD": "01"
+        },
+        {
+          "P_PS_GUBUN": "가락시장",
+          "PUM_MN_A": "호박밤 고구마",
+          "GET_DATE": "2026-12-05",
+          "PUM_CD": "15103",
+          "G_NAME_A": "상",
+          "UNIT_QTY": "10",
+          "U_NAME": "10키로상자",
+          "AV_P_A": "24530",
+          "PAV_P_A": "29599",
+          "PAV_PY_A": "25721",
+          "A_B": "83",
+          "A_C": "95",
+          "E_NAME": "상",
+          "F_NAME": "키로상자",
+          "GRADE_CD": "1",
+          "UNIT_CD": "01"
+        }
+      ]
+    }
+  ],
+  "zero_price_rows_excluded": 10758,
   "market_filter": "P_PS_GUBUN == 가락시장",
-  "non_garak_rows_excluded": 0,
+  "non_garak_rows_excluded": 25156,
   "old_non_garak_rows_removed": 0,
   "official_report_date": "2026-12-14",
   "official_report_rows": 1218,
   "official_report_expected_rows": 1218,
   "official_report_pages": 68,
-  "official_report_last_success": "2026-12-14T12:23:15.221868+09:00",
+  "official_report_last_success": "2026-12-14T16:33:31.654141+09:00",
   "official_report_source": "Garak official OZ report",
   "official_report_message": "공식 OZ 보고서 1,218건 수집 완료",
-  "api_pending_dates": [],
+  "api_pending_dates": [
+    "2026-12-14"
+  ],
   "api_empty_official_preserved_days": []
 }
