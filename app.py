@@ -3802,7 +3802,58 @@ PRODUCE_PHOTOS = {
     "kale": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Kale_%28Green_Vegetable%29.jpg/960px-Kale_%28Green_Vegetable%29.jpg",
     "coriander": "coriander_user.webp",
     "radicchio": "https://commons.wikimedia.org/wiki/Special:FilePath/Radicchio.jpg",
+    "gan_garlic": "gan_garlic.webp",
+    "gan_ginger": "gan_ginger.webp",
+    "manga_brown": "manga_brown.webp",
+    "manga_white": "manga_white.webp",
+    "egg": "egg.webp",
+    "sweet_potato_stem": "sweet_potato_stem.webp",
+    "curly_kongnamul": "curly_kongnamul.webp",
+    "lettuce_kr": "lettuce_kr.webp",
+    "lettuce_import": "lettuce_import.webp",
+    "lettuce_one": "lettuce_one.webp",
+    "gungchae": "gungchae.webp",
+    "peeled_doraji": "peeled_doraji.webp",
+    "danggwi": "danggwi.webp",
+    "dotori_muk": "dotori_muk.webp",
+    "cheongpo_muk": "cheongpo_muk.webp",
+    "lemon": "lemon.webp",
+    "rose_leaf": "rose_leaf.webp",
+    "musun_s": "musun_s.webp",
+    "musun_m": "musun_m.webp",
+    "siraegi": "siraegi.webp",
+    "miyeok_stem": "miyeok_stem.webp",
+    "basil_user": "basil_user.webp",
+    "baby_greens": "baby_greens.webp",
+    "vitamin_green": "vitamin_green.webp",
+    "sprouts": "sprouts.webp",
+    "sukju": "sukju.webp",
+    "soft_tofu": "soft_tofu.webp",
+    "pack_tofu": "pack_tofu.webp",
+    "salted_kelp": "salted_kelp.webp",
+    "salted_lotus_root": "salted_lotus_root.webp",
+    "pickling_cucumber": "pickling_cucumber.webp",
+    "wild_rocket": "wild_rocket.webp",
+    "burdock_strip": "burdock_strip.webp",
+    "red_romaine": "red_romaine.webp",
+    "red_chicory": "red_chicory.webp",
+    "chicon": "chicon.webp",
+    "taro_stem": "taro_stem.webp",
 }
+
+PHOTO_NAME_RULES = [
+    ("양상추소분", "lettuce_one"), ("양상추(수입", "lettuce_import"), ("양상추(국산", "lettuce_kr"),
+    ("순두부", "soft_tofu"), ("팩두부", "pack_tofu"), ("곱슬이", "curly_kongnamul"),
+    ("간마늘", "gan_garlic"), ("간생강", "gan_ginger"),
+    ("만가닥(갈색", "manga_brown"), ("만가닥(흰색", "manga_white"),
+    ("고구마줄기", "sweet_potato_stem"), ("궁채", "gungchae"), ("깐도라지", "peeled_doraji"), ("당귀", "danggwi"),
+    ("도토리묵", "dotori_muk"), ("청포묵", "cheongpo_muk"), ("레몬", "lemon"), ("로즈", "rose_leaf"),
+    ("무순(대", "musun_m"), ("무순(소", "musun_s"), ("무청시래기", "siraegi"), ("미역줄기", "miyeok_stem"),
+    ("바질", "basil_user"), ("베이비", "baby_greens"), ("비타민", "vitamin_green"), ("새싹", "sprouts"), ("숙주", "sukju"),
+    ("염장다시마", "salted_kelp"), ("염장연근", "salted_lotus_root"), ("오이지오이", "pickling_cucumber"),
+    ("와일드루꼴라", "wild_rocket"), ("깐우엉채", "burdock_strip"), ("적로메인", "red_romaine"),
+    ("적치커리", "red_chicory"), ("치콘", "chicon"), ("토란대", "taro_stem"),
+]
 
 def resolve_produce_photo(item_name):
     # 품목 고유명만 연결합니다. 별도관리 품목과 비슷한 이름은 임의 매칭하지 않습니다.
@@ -3812,6 +3863,14 @@ def resolve_produce_photo(item_name):
     _override = PHOTO_OVERRIDES.get(name)
     if _override:
         return _override
+
+    # 사장님이 직접 보내 주신 품목 사진 (품목명에 들어 있는 글자로 연결)
+    _nm = re.sub(r"\s+", "", name)
+    if _nm in ("대란", "왕란", "중란", "특란"):
+        return PRODUCE_PHOTOS["egg"]
+    for _needle, _key in PHOTO_NAME_RULES:
+        if _needle in _nm:
+            return PRODUCE_PHOTOS[_key]
     compact = re.sub(r"\s+", "", name)
     # 반홍 청양은 일반 청양과 사진 색상이 달라 홍고추 사진을 사용합니다.
     if "청양" in compact and "반홍" in compact:
