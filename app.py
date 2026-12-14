@@ -7189,16 +7189,20 @@ def _home_board_html():
     for prefix in prefixes:
         if used >= 5:
             break
-        _cands = [n for n in names if n.startswith(prefix) and "지오이" not in n and "장아찌" not in n]
-        name = next((n for n in _cands if re.sub(r"\s*[\(/].*$", "", n).strip() == prefix), None) or (_cands[0] if _cands else None)
+        # 소분·절임용·누드(직접 가격) 품목은 제외하고, 이름에 품목명이 들어 있는 것 중 시세가 있는 첫 품목을 씁니다.
+        _cands = [n for n in names if prefix in n and not any(x in n for x in ("지오이", "장아찌", "소분", "누드", "고구마", "깐양", "단호박"))]
+        _cands.sort(key=lambda n: (0 if re.sub(r"\s*[\(/].*$", "", n).strip() == prefix else 1 if n.startswith(prefix) else 2, 0 if "(특" in n else 1))
+        name = rep = info = None
+        for _cand in _cands:
+            try:
+                _rep = choose_representative_spec(_cand)
+                _info = get_price_info(_cand, _rep["grade"], _rep["unit"]) if _rep else None
+            except Exception:
+                _rep = _info = None
+            if _info and _info.get("current_price"):
+                name, rep, info = _cand, _rep, _info
+                break
         if not name:
-            continue
-        try:
-            rep = choose_representative_spec(name)
-            info = get_price_info(name, rep["grade"], rep["unit"]) if rep else None
-        except Exception:
-            info = None
-        if not info or not info.get("current_price"):
             continue
         change = info.get("previous_change")
         if change is None or abs(change) < 0.05:
@@ -7207,8 +7211,8 @@ def _home_board_html():
             ctext, cclass = f"▲ {abs(change):.1f}%", "up"
         else:
             ctext, cclass = f"▼ {abs(change):.1f}%", "down"
-        title = re.sub(r"\s*[\(/].*$", "", name).strip() or name
-        spec = " · ".join(x for x in [str(rep.get("unit", "")).strip(), str(rep.get("grade", "")).strip()] if x)
+        title = prefix + (" (수입)" if "수입" in name else "")
+        spec = " · ".join(x for x in [str(rep.get("display_unit") or rep.get("unit", "")).strip(), str(rep.get("grade", "")).strip()] if x)
         date = info.get("date")
         latest = date if (latest is None or date > latest) else latest
         rows += (
