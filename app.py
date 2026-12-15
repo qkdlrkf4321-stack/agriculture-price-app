@@ -360,6 +360,7 @@ ADMIN_MODE = bool(configured_admin_password and st.session_state.admin_authentic
 
 
 
+
 def normalize_grade(value):
     """공식 보고서와 서울시 API의 중간등급 명칭을 통일합니다."""
     grade = str(value or "").strip()
@@ -419,6 +420,52 @@ def supabase_request(method, path="", *, params=None, payload=None, prefer=None)
         return response.json()
     except ValueError:
         return []
+
+
+def _record_visit_once():
+    """세션당 한 번 방문을 기록합니다. IP 원본은 저장하지 않고 하루 단위로 섞은 해시만 저장합니다."""
+    if st.session_state.get("_visit_recorded"):
+        return
+    st.session_state["_visit_recorded"] = True
+    try:
+        import hashlib, threading
+        headers = st.context.headers
+        ua = str(headers.get("user-agent", ""))
+        if any(word in ua.lower() for word in ("bot", "crawler", "spider", "uptime", "health", "monitor", "curl", "python-requests")):
+            return
+        url, secret = get_supabase_config()
+        if not url or not secret:
+            return
+        ip = str(headers.get("x-forwarded-for", "")).split(",")[0].strip()
+        kst_today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date().isoformat()
+        visitor_hash = hashlib.sha256(f"{kst_today}|{ip}|{ua}|{secret[:12]}".encode()).hexdigest()[:20] if (ip or ua) else None
+        device = "모바일" if any(w in ua.lower() for w in ("mobile", "android", "iphone")) else "컴퓨터"
+        payload = {
+            "visit_date": kst_today,
+            "session_id": uuid.uuid4().hex,
+            "visitor_hash": visitor_hash,
+            "host": str(headers.get("host", ""))[:80],
+            "device": device,
+        }
+
+        def _send():
+            try:
+                import requests
+                requests.post(
+                    f"{url}/rest/v1/site_visits",
+                    headers={"apikey": secret, "Authorization": f"Bearer {secret}", "Content-Type": "application/json", "Prefer": "return=minimal"},
+                    json=payload, timeout=(5, 10),
+                )
+            except Exception:
+                pass
+
+        threading.Thread(target=_send, daemon=True).start()
+    except Exception:
+        pass
+
+
+_record_visit_once()
+
 
 
 # 비회원 견적 요청 동의 문구 버전: 고객이 동의한 당시 안내 문구를 DB에 함께 보관합니다.
@@ -4205,8 +4252,8 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
     _render_site_nav()
     st.markdown("## 관리자")
     st.caption("로그인한 관리자에게만 보이는 화면입니다.")
-    _tab_quote, _tab_regular, _tab_chat, _tab_catalog, _tab_photo, _tab_data = st.tabs(
-        ["견적 요청", "단골 식당", "1:1 상담", "품목 관리", "사진 정리", "데이터 상태"]
+    _tab_quote, _tab_regular, _tab_chat, _tab_catalog, _tab_photo, _tab_visits, _tab_data = st.tabs(
+        ["견적 요청", "단골 식당", "1:1 상담", "품목 관리", "사진 정리", "방문자", "데이터 상태"]
     )
     with _tab_quote:
         with st.expander("📨 비회원 견적 요청 내역", expanded=False):
@@ -5690,6 +5737,54 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
                             _load_photo_overrides.clear()
                             st.rerun()
 
+
+    with _tab_visits:
+        st.markdown("#### 방문자 현황")
+        st.caption("방문 = 접속 1회(새로고침하면 다시 셀 수 있음), 순방문자 = 같은 날 같은 기기 환경을 1명으로 계산한 추정치입니다. 기록은 이 기능을 켠 시점부터 쌓입니다.")
+        try:
+            _kst_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+            _start = (_kst_now - dt.timedelta(days=29)).date().isoformat()
+            _visit_rows = supabase_request(
+                "GET", "site_visits",
+                params={"select": "visit_date,visitor_hash,device,host", "visit_date": f"gte.{_start}", "order": "visit_date.desc", "limit": "20000"},
+            )
+        except Exception:
+            _visit_rows = None
+            st.warning("방문 기록을 불러오지 못했습니다. 잠시 뒤 다시 확인해 주세요.")
+        if _visit_rows is not None:
+            _vdf = pd.DataFrame(_visit_rows, columns=["visit_date", "visitor_hash", "device", "host"])
+            if _vdf.empty:
+                st.info("아직 기록된 방문이 없습니다. 손님이 접속하면 여기에 쌓입니다.")
+            else:
+                _vdf["visit_date"] = pd.to_datetime(_vdf["visit_date"]).dt.date
+                _vdf["uid"] = _vdf["visitor_hash"].fillna("").where(_vdf["visitor_hash"].notna(), None)
+                _today = _kst_now.date()
+
+                def _stat(days):
+                    _from = _today - dt.timedelta(days=days - 1)
+                    _sub = _vdf[_vdf["visit_date"] >= _from]
+                    _uniq = _sub.assign(k=_sub["visit_date"].astype(str) + "|" + _sub["visitor_hash"].fillna("")).drop_duplicates("k")
+                    return len(_sub), len(_uniq)
+
+                _c1, _c2, _c3 = st.columns(3)
+                for _col, _label, _days in ((_c1, "오늘", 1), (_c2, "최근 7일", 7), (_c3, "최근 30일", 30)):
+                    _visits, _uniques = _stat(_days)
+                    _col.metric(_label, f"{_uniques:,}명")
+                    _col.caption(f"순방문자 · 접속 {_visits:,}회")
+
+                _daily = _vdf.assign(k=_vdf["visit_date"].astype(str) + "|" + _vdf["visitor_hash"].fillna("")).drop_duplicates("k").groupby("visit_date").size()
+                _all_days = pd.date_range(_today - dt.timedelta(days=29), _today).date
+                _daily = _daily.reindex(_all_days, fill_value=0)
+                st.markdown("##### 일별 순방문자 (최근 30일)")
+                st.bar_chart(pd.DataFrame({"순방문자": _daily.values}, index=[d.strftime("%m-%d") for d in _all_days]))
+
+                _d1, _d2 = st.columns(2)
+                with _d1:
+                    st.markdown("##### 접속 기기 (30일)")
+                    st.dataframe(_vdf["device"].fillna("알 수 없음").value_counts().rename("방문 수"), use_container_width=True)
+                with _d2:
+                    st.markdown("##### 접속 주소 (30일)")
+                    st.dataframe(_vdf["host"].fillna("").replace("", "알 수 없음").value_counts().rename("방문 수"), use_container_width=True)
 
     with _tab_data:
         st.markdown("##### 시세 수집 상태")
