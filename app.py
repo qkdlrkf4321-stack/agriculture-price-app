@@ -4012,7 +4012,7 @@ PHOTO_NAME_RULES = [
     ("만가닥(갈색", "manga_brown"), ("만가닥(흰색", "manga_white"),
     ("고구마줄기", "sweet_potato_stem"), ("궁채", "gungchae"), ("깐도라지", "peeled_doraji"), ("당귀", "danggwi"),
     ("도토리묵", "dotori_muk"), ("청포묵", "cheongpo_muk"), ("레몬", "lemon"), ("로즈", "rose_leaf"),
-    ("무순(대", "musun_m"), ("무순(소", "musun_s"), ("무청시래기", "siraegi"), ("미역줄기", "miyeok_stem"),
+    ("무순(대", "musun_m"), ("무순(중", "musun_m"), ("무순(소", "musun_s"), ("무청시래기", "siraegi"), ("미역줄기", "miyeok_stem"),
     ("바질", "basil_user"), ("베이비", "baby_greens"), ("비타민", "vitamin_green"), ("새싹", "sprouts"), ("숙주", "sukju"),
     ("염장다시마", "salted_kelp"), ("염장연근", "salted_lotus_root"), ("오이지오이", "pickling_cucumber"),
     ("와일드루꼴라", "wild_rocket"), ("깐우엉채", "burdock_strip"), ("적로메인", "red_romaine"),
