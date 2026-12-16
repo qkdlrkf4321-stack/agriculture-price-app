@@ -5740,7 +5740,7 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
 
     with _tab_visits:
         st.markdown("#### 방문자 현황")
-        st.caption("방문 = 접속 1회(새로고침하면 다시 셀 수 있음), 순방문자 = 같은 날 같은 기기 환경을 1명으로 계산한 추정치입니다. 기록은 이 기능을 켠 시점부터 쌓입니다.")
+        st.caption("같은 날 같은 기기(같은 접속 환경)는 새로고침이나 재접속을 해도 1명으로 셉니다. 기록은 이 기능을 켠 시점부터 쌓입니다.")
         try:
             _kst_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
             _start = (_kst_now - dt.timedelta(days=29)).date().isoformat()
@@ -5757,22 +5757,24 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
                 st.info("아직 기록된 방문이 없습니다. 손님이 접속하면 여기에 쌓입니다.")
             else:
                 _vdf["visit_date"] = pd.to_datetime(_vdf["visit_date"]).dt.date
-                _vdf["uid"] = _vdf["visitor_hash"].fillna("").where(_vdf["visitor_hash"].notna(), None)
+                # 같은 날 같은 기기는 1건만 남깁니다(식별값이 없는 기록은 각각 1건).
+                _vdf["_k"] = _vdf["visit_date"].astype(str) + "|" + _vdf["visitor_hash"].fillna("").astype(str)
+                _vdf["_k"] = _vdf["_k"].where(_vdf["visitor_hash"].notna(), _vdf["_k"] + "|" + _vdf.index.astype(str))
+                _vdf = _vdf.drop_duplicates("_k").reset_index(drop=True)
                 _today = _kst_now.date()
 
                 def _stat(days):
                     _from = _today - dt.timedelta(days=days - 1)
                     _sub = _vdf[_vdf["visit_date"] >= _from]
-                    _uniq = _sub.assign(k=_sub["visit_date"].astype(str) + "|" + _sub["visitor_hash"].fillna("")).drop_duplicates("k")
-                    return len(_sub), len(_uniq)
+                    return len(_sub), len(_sub)
 
                 _c1, _c2, _c3 = st.columns(3)
                 for _col, _label, _days in ((_c1, "오늘", 1), (_c2, "최근 7일", 7), (_c3, "최근 30일", 30)):
                     _visits, _uniques = _stat(_days)
                     _col.metric(_label, f"{_uniques:,}명")
-                    _col.caption(f"순방문자 · 접속 {_visits:,}회")
+                    _col.caption("하루 1명 기준")
 
-                _daily = _vdf.assign(k=_vdf["visit_date"].astype(str) + "|" + _vdf["visitor_hash"].fillna("")).drop_duplicates("k").groupby("visit_date").size()
+                _daily = _vdf.groupby("visit_date").size()
                 _all_days = pd.date_range(_today - dt.timedelta(days=29), _today).date
                 _daily = _daily.reindex(_all_days, fill_value=0)
                 st.markdown("##### 일별 순방문자 (최근 30일)")
@@ -5781,10 +5783,10 @@ if ADMIN_MODE and st.session_state.site_page == "admin":
                 _d1, _d2 = st.columns(2)
                 with _d1:
                     st.markdown("##### 접속 기기 (30일)")
-                    st.dataframe(_vdf["device"].fillna("알 수 없음").value_counts().rename("방문 수"), use_container_width=True)
+                    st.dataframe(_vdf["device"].fillna("알 수 없음").value_counts().rename("방문자 수"), use_container_width=True)
                 with _d2:
                     st.markdown("##### 접속 주소 (30일)")
-                    st.dataframe(_vdf["host"].fillna("").replace("", "알 수 없음").value_counts().rename("방문 수"), use_container_width=True)
+                    st.dataframe(_vdf["host"].fillna("").replace("", "알 수 없음").value_counts().rename("방문자 수"), use_container_width=True)
 
     with _tab_data:
         st.markdown("##### 시세 수집 상태")
