@@ -1589,7 +1589,8 @@ MANUAL_PRICE_ITEMS = {
 ITEM_GRADE_OVERRIDES = {
     "꽃상추 (보통잎 / 4kg / A급)": "하",
     "꽃상추 (작은잎 / 4kg / A급)": "상",
-    "꽃상추 소분 (보통잎 / 1kg / A급)": "하",
+    "꽃상추 소분 (보통잎 / 1kg / A급)": "상",
+    "부추 - 공장용": "하",
     "양파/수입(큰다마/15kg)": "상",
     "양파/국산(큰사이즈/15kg)": "특",
     "양파/국산(중간사이즈/15kg)": "상",
@@ -1725,7 +1726,7 @@ PRICE_MULTIPLIERS = {
     "아삭이 소분 (1kg)": 1 / 9,
     "꽈리 소분 (1kg)": 1 / 4,
     "쥬키니 소분 (1kg)": 1 / 9,
-    "꽃상추 소분 (보통잎 / 1kg / A급)": 1 / 4,
+    "꽃상추 소분 (보통잎 / 1kg / A급)": 1 / 3,
 }
 
 # 감자 10kg는 동일 품종·등급의 20kg 경매가를 기준으로 환산합니다.
@@ -4017,6 +4018,7 @@ PHOTO_NAME_RULES = [
     ("취나물", "chwi_new"),
     ("참나물", "chamnamul_new"),
     ("참참이깻잎", "perilla_chamchami"),
+    ("찹찹이깻잎", "perilla_chamchami"),
     ("치커리", "chicory_box"),
     ("케일", "kale_new"),
     ("톳나물", "tot_new"),
@@ -4108,7 +4110,7 @@ def resolve_produce_photo(item_name):
         "꽈리": "shishito_pepper", "마늘쫑": "garlic_scape",
         "파지마늘": "garlic", "깐생강": "ginger", "흙생강": "ginger",
         "꽃쫑상추": "lettuce", "청쫑상추": "lettuce",
-        "참참이깻잎": "perilla", "깻순": "perilla",
+        "참참이깻잎": "perilla", "찹찹이깻잎": "perilla", "깻순": "perilla",
         "알배기": "napa_cabbage", "얼무": "young_radish",
         "브로컬리": "broccoli", "깐양배추": "cabbage",
         "백오이": "cucumber", "청오이": "cucumber",
