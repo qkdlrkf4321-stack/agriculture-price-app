@@ -4012,6 +4012,7 @@ PRODUCE_PHOTOS = {
 }
 
 PHOTO_NAME_RULES = [
+    ("깐양파", "user_peeled_onion"),
     ("삶은고사리(10kg", "gosari_10kg"), ("삶은고사리", "gosari_1kg"),
     ("양상추소분", "lettuce_one"), ("양상추(수입", "lettuce_import"), ("양상추(국산", "lettuce_kr"),
     ("순두부", "soft_tofu"), ("팩두부", "pack_tofu"), ("곱슬이", "curly_kongnamul"),
@@ -4236,6 +4237,7 @@ def resolve_produce_photo(item_name):
         "user_whole_napa": "40_통배추.webp",
         "user_shallot": "41_샬롯.webp",
         "user_onion": "42_양파.webp",
+        "user_peeled_onion": "45_깐양파.webp",
         "user_cabbage": "43_양배추.webp",
         "user_red_cabbage": "44_적채.webp",
     })
