@@ -7730,6 +7730,28 @@ with st.container(key="produce_section"):
     # ============================================================
     # PC·태블릿은 한 줄 2개 카드로 출력하고, 모바일은 가독성을 위해 1개씩 출력
     # 전체 보기에서는 상품을 등록 카테고리별로 묶어 섹션 제목을 표시합니다.
+    def _garlic_ginger_sort_key(_name):
+        """마늘/생강 칸: 깐마늘(대·중·소, 작은 규격 → 큰 규격) → 간마늘 → 파지 → 냉동 → 생강 순서로 정렬합니다."""
+        _name = str(_name)
+        _kg = re.search(r"\((\d+)\s*kg\)", _name)
+        _kg = int(_kg.group(1)) if _kg else 0
+        if "깐마늘" in _name:
+            _grade = next((i for i, g in enumerate(("(대)", "(중)", "(소)")) if g in _name), 3)
+            return (0, _grade, _kg, _name)
+        if "냉동" in _name:
+            return (3, 0, _kg, _name)
+        if "간마늘" in _name:
+            return (1, 0 if " A " in _name else 1, _kg, _name)
+        if "파지" in _name:
+            return (2, 0 if "A급" in _name else 1, _kg, _name)
+        if "깐생강" in _name:
+            return (4, 0, _kg, _name)
+        if "간생강" in _name:
+            return (4, 1, _kg, _name)
+        if "생강" in _name:
+            return (4, 2, _kg, _name)
+        return (5, 0, _kg, _name)
+
     _category_groups = []
     if category_filter == "전체":
         _grouped = {}
@@ -7741,6 +7763,10 @@ with st.container(key="produce_section"):
         _category_groups = [(_cat, _grouped[_cat]) for _cat in _ordered_categories]
     else:
         _category_groups = [(category_filter, display_items)] if display_items else []
+    _category_groups = [
+        (_cat, sorted(_items, key=_garlic_ginger_sort_key) if _cat == "마늘/생강" else _items)
+        for _cat, _items in _category_groups
+    ]
 
     # 카테고리 아코디언: 한 번에 한 카테고리만 펼쳐 모바일 스크롤을 줄입니다.
     if "open_home_category" not in st.session_state:
