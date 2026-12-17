@@ -1,0 +1,29 @@
+<div class="adm-card" style="margin-top:16px">
+  <h3 class="h" style="margin-top:0">🔒 가격 입력 (관리자 전용)</h3>
+  {% if admin.error %}<div class="err-box">{{ admin.error }}</div>{% else %}
+  <form method="post" action="/admin/item/manual-price" class="form-box">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}">
+    <div class="selects">
+      <div><label class="f">가격 입력 (원)</label><input class="f-input" name="price" type="number" min="0" step="100" value="{{ d.price or 0 }}"></div>
+      <div><label class="f">가격 적용일</label><input class="f-input" name="date" type="date" value="{{ admin.today }}"></div>
+    </div>
+    <div class="fld"><label class="f">공급처</label><input class="f-input" name="supplier" value="{{ (admin.entry or {}).get('supplier', '') }}"></div>
+    <button class="btn btn-primary" type="submit">가격 저장 / 변경 이력 추가</button>
+  </form>
+  {% if admin.history %}
+  <h3 class="h">가격 변경 이력</h3>
+  <table class="t"><thead><tr><th>적용일</th><th style="text-align:right">가격</th><th>규격</th><th>공급처</th></tr></thead><tbody>
+  {% for h in admin.history %}<tr><td>{{ h.effective_date }}</td><td class="n">{{ h.price|int|won }}</td><td>{{ h.unit }}</td><td>{{ h.supplier }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  <h3 class="h">💰 실제 구매가격 기록</h3>
+  <form method="post" action="/admin/item/purchase" class="form-box">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}">
+    <div class="selects">
+      <div><label class="f">구매가격 (원)</label><input class="f-input" name="price" type="number" min="0" step="100" value="0"></div>
+      <div><label class="f">구매일</label><input class="f-input" name="date" type="date" value="{{ admin.today }}"></div>
+    </div>
+    <button class="btn btn-line" type="submit">구매 기록 저장</button>
+  </form>
+  {% include "admin/_item_records.html" %}
+  {% endif %}
+</div>

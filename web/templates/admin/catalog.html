@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "admin/_top.html" %}
+<h2 class="h">🧺 통합 품목 관리</h2>
+{% if error %}<div class="err-box">{{ error }}</div>{% else %}
+<p class="muted">기본 자동 품목과 직접 등록 품목을 한 곳에서 관리합니다. 삭제한 기본 품목은 자동으로 다시 생성되지 않습니다.</p>
+
+<details class="q" id="excel" {{ 'open' if pending }}>
+  <summary>📥 전 품목 가격 엑셀 일괄 관리</summary>
+  <div class="body">
+    <p class="muted">활성 품목을 엑셀로 내려받아 수정할 수 있습니다. 혼합관리 품목은 고객 표시가격에 시장시세, 사입 원가 열에는 내부 매입단가를 분리해 기록합니다. 사입 원가는 관리자 내부용입니다.</p>
+    <div class="metrics" style="grid-template-columns:repeat(4,1fr)">
+      <div class="metric"><div class="l">전체 활성 품목</div><div class="v">{{ counts.all }}개</div></div>
+      <div class="metric"><div class="l">가락시장 자동</div><div class="v">{{ counts.market }}개</div></div>
+      <div class="metric"><div class="l">직접관리</div><div class="v">{{ counts.manual }}개</div></div>
+      <div class="metric"><div class="l">혼합관리</div><div class="v">{{ counts.mixed }}개</div></div>
+    </div>
+    <a class="btn btn-primary" href="/admin/catalog/excel">📥 전 품목 가격 엑셀 다운로드</a>
+    <form method="post" action="/admin/catalog/excel" enctype="multipart/form-data" class="form-box" style="margin-top:12px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="f">가공한 전 품목 엑셀 파일 업로드</label>
+      <p class="notice-small">'전품목가격관리' 시트는 기존 품목 수정용, '신규품목등록' 시트는 새 품목 등록용입니다.</p>
+      <input class="f-input" type="file" name="file" accept=".xlsx" required>
+      <button class="btn btn-line" type="submit" style="margin-top:10px">올려서 검증하기</button>
+    </form>
+    {% if pending %}
+      {% if pending.errors %}
+        <div class="err-box">업로드 검증에서 오류가 발견됐습니다. 아무 내용도 저장하지 않았습니다.</div>
+        <ul>{% for e in pending.errors[:30] %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% elif not pending.validated %}
+        <div class="warn-box">엑셀에 반영할 품목 행이 없습니다.</div>
+      {% else %}
+        {% if pending.dups %}<div class="info-box">동일한 정보로 중복 등록된 품목 {{ pending.dups|length }}개는 기존 이력을 보존한 채 중복 항목만 비활성화하고 하나로 통합합니다.</div>{% endif %}
+        <div class="ok-box">검증 완료: 신규 등록 {{ pending.validated|selectattr('is_new')|list|length }}개, 기존 수정 {{ pending.validated|rejectattr('is_new')|list|length }}개. 가락시장 자동 시세 원본은 변경하지 않습니다.</div>
+        <p class="muted">엑셀에서 삭제한 행이나 포함하지 않은 품목은 기존 정보 그대로 유지됩니다.</p>
+        <div class="adm-table-wrap"><table class="t"><thead><tr><th>작업</th><th>품목</th><th>카테고리</th><th>가격관리방식</th><th>직접 판매가격</th><th>사입 원가</th><th>적용일</th><th>규격</th><th>공급처</th></tr></thead><tbody>
+        {% for it in pending.validated %}<tr><td>{{ '신규 등록' if it.is_new else '기존 수정' }}</td><td>{{ it.name }}</td><td>{{ it.category }}</td><td>{{ mode_labels[it.mode] }}</td>
+          <td>{{ (it.price|won) if it.mode == 'manual' and it.price > 0 else ('해당 없음' if it.mode != 'manual' else '가격 미입력 / 기존 이력 유지') }}</td>
+          <td>{{ (it.price|won) if it.mode == 'mixed' and it.price > 0 else ('해당 없음' if it.mode != 'mixed' else '원가 미입력 / 기존 이력 유지') }}</td>
+          <td>{{ it.price_date }}</td><td>{{ it.unit }}</td><td>{{ it.supplier }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        <form method="post" action="/admin/catalog/excel/apply" style="margin-top:10px">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="token" value="{{ token }}">
+          <button class="btn btn-primary" type="submit">검증된 전 품목 정보 일괄 반영</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </div>
+</details>
+
+<details class="q">
+  <summary>➕ 새 품목 등록</summary>
+  <div class="body">
+    <form method="post" action="/admin/catalog/new" class="form-box">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="fld"><label class="f">품목명</label><input class="f-input" name="name" placeholder="예: 대란, 특란, 깐마늘" required></div>
+      <div class="selects">
+        <div><label class="f">카테고리</label><select class="f-input" name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></div>
+        <div><label class="f">가격 관리 방식</label><select class="f-input" name="mode" data-mode>{% for k, v in mode_labels.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="fld"><label class="f">규격 / 단위</label><input class="f-input" name="unit" placeholder="예: 5판=1묶음, 10kg, 1박스"></div>
+      <div class="fld"><label class="f">공급처 (선택)</label><input class="f-input" name="supplier"></div>
+      <div class="selects">
+        <div><label class="f" data-price-label>시장시세 자동 연동 품목은 가격을 입력하지 않습니다.</label><input class="f-input" name="price" type="number" min="0" step="100" value="0" data-price disabled></div>
+        <div><label class="f">가격 / 원가 적용일</label><input class="f-input" name="price_date" type="date" value="{{ today }}"></div>
+      </div>
+      <button class="btn btn-primary" type="submit">품목 등록</button>
+    </form>
+  </div>
+</details>
+
+<h3 class="h">등록된 품목 ({{ rows|length }}개)</h3>
+<input class="f-input" type="search" placeholder="🔎 품목명으로 찾기" data-table-filter style="margin-bottom:8px">
+<div class="adm-table-wrap"><table class="t" data-filter-table>
+  <thead><tr><th>품목</th><th>종류</th><th>카테고리</th><th>가격관리</th><th>규격</th><th>공급처</th><th style="text-align:right">고객 표시가격</th><th style="text-align:right">사입 원가(내부)</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.kind }}</td><td>{{ r.category }}</td><td>{{ r.mode_short }}</td><td>{{ r.unit }}</td><td>{{ r.supplier }}</td>
+    <td class="n">{{ (r.customer_price|won) if r.customer_price else '시세 미확인 / 미등록' }}</td><td class="n">{{ (r.cost|won) if r.cost else '—' }}</td>
+    <td><a class="btn btn-line btn-small" href="/admin/catalog?item={{ r.id }}#edit">수정</a></td></tr>{% endfor %}</tbody>
+</table></div>
+
+{% if selected %}
+<div class="adm-card" id="edit" style="margin-top:16px">
+  <h3 class="h" style="margin-top:0">✏️ 선택 품목 정보 수정 — {{ selected.name }}</h3>
+  <form method="post" action="/admin/catalog/{{ selected.id }}/edit" class="form-box">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="fld"><label class="f">품목명</label><input class="f-input" name="name" value="{{ selected.name }}" required></div>
+    <div class="selects">
+      <div><label class="f">카테고리</label><select class="f-input" name="category">{% for c in categories %}<option {{ 'selected' if c == selected.category }}>{{ c }}</option>{% endfor %}</select></div>
+      <div><label class="f">가격 관리 방식</label><select class="f-input" name="mode">{% for k, v in mode_labels.items() %}<option value="{{ k }}" {{ 'selected' if k == (selected.price_mode or 'market') }}>{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="fld"><label class="f">규격 / 단위</label><input class="f-input" name="unit" value="{{ selected.unit or '' }}"></div>
+    <div class="fld"><label class="f">공급처</label><input class="f-input" name="supplier" value="{{ selected.supplier or '' }}"></div>
+    <div class="stack"><button class="btn btn-primary" type="submit">수정 내용 저장</button>
+      <a class="btn btn-line" href="/item?name={{ selected.name|urlencode }}">가격 입력 · 이력 보기 (상세 화면)</a></div>
+  </form>
+  <div class="warn-box">삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.</div>
+  <form method="post" action="/admin/catalog/{{ selected.id }}/delete">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="check"><input type="checkbox" name="confirm" value="1" required> '{{ selected.name }}' 품목을 삭제하겠습니다.</label>
+    <button class="btn btn-line" type="submit">선택 품목 삭제</button>
+  </form>
+</div>
+{% endif %}
+
+{% if deleted %}
+<details class="q" style="margin-top:16px">
+  <summary>♻️ 삭제한 품목 복구 ({{ deleted|length }}개)</summary>
+  <div class="body">
+  {% for d in deleted %}<div class="order-line"><span>{{ d.name }} <span class="muted">{{ d.category }}</span></span>
+    <form method="post" action="/admin/catalog/{{ d.id }}/restore"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-line btn-small" type="submit">복구</button></form></div>{% endfor %}
+  </div>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>TJ.initAdmin();</script>{% endblock %}

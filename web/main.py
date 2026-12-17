@@ -25,6 +25,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import prices as S
 from . import pricing as P
+from . import admin as A
 from .db import get_supabase_config, supabase_ready, supabase_request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -167,6 +168,7 @@ def render(request: Request, name: str, ctx: dict, *, page: str, title: str = ""
         "kakao_url": KAKAO_CHANNEL_URL,
         "admin_url": ADMIN_URL,
         "regular": request.session.get("regular"),
+        "is_admin": bool(request.session.get("admin")),
         "v": ASSET_VERSION,
     }
     base.update(ctx)
@@ -204,8 +206,12 @@ def page_item(request: Request, name: str = ""):
         return render(request, "item_missing.html", {"name": name}, page="market",
                       title=f"{name} | 오늘장" if name else "오늘장")
     latest = S.latest_auction_date()
+    admin_ctx = A.item_admin_context(name) if request.session.get("admin") else None
     return render(request, "item.html", {
         "d": detail,
+        "admin": admin_ctx,
+        "csrf": A.csrf_token(request) if admin_ctx is not None else "",
+        "flashes": request.session.pop("flash", []) if admin_ctx is not None else [],
         "d_json": json.dumps(detail, ensure_ascii=False),
         "sales_date": dt.datetime.now(KST).strftime("%Y.%m.%d"),
         "latest_text": latest.strftime("%Y.%m.%d") if latest is not None else "",
@@ -561,3 +567,10 @@ async def api_reorder(request: Request):
                       "quantity": max(1, min(99999, int(e.get("quantity", 1) or 1))),
                       "reference_price": price, "reference_date": date, "reference_type": rtype})
     return {"ok": True, "items": items}
+
+
+# ------------------------------------------------------------
+# 관리자 화면
+# ------------------------------------------------------------
+A.setup(render)
+app.include_router(A.router)

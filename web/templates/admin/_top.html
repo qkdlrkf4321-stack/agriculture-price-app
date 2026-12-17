@@ -1,0 +1,9 @@
+<div class="adm-head">
+  <div class="detail-name">관리자</div>
+  <form method="post" action="/admin/logout"><button class="btn btn-line btn-small" type="submit">로그아웃</button></form>
+</div>
+<p class="muted">로그인한 관리자에게만 보이는 화면입니다.</p>
+<nav class="adm-tabs" aria-label="관리자 메뉴">
+  {% for key, label in tabs %}<a href="/admin/{{ key }}" class="{{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}
+</nav>
+{% include "admin/_flash.html" %}

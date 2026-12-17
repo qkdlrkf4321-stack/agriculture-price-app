@@ -1,0 +1,9 @@
+<form method="post" action="/admin/item/purchase" class="adm-card" data-purchase-form style="margin-top:10px">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}">
+  <input type="hidden" name="grade" data-pf-grade><input type="hidden" name="unit" data-pf-unit>
+  <input type="hidden" name="price" data-pf-price><input type="hidden" name="date" data-pf-date>
+  <b>구매기록 저장 (관리자)</b>
+  <p class="muted">위에 입력한 구매가격·구매일과 지금 선택한 등급·규격으로 저장합니다.</p>
+  <button class="btn btn-primary" type="submit">💾 이 구매내용 저장</button>
+</form>
+{% if not admin.error %}{% include "admin/_item_records.html" %}{% endif %}

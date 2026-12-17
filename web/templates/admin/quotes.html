@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "admin/_top.html" %}
+<h2 class="h">📨 비회원 견적 요청 내역</h2>
+{% if error %}<div class="warn-box">{{ error }}</div>{% else %}
+{% if not tracking %}<div class="warn-box">알림톡 발송 이력 DB 설정이 아직 적용되지 않았습니다. Supabase에서 quote_alimtalk.sql을 먼저 실행해 주세요.</div>{% endif %}
+<div class="order-line" style="border:0">
+  <span class="muted">진행 중 {{ active_count }}건 · 완료/취소 {{ closed_count }}건 — 완료 처리한 견적은 기본 목록에서 숨겨집니다.</span>
+  <a class="btn btn-line btn-small" href="/admin/quotes{{ '' if show_closed else '?closed=1' }}">{{ '진행 중만 보기' if show_closed else '완료·취소된 견적도 함께 보기' }}</a>
+</div>
+{% if not quotes %}<div class="info-box">{{ '아직 접수된 견적 요청이 없습니다.' if not (active_count + closed_count) else '진행 중인 견적이 없습니다.' }}</div>{% endif %}
+{% for q in quotes %}
+<div class="adm-card" id="q-{{ q.id }}">
+  <div class="adm-card-head">
+    <div><b>{{ q.company_name }} · {{ q.quote_code }}</b>
+      <div class="muted">{{ kst(q.created_at) }} · {{ q.phone }}{% if q.contact_name %} · 담당자 {{ q.contact_name }}{% endif %}</div></div>
+    <span class="pill pill-{{ q._status }}">{{ status_labels.get(q._status, q._status) }}</span>
+  </div>
+  {% if q.delivery_date %}<div class="muted">희망 납품일: {{ q.delivery_date }}</div>{% endif %}
+  {% if q.delivery_address %}<div class="muted">배송지: {{ q.delivery_address }}</div>{% endif %}
+  <ul class="adm-items">{% for it in q._items %}<li>{{ it.item }} {{ it.grade }} {{ it.unit }} × {{ it.quantity or 1 }}</li>{% endfor %}</ul>
+  {% if q.request_note %}<div class="muted">요청사항: {{ q.request_note }}</div>{% endif %}
+  <div class="muted">광고 수신 동의 · 카카오톡: {{ '동의' if q.marketing_kakao_consent else '미동의' }} / 문자: {{ '동의' if q.marketing_sms_consent else '미동의' }}</div>
+
+  <details class="q" style="margin-top:10px" {{ 'open' if (q.quote_message or open_id == q.id|string) }}>
+    <summary>🧾 견적 단가 입력 및 카카오톡 문구 만들기</summary>
+    <div class="body">
+    {% if not q._items %}<div class="info-box">견적 품목이 없습니다.</div>{% else %}
+      <p class="muted">각 품목의 실제 판매단가를 입력하세요. 품목별 금액과 총액은 자동 계산됩니다.</p>
+      <form method="post" action="/admin/quotes/{{ q.id }}/price" data-price-form>
+        <input type="hidden" name="csrf" value="{{ csrf }}">{% if show_closed %}<input type="hidden" name="closed" value="1">{% endif %}
+        {% for it in q._items %}
+        <div class="adm-price-row">
+          <div><b>{{ it.item or '품목' }}</b><div class="muted">{{ [it.grade, it.unit]|select|join(' · ') or '규격 협의' }} · 수량 {{ '{:,}'.format((it.quantity or 1)|int) }}{% if it.reference_price %} · 참고 {{ it.reference_price|won }}{% endif %}</div></div>
+          <div><label class="f" style="font-size:12.5px;margin-bottom:2px">판매단가 (원)</label>
+            <input class="f-input" type="number" min="0" max="100000000" step="100" inputmode="numeric" name="price_{{ loop.index0 }}" value="{{ (it.quote_price or 0)|int }}" data-qty="{{ (it.quantity or 1)|int }}"></div>
+        </div>
+        {% endfor %}
+        <div class="stat-line" data-total></div>
+        <button class="btn btn-primary" type="submit">견적 저장 및 카카오톡 문구 만들기</button>
+      </form>
+    {% endif %}
+    {% if q.quote_message %}
+      <hr class="adm-hr">
+      <b>저장된 견적 합계: {{ '{:,}'.format((q.quote_total or 0)|int) }}원</b>
+      <p class="muted">아래 문구를 복사해 고객에게 보내세요.</p>
+      <pre class="adm-msg" id="msg-{{ q.id }}">{{ q.quote_message }}</pre>
+      <button class="btn btn-line btn-small" type="button" data-copy="msg-{{ q.id }}">📋 문구 복사</button>
+      {% set st = q.alimtalk_send_status or '' %}
+      {% if st %}<p class="muted">알림톡 상태: {{ alimtalk_labels.get(st, st) }}</p>{% endif %}
+      {% if not q._notice_current %}<div class="warn-box">이 고객의 견적은 NHN Cloud 위탁 안내가 포함되기 전에 접수되었습니다. 새 개인정보 안내를 고지한 뒤 고객이 새 견적을 요청해야 알림톡 회신을 진행할 수 있습니다.</div>{% endif %}
+      {% if q.alimtalk_message_id %}<p class="muted">NHN 메시지 ID: {{ q.alimtalk_message_id }}</p>{% endif %}
+      {% if q.alimtalk_send_requested_at %}<p class="muted">최근 요청 시각: {{ kst(q.alimtalk_send_requested_at, '%Y-%m-%d %H:%M:%S') }}</p>{% endif %}
+      {% if q.alimtalk_last_error %}<div class="warn-box">{{ q.alimtalk_last_error[:400] }}</div>{% endif %}
+      {% if not tracking %}<div class="info-box">Supabase 견적 알림톡 SQL을 먼저 실행하면 발송 기능이 활성화됩니다.</div>
+      {% elif not q._notice_current %}<div class="info-box">최신 개인정보 처리 안내에 대한 고객의 새 견적 요청이 확인되기 전에는 발송할 수 없습니다.</div>
+      {% elif nhn_missing %}<div class="info-box">NHN Cloud 연동 설정이 아직 완료되지 않았습니다. Render의 todayjang 서비스 Environment에 다음 항목을 등록해 주세요: {{ nhn_missing|join(', ') }}</div>
+      {% elif st in ('accepted', 'sending', 'unknown') %}
+        {% if st == 'accepted' %}<div class="ok-box">NHN Cloud가 발송 요청을 접수했습니다. 실제 고객 단말 전달 완료와는 다르며, NHN 발송 내역에서 최종 결과를 확인해야 합니다.</div>
+        {% elif st == 'unknown' %}<div class="err-box">요청 결과가 불확실합니다. NHN Cloud 발송 내역에서 실제 접수 여부를 확인하기 전에는 다시 보내지 마세요.</div>
+        {% else %}<div class="info-box">발송 요청을 처리 중입니다. 중복 발송 방지를 위해 추가 발송을 잠시 막았습니다.</div>{% endif %}
+        {% if st in ('sending', 'unknown') %}
+        <form method="post" action="/admin/quotes/{{ q.id }}/unlock">
+          <input type="hidden" name="csrf" value="{{ csrf }}">{% if show_closed %}<input type="hidden" name="closed" value="1">{% endif %}
+          <label class="check"><input type="checkbox" name="verified" value="1" required> NHN Cloud 발송 내역에서 실제 미발송을 확인했습니다.</label>
+          <button class="btn btn-line" type="submit">미발송 확인 · 재발송 허용</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <p class="muted">이 메시지는 고객이 직접 요청한 견적 회신 1건에만 사용합니다. 광고 문구나 다른 상품 홍보는 포함하지 마세요.</p>
+        <form method="post" action="/admin/quotes/{{ q.id }}/alimtalk">
+          <input type="hidden" name="csrf" value="{{ csrf }}">{% if show_closed %}<input type="hidden" name="closed" value="1">{% endif %}
+          <label class="check"><input type="checkbox" name="confirm" value="1" required> 고객이 요청한 견적 회신이며, 승인된 정보성 템플릿으로 1회 발송하는 것을 확인합니다.</label>
+          <button class="btn btn-primary" type="submit">💬 카카오 알림톡 발송</button>
+        </form>
+      {% endif %}
+      <p class="muted" style="margin-top:10px">고객이 먼저 채널 1:1 채팅을 시작한 경우 관리자센터에서도 답장할 수 있습니다.</p>
+      <div class="stack">
+        <a class="btn btn-kakao" href="{{ channel_url }}" target="_blank" rel="noopener">💬 카카오톡 채널 관리자센터 열기</a>
+        {% if tracking %}<a class="btn btn-line" href="/admin/quotes?{{ 'closed=1&' if show_closed }}logs={{ q.id }}#q-{{ q.id }}">알림톡 발송 이력 보기</a>{% endif %}
+      </div>
+      {% if logs_for == q.id|string %}
+        <h3 class="h">📋 알림톡 발송 이력</h3>
+        {% for lg in log_rows %}
+          <div class="order-line" style="display:block"><div class="muted">{{ kst(lg.requested_at, '%Y-%m-%d %H:%M:%S') }} · {{ lg.status }}{% if lg.provider_message_id %} · 메시지 ID {{ lg.provider_message_id }}{% endif %}</div>
+          {% if lg.response_message %}<div>{{ lg.response_message }}</div>{% endif %}
+          {% if lg.error_detail %}<div class="warn-box">{{ lg.error_detail }}</div>{% endif %}</div>
+        {% else %}<p class="muted">발송 이력이 없습니다.</p>{% endfor %}
+      {% endif %}
+    {% endif %}
+    </div>
+  </details>
+
+  <div class="adm-status">
+    <form method="post" action="/admin/quotes/{{ q.id }}/status" class="adm-inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">{% if show_closed %}<input type="hidden" name="closed" value="1">{% endif %}
+      <select class="f-input" name="status" aria-label="처리 상태">{% for k, v in status_labels.items() %}<option value="{{ k }}" {{ 'selected' if k == q._status }}>{{ v }}</option>{% endfor %}</select>
+      <button class="btn btn-line btn-small" type="submit">상태 저장</button>
+    </form>
+    <form method="post" action="/admin/quotes/{{ q.id }}/status">
+      <input type="hidden" name="csrf" value="{{ csrf }}">{% if show_closed %}<input type="hidden" name="closed" value="1">{% endif %}
+      {% if q._status in ('completed', 'cancelled') %}
+        <input type="hidden" name="status" value="reviewing"><input type="hidden" name="archive" value="restore">
+        <button class="btn btn-line btn-small" type="submit" title="이 견적을 진행 중 목록으로 다시 표시합니다.">진행 목록 복원</button>
+      {% else %}
+        <input type="hidden" name="status" value="completed"><input type="hidden" name="archive" value="done">
+        <button class="btn btn-line btn-small" type="submit" title="견적과 발송 기록은 보존하고 기본 목록에서 숨깁니다.">완료 처리 · 숨기기</button>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>TJ.initAdmin();</script>{% endblock %}

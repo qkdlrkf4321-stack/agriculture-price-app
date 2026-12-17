@@ -26,19 +26,22 @@
 </head>
 <body data-page="{{ page }}">
 <div class="wrap">
-  <div class="admin-row"><a class="admin-chip" href="{{ admin_url }}" rel="nofollow">🔐 관리자 로그인</a></div>
+  <div class="admin-row">{% if is_admin %}<a class="admin-chip on" href="/admin">🔐 관리자 화면</a>{% else %}<a class="admin-chip" href="/admin/login" rel="nofollow">🔐 관리자 로그인</a>{% endif %}</div>
   <header class="topbar">
     <a class="brandbar" href="/"><img src="/static/logo.svg" alt=""><b>오늘장</b><span>남촌 농산물도매시장</span></a>
+    {% if not is_admin %}
     {% if regular %}
     <button class="login-chip on" type="button" data-open-login>{{ regular.company_name }} · 로그인 중</button>
     {% else %}
     <button class="login-chip" type="button" data-open-login><span class="k">🔑</span> 단골 로그인</button>
+    {% endif %}
     {% endif %}
   </header>
   <nav class="nav" aria-label="메뉴">
     <a href="/" class="{{ 'on' if page == 'brand' }}">오늘장 소개</a>
     <a href="/market" class="{{ 'on' if page == 'market' }}">농산물 시세</a>
     <a href="/order" class="{{ 'on' if page in ('order', 'cart') }}">주문 · 견적</a>
+    {% if is_admin %}<a href="/admin" class="{{ 'on' if page == 'admin' }}">관리자</a>{% endif %}
   </nav>
 
   <main>{% block content %}{% endblock %}</main>
@@ -50,7 +53,7 @@
   </footer>
 </div>
 
-{% if page != 'brand' and page != 'cart' %}
+{% if page not in ('brand', 'cart', 'admin') and not is_admin %}
 <a class="cart-fab" href="/cart" data-cart-fab>🛒 <span data-cart-label>장바구니 담기</span></a>
 {% endif %}
 <div class="toast" role="status" aria-live="polite" data-toast></div>

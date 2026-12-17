@@ -1,0 +1,3 @@
+{% for kind, text in flashes %}
+<div class="{{ {'ok':'ok-box','err':'err-box','warn':'warn-box','info':'info-box'}.get(kind, 'info-box') }}">{{ text }}</div>
+{% endfor %}

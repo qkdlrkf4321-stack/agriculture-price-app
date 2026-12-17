@@ -1,0 +1,8 @@
+<h3 class="h">📒 내 구매기록</h3>
+{% if admin.records %}
+<div class="adm-table-wrap"><table class="t"><thead><tr><th>구매일</th><th>등급</th><th>규격</th><th style="text-align:right">내 구매가격</th><th style="text-align:right">당시 시장가격</th><th style="text-align:right">차이</th><th></th></tr></thead><tbody>
+{% for rec in admin.records[:30] %}{% set pp = (rec.purchase_price or 0)|round|int %}{% set mp = (rec.market_price or 0)|round|int %}
+<tr><td>{{ rec.purchase_date }}</td><td>{{ rec.grade }}</td><td>{{ rec.unit }}</td><td class="n">{{ pp|won }}</td><td class="n">{{ mp|won }}</td><td class="n">{{ '{:+,}'.format(pp - mp) }}원{% if mp %} ({{ '%+.1f'|format((pp - mp) / mp * 100) }}%){% endif %}</td>
+<td><form method="post" action="/admin/item/purchase/{{ rec.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}"><button class="btn btn-line btn-small" type="submit">삭제</button></form></td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<div class="info-box">아직 이 품목의 구매기록이 없습니다.</div>{% endif %}
