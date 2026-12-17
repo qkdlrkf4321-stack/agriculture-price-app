@@ -3813,6 +3813,19 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 .stApp .st-key-produce_section [class*="st-key-product_actions_"] [class*="st-key-quote_add_"] [data-testid="stBaseButton-secondary"]{background:var(--tj-green) !important;border:0 !important}
 .stApp .st-key-produce_section .mobile-produce-info{padding-right:54px !important}
 .stApp .st-key-produce_section .mobile-produce-card{min-height:116px !important}
+/* 품목 카드 사이 간격 좁히기 */
+.stApp .st-key-produce_section [class*="st-key-product_list_"][data-testid="stVerticalBlock"],.stApp .st-key-produce_section [class*="st-key-product_list_"] > div[data-testid="stVerticalBlock"]{gap:8px !important}
+.stApp .st-key-produce_section [class*="st-key-product_card_"]{margin:0 !important}
+/* 카드 안쪽 아래 여백 제거 */
+.stApp .st-key-produce_section [class*="st-key-product_card_"] .mobile-produce-card{margin:0 !important}
+/* PC: 장바구니·상세 버튼을 가로로 놓아 카드 높이를 줄임 */
+@media(min-width:641px){
+ .stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"]{width:100px !important}
+ .stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"]{grid-template-columns:46px 46px !important;width:100px !important}
+ .stApp .st-key-produce_section .mobile-produce-card{min-height:92px !important}
+ .stApp .st-key-produce_section .mobile-produce-info,.stApp .st-key-produce_section .mobile-produce-pricebox{min-height:0 !important}
+ .stApp .st-key-produce_section .mobile-produce-info{padding-right:112px !important}
+}
 /* 가격 글씨가 잘리지 않도록: 가격 칸은 내용만큼 넓히고, 좁은 화면에서는 글씨를 줄임 */
 .stApp .st-key-produce_section .mobile-produce-pricebox{flex:0 0 auto !important;width:auto !important;min-width:96px !important;max-width:none !important;overflow:visible !important}
 .stApp .st-key-produce_section .mobile-produce-price{white-space:nowrap !important}
@@ -7821,109 +7834,111 @@ with st.container(key="produce_section"):
             st.rerun()
         if _is_category_open:
             # 모든 화면에서 한 줄에 상품 카드 1개씩 표시해 사진·정보·가격을 넉넉하게 배치
-            for item in _group_items:
-                cols = st.columns(1)
-                with cols[0]:
-                        custom_item = catalog_by_name.get(item)
-                        if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
-                            custom_item = None
-                        _price_mode = custom_item.get("price_mode") if custom_item else "market"
-                        _manual_only = _price_mode == "manual"
-                        # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
-                        representative = _home_representative_by_item.get(item)
-                        info = _home_price_info_by_item.get(item)
-                        current_manual = _manual_latest_by_item.get(item) if _manual_only else None
-                        photo_uri = produce_photo_data_uri(resolve_produce_photo(item))
-                        photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
-                        item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
-                        item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                        if _manual_only:
-                            price_value = current_manual.get("price") if current_manual else None
-                            change_text = "직접 판매가"
-                            spec_label = custom_item.get("unit", "규격 미입력")
-                        else:
-                            # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
-                            price_value = info.get("current_price") if info else None
-                            change = info.get("previous_change") if info else None
-                            if change is None:
-                                change_text = "변동 정보 없음"
-                            elif change > 0:
-                                change_text = f"▲ {abs(change):.1f}%"
-                            elif change < 0:
-                                change_text = f"▼ {abs(change):.1f}%"
+            # 카드들을 한 묶음으로 감싸 카드 사이 간격을 CSS로 좁게 조절합니다.
+            with st.container(key="product_list_" + re.sub(r"[^0-9A-Za-z가-힣_-]", "_", _group_category)):
+                for item in _group_items:
+                    cols = st.columns(1)
+                    with cols[0]:
+                            custom_item = catalog_by_name.get(item)
+                            if custom_item and custom_item.get("price_mode") not in ("manual", "mixed"):
+                                custom_item = None
+                            _price_mode = custom_item.get("price_mode") if custom_item else "market"
+                            _manual_only = _price_mode == "manual"
+                            # 위에서 계산한 대표 규격·시장가격을 재사용해 카드별 중복 계산을 막습니다.
+                            representative = _home_representative_by_item.get(item)
+                            info = _home_price_info_by_item.get(item)
+                            current_manual = _manual_latest_by_item.get(item) if _manual_only else None
+                            photo_uri = produce_photo_data_uri(resolve_produce_photo(item))
+                            photo_html = f'<img src="{photo_uri}" alt="{item}" loading="lazy">' if photo_uri else f'<span>{item[:1]}</span>'
+                            item_category = (catalog_by_name.get(item, {}).get("category") or CATEGORY_MAP.get(item, "기타"))
+                            item_category = str(item_category).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                            if _manual_only:
+                                price_value = current_manual.get("price") if current_manual else None
+                                change_text = "직접 판매가"
+                                spec_label = custom_item.get("unit", "규격 미입력")
                             else:
-                                change_text = "보합"
-                            if info and info.get("anomaly"):
-                                # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
-                                change_text = "가격 변동 큼"
-                            item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
-                            if item_lag_days is not None and item_lag_days >= 3:
-                                change_text = f"데이터 지연 {item_lag_days}일 · 확인 필요"
-                            spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
+                                # 시장 자동 및 혼합 품목은 고객 화면에 가락시장 참고 시세를 표시합니다.
+                                price_value = info.get("current_price") if info else None
+                                change = info.get("previous_change") if info else None
+                                if change is None:
+                                    change_text = "변동 정보 없음"
+                                elif change > 0:
+                                    change_text = f"▲ {abs(change):.1f}%"
+                                elif change < 0:
+                                    change_text = f"▼ {abs(change):.1f}%"
+                                else:
+                                    change_text = "보합"
+                                if info and info.get("anomaly"):
+                                    # 상세 페이지에서 원인을 확인할 수 있으므로 카드에서는 짧은 경고만 표시해 레이아웃을 보호합니다.
+                                    change_text = "가격 변동 큼"
+                                item_lag_days = max(0, (latest_auction_date.date() - info["date"].date()).days) if info else None
+                                if item_lag_days is not None and item_lag_days >= 3:
+                                    change_text = f"데이터 지연 {item_lag_days}일 · 확인 필요"
+                                spec_label = f'{representative["grade"]} · {representative.get("display_unit", representative["unit"])}' if representative else "시장 시세"
         
-                        # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
-                        price_label = format_price(price_value) if price_value else "가격 문의"
-                        change_class = "up" if change_text.startswith("▲") else "down" if change_text.startswith("▼") else "warn" if change_text.startswith(("가격 변동", "데이터 지연")) else "flat"
-                        reference_badge = (
-                            '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
-                            if item in REFERENCE_ONLY_ITEMS else
-                            '<div class="market-reference-badge">시장 참고 시세</div>'
-                            if not _manual_only else ''
-                        )
-                        auction_date_label = (
-                            f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
-                            if (not _manual_only and info) else ''
-                        )
-                        _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
-                        with st.container(key=f"product_card_{_action_key}"):
-                            st.markdown(
-                                f'<div class="mobile-produce-card"><div class="mobile-produce-photo-wrap"><div class="mobile-produce-photo">{photo_html}</div>{reference_badge}</div>'
-                                f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
-                                f'<div class="mobile-produce-category">{item_category}</div>'
-                                f'<div class="mobile-produce-spec">{spec_label}</div></div>'
-                                f'<div class="mobile-produce-pricebox">'
-                                f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
-                                f'<div class="mobile-produce-change chg-{change_class}">{change_text}</div></div></div>',
-                                unsafe_allow_html=True,
+                            # HTML로 모바일용 가로 카드 구성. Streamlit 상세 버튼은 아래에 작게 둡니다.
+                            price_label = format_price(price_value) if price_value else "가격 문의"
+                            change_class = "up" if change_text.startswith("▲") else "down" if change_text.startswith("▼") else "warn" if change_text.startswith(("가격 변동", "데이터 지연")) else "flat"
+                            reference_badge = (
+                                '<div class="market-reference-badge">규격 차이 · 참고 시세</div>'
+                                if item in REFERENCE_ONLY_ITEMS else
+                                '<div class="market-reference-badge">시장 참고 시세</div>'
+                                if not _manual_only else ''
                             )
-                            _cart_grade = (
-                                "" if _manual_only else
-                                (representative.get("grade", "") if representative else "")
+                            auction_date_label = (
+                                f'<div class="mobile-produce-date">경매일 {info["date"].strftime("%Y.%m.%d")}</div>'
+                                if (not _manual_only and info) else ''
                             )
-                            _cart_unit = (
-                                str(custom_item.get("unit", "") or "") if _manual_only else
-                                (representative.get("unit", "") if representative else "")
-                            )
-                            _cart_reference_date = (
-                                current_manual.get("effective_date", "")
-                                if _manual_only and current_manual else
-                                (info["date"].strftime("%Y-%m-%d") if info else "")
-                            )
-                            # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
-                            _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
-                            with st.container(key=f"product_actions_{_action_key}"):
-                                # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
-                                _cart_col, _detail_col = st.columns([1, 1], gap="small")
-                                with _cart_col:
-                                    st.button(
-                                        "🛒",
-                                        key=f"quote_add_{_action_key}",
-                                        help="장바구니 담기",
-                                        use_container_width=True,
-                                        on_click=add_quote_cart_from_callback,
-                                        args=(
-                                            item,
-                                            _cart_grade,
-                                            _cart_unit,
-                                            price_value,
-                                            _cart_reference_date,
-                                            _cart_reference_type,
-                                        ),
-                                    )
-                                with _detail_col:
-                                    if st.button("🔍", key=f"detail_{item}", help="상세보기", use_container_width=True):
-                                        st.session_state.selected_item = item
-                                        st.rerun()
+                            _action_key = re.sub(r"[^0-9A-Za-z가-힣_-]", "_", item) + "_" + uuid.uuid5(uuid.NAMESPACE_URL, str(item)).hex[:8]
+                            with st.container(key=f"product_card_{_action_key}"):
+                                st.markdown(
+                                    f'<div class="mobile-produce-card"><div class="mobile-produce-photo-wrap"><div class="mobile-produce-photo">{photo_html}</div>{reference_badge}</div>'
+                                    f'<div class="mobile-produce-info"><div class="mobile-produce-name">{item}</div>'
+                                    f'<div class="mobile-produce-category">{item_category}</div>'
+                                    f'<div class="mobile-produce-spec">{spec_label}</div></div>'
+                                    f'<div class="mobile-produce-pricebox">'
+                                    f'<div class="mobile-produce-price">{price_label}</div>{auction_date_label}'
+                                    f'<div class="mobile-produce-change chg-{change_class}">{change_text}</div></div></div>',
+                                    unsafe_allow_html=True,
+                                )
+                                _cart_grade = (
+                                    "" if _manual_only else
+                                    (representative.get("grade", "") if representative else "")
+                                )
+                                _cart_unit = (
+                                    str(custom_item.get("unit", "") or "") if _manual_only else
+                                    (representative.get("unit", "") if representative else "")
+                                )
+                                _cart_reference_date = (
+                                    current_manual.get("effective_date", "")
+                                    if _manual_only and current_manual else
+                                    (info["date"].strftime("%Y-%m-%d") if info else "")
+                                )
+                                # 혼합관리 장바구니에는 내부 사입 원가가 아닌 가락시장 참고가격만 전달합니다.
+                                _cart_reference_type = "직접 판매 기준가격" if _manual_only else "가락시장 참고 경락가"
+                                with st.container(key=f"product_actions_{_action_key}"):
+                                    # 카드 높이를 줄이기 위해 텍스트 버튼 대신 아이콘 버튼으로 표시합니다.
+                                    _cart_col, _detail_col = st.columns([1, 1], gap="small")
+                                    with _cart_col:
+                                        st.button(
+                                            "🛒",
+                                            key=f"quote_add_{_action_key}",
+                                            help="장바구니 담기",
+                                            use_container_width=True,
+                                            on_click=add_quote_cart_from_callback,
+                                            args=(
+                                                item,
+                                                _cart_grade,
+                                                _cart_unit,
+                                                price_value,
+                                                _cart_reference_date,
+                                                _cart_reference_type,
+                                            ),
+                                        )
+                                    with _detail_col:
+                                        if st.button("🔍", key=f"detail_{item}", help="상세보기", use_container_width=True):
+                                            st.session_state.selected_item = item
+                                            st.rerun()
         
         
 
