@@ -302,7 +302,7 @@ def item_card(name, cat_item=None):
         cur = manual_latest(name)
         card["price"] = P.price_to_int(cur.get("price")) if cur else None
         card["change_text"] = "직접 판매가"
-        card["spec"] = cat_item.get("unit") or "규격 미입력"
+        card["spec"] = cat_item.get("unit", "규격 미입력")  # 기존 사이트와 동일: 값이 비어 있으면 빈칸
         card["cart"].update({
             "unit": str(cat_item.get("unit", "") or ""),
             "reference_price": card["price"],
