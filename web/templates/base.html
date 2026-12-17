@@ -18,6 +18,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+{% if naver_verify %}<meta name="naver-site-verification" content="{{ naver_verify }}">{% endif %}
+{% if google_verify %}<meta name="google-site-verification" content="{{ google_verify }}">{% endif %}
+{% if page == 'admin' %}<meta name="robots" content="noindex, nofollow">{% endif %}
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -47,9 +50,11 @@
   <main>{% block content %}{% endblock %}</main>
 
   <footer class="foot">
-    <b>햇살팜</b> · 오늘장 · 남촌 농산물도매시장<br>
-    홈페이지의 가락시장 가격은 참고 시세이며, 실제 공급가격은 견적으로 안내해 드립니다.<br>
-    문의 <a href="tel:+821098198543">010-9819-8543</a> · <a href="{{ kakao_url }}" target="_blank" rel="noopener">카카오톡 문의</a> · <a href="/app/static/customer.html">고객센터</a>
+    <b>{{ biz.name }}</b> · 오늘장<br>
+    대표 {{ biz.owner }} · 사업자등록번호 {{ biz.reg_no }}<br>
+    {{ biz.address }}<br>
+    전화 <a href="tel:+821098198543">{{ biz.phone }}</a> · <a href="{{ kakao_url }}" target="_blank" rel="noopener">카카오톡 문의</a> · <a href="/app/static/customer.html">고객센터</a> · <a href="/privacy"><b>개인정보처리방침</b></a><br>
+    홈페이지의 가락시장 가격은 참고 시세이며, 실제 공급가격은 견적으로 안내해 드립니다.
   </footer>
 </div>
 

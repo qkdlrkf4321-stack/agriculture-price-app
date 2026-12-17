@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import admin_catalog as AC
 from . import admin_logic as AL
+from . import notify as NT
 from . import pricing as P
 from . import prices as S
 from .db import get_supabase_config, supabase_request
@@ -31,8 +32,12 @@ CLOSED = {"completed", "cancelled"}
 ALIMTALK_LABELS = {"sending": "발송 처리 중", "accepted": "NHN 발송 요청 접수",
                    "failed": "발송 실패 · 설정 확인 후 재시도 가능",
                    "unknown": "전송 결과 불확실 · 중복 방지를 위해 재발송 차단"}
+SOURCE_LABELS = {"naver": "네이버", "naver_ad": "네이버 광고", "daangn": "당근", "kakao": "카카오", "google": "구글",
+                 "instagram": "인스타그램", "facebook": "페이스북", "youtube": "유튜브", "daum": "다음", "band": "밴드",
+                 "direct": "직접 방문 (주소 입력·즐겨찾기·카톡 공유 등)", "other": "기타 사이트",
+                 "unknown": "기록 전 (유입 경로 기능 추가 이전)"}
 TABS = [("quotes", "견적 요청"), ("regulars", "단골 식당"), ("chat", "1:1 상담"), ("catalog", "품목 관리"),
-        ("photos", "사진 정리"), ("visits", "방문자"), ("data", "데이터 상태")]
+        ("photos", "사진 정리"), ("visits", "방문자"), ("data", "데이터 상태"), ("alerts", "알림")]
 
 _render = None  # main.py가 render 함수를 넣어 줍니다.
 _login_log = defaultdict(deque)
@@ -818,7 +823,7 @@ def visits(request: Request):
     today = dt.datetime.now(KST).date()
     try:
         rows = supabase_request("GET", "site_visits", params={
-            "select": "visit_date,visitor_hash,device,host", "visit_date": f"gte.{(today - dt.timedelta(days=29)).isoformat()}",
+            "select": "visit_date,visitor_hash,device,host,source", "visit_date": f"gte.{(today - dt.timedelta(days=29)).isoformat()}",
             "order": "visit_date.desc", "limit": "20000"}) or []
     except Exception:
         return page(request, "admin/visits.html", {"error": "방문 기록을 불러오지 못했습니다. 잠시 뒤 다시 확인해 주세요."}, "visits")
@@ -846,7 +851,23 @@ def visits(request: Request):
         h = r.get("host") or "알 수 없음"
         dev[d] = dev.get(d, 0) + 1
         host[h] = host.get(h, 0) + 1
+    # 유입 경로별 방문자·견적 (광고 효과)
+    try:
+        start30 = dt.datetime.combine(today - dt.timedelta(days=29), dt.time(), KST).astimezone(dt.timezone.utc).isoformat()
+        qrows = supabase_request("GET", "quote_requests", params={"select": "source,created_at", "created_at": f"gte.{start30}", "limit": "5000"}) or []
+    except Exception:
+        qrows = []
+    by_src = {}
+    for r in uniq:
+        k = r.get("source") or "unknown"
+        by_src.setdefault(k, [0, 0])[0] += 1
+    for q in qrows:
+        k = q.get("source") or "unknown"
+        by_src.setdefault(k, [0, 0])[1] += 1
+    sources = sorted(((SOURCE_LABELS.get(k, k), v[0], v[1], (v[1] / v[0] * 100) if v[0] else None) for k, v in by_src.items()),
+                     key=lambda x: (-x[1], -x[2]))
     return page(request, "admin/visits.html", {
+        "sources": sources, "site_url": os.environ.get("SITE_URL", "https://www.todayjang.kr").rstrip("/"),
         "error": "", "today": count(1), "week": count(7), "month": count(30), "empty": not uniq,
         "daily": [(d.strftime("%m-%d"), daily[d.isoformat()]) for d in days],
         "devices": sorted(dev.items(), key=lambda x: -x[1]), "hosts": sorted(host.items(), key=lambda x: -x[1]),
@@ -948,3 +969,35 @@ async def data_refresh(request: Request):
         flash(request, "ok", f"최신 시세를 다시 불러왔습니다. (최신 거래일: {after_text or '-'}"
                              + (", 변경 없음" if before == after else "") + ")")
     return go("/admin/data")
+
+
+# ------------------------------------------------------------
+# 새 견적 알림 (사장님 카카오 알림톡)
+# ------------------------------------------------------------
+@router.get("/alerts", response_class=HTMLResponse)
+def alerts(request: Request):
+    if (r := guard(request)):
+        return r
+    return page(request, "admin/alerts.html", {
+        "missing": NT.missing_settings(), "phone": NT.owner_phone(), "last": NT.last_result(),
+        "sample": NT.template_parameters({"company_name": "테스트식당", "contact_name": "홍길동", "phone": "010-0000-0000",
+                                          "quote_code": "Q000000-TEST", "delivery_date": "2026-12-18", "request_note": "알림 테스트",
+                                          "items": [{"item": "청경채 (4kg)", "grade": "상", "unit": "4키로상자", "quantity": 2},
+                                                    {"item": "국산 깐마늘 (대) (1kg)", "quantity": 1}]}),
+    }, "alerts")
+
+
+@router.post("/alerts/test")
+async def alerts_test(request: Request):
+    if (r := guard(request)):
+        return r
+    await form_of(request)
+    sample = {"company_name": "[테스트] 오늘장 알림 확인", "phone": "010-0000-0000", "quote_code": "TEST-" + dt.datetime.now(KST).strftime("%H%M%S"),
+              "items": [{"item": "청경채 (4kg)", "grade": "상", "unit": "4키로상자", "quantity": 1}],
+              "request_note": "알림이 잘 오는지 확인하는 테스트입니다. 실제 견적이 아닙니다."}
+    try:
+        res = NT.send_owner_alert(sample)
+        flash(request, "ok", f"테스트 알림톡 발송 요청이 접수됐습니다. 휴대폰 카카오톡을 확인해 주세요. (메시지 ID {res.get('message_id')})")
+    except Exception as exc:
+        flash(request, "err", f"테스트 알림톡을 보내지 못했습니다: {str(exc)[:300]}")
+    return go("/admin/alerts")

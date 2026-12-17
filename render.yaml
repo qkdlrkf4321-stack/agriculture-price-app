@@ -26,3 +26,15 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY
         sync: false
+      - key: NHN_OWNER_ALERT_TEMPLATE_ID
+        sync: false
+      - key: NHN_USER_ACCESS_KEY_ID
+        sync: false
+      - key: NHN_SECRET_ACCESS_KEY
+        sync: false
+      - key: NHN_NOTIFICATION_HUB_APP_KEY
+        sync: false
+      - key: NHN_ALIMTALK_SENDER_KEY
+        sync: false
+      - key: NHN_ALIMTALK_TEMPLATE_ID
+        sync: false
