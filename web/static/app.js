@@ -205,8 +205,14 @@
         apply();
       });
     });
-    $("[data-search-form]").addEventListener("submit", function (e) { e.preventDefault(); state.q = input.value.trim(); apply(); input.blur(); });
-    input.addEventListener("input", function () { state.q = input.value.trim(); apply(); });
+    // 검색어를 입력하면 카테고리와 상관없이 전체 품목에서 찾습니다.
+    function onSearch() {
+      state.q = input.value.trim();
+      if (state.q) { state.cat = "전체"; state.open = null; }
+      apply();
+    }
+    $("[data-search-form]").addEventListener("submit", function (e) { e.preventDefault(); onSearch(); input.blur(); });
+    input.addEventListener("input", onSearch);
     input.value = state.q || "";
     apply();
     var onChip = chips.find(function (c) { return c.classList.contains("on"); });
