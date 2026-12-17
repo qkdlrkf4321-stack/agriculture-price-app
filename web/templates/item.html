@@ -5,6 +5,7 @@
   <div class="ph">{% if d.photo %}<img src="{{ d.photo }}" alt="{{ d.name }}">{% else %}{{ d.name[:1] }}{% endif %}</div>
   <div><div class="detail-name">{{ d.name }}</div><div class="muted">{{ d.category }}</div></div>
 </div>
+{% if admin is not none %}{% include "admin/_flash.html" %}{% endif %}
 
 {% if d.manual %}
   <p class="muted">{{ sales_date }} 판매 기준 · {{ latest_text }} 거래일 시세 참고</p>
@@ -16,7 +17,9 @@
     <div class="info-box">아직 가격이 등록되지 않았습니다. 견적으로 안내해 드려요.</div>
   {% endif %}
   <button class="btn btn-primary" type="button" data-add='{{ {"item": d.name, "grade": "", "unit": d.unit, "reference_price": d.price, "reference_date": d.effective_date, "reference_type": "직접관리 기준가격"} | tojson }}'>🛒 견적 장바구니에 담기</button>
+  {% if admin is not none %}{% include "admin/_item_manual.html" %}{% endif %}
 {% else %}
+  {% if admin is not none and admin.entry and admin.entry.price_mode == 'mixed' %}{% include "admin/_item_mixed.html" %}{% endif %}
   {% if d.reference_only %}<div class="warn-box">이 가격은 판매 규격과 가락시장 경매 규격이 달라 참고 시세로만 표시합니다. 실제 판매가격이나 구매가격 비교 기준으로 사용하지 마세요.</div>{% endif %}
   <div class="selects">
     <div><label class="f" for="grade">등급</label><select class="f-input" id="grade" data-grade>
@@ -41,6 +44,7 @@
     <div><label class="f" for="pd">구매일</label><input class="f-input" id="pd" type="date" value="{{ today }}" max="{{ today }}" data-pdate></div>
   </div>
   <div data-compare></div>
+  {% if admin is not none %}{% include "admin/_item_purchase.html" %}{% else %}<p class="muted">구매기록 저장은 관리자 로그인 후 이용할 수 있습니다.</p>{% endif %}
   {% endif %}
 
   <h2 class="h">최근 가격 추이</h2>

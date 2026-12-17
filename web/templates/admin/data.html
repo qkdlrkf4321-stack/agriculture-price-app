@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "admin/_top.html" %}
+<h2 class="h">시세 수집 상태</h2>
+<div class="adm-status-bar">
+  <span class="s-{{ update_cls }}">● {{ update_label }}</span>
+  <span>🕒 마지막 수집: {{ last_display }}</span>
+  <span>📅 최신 경매일: {{ latest }}</span>
+  <span>🌐 사이트 반영 경매일: {{ site_latest }}</span>
+  <span>📦 {{ '{:,}'.format(q.rows) }}건 · {{ '{:,}'.format(q.item_count) }}개 품목 · {{ q.dates }}일</span>
+  <span class="s-{{ qcls }}">↻ {{ qtext }}</span>
+  <span class="s-{{ 'ok' if quality_ok else 'bad' }}">● {{ '데이터 검증 통과' if quality_ok else '데이터 확인 필요' }}</span>
+</div>
+{% if fail_days %}<div class="warn-box">최근 자동 수집에서 {{ fail_days }}일의 조회 오류가 기록되어 있습니다.</div>{% endif %}
+{% if status.message %}<p class="muted">수집 상태: {{ status.message[:220] }}</p>{% endif %}
+{% if status.last_attempt and status.last_success and status.last_attempt != status.last_success %}<p class="muted">최근 업데이트 시도에서 오류가 기록되어 있습니다: {{ (status.message or '세부 기록 확인 필요')[:220] }}</p>{% endif %}
+<div class="selects">
+  <form method="post" action="/admin/data/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-line" type="submit">🔄 시세 새로고침</button></form>
+  <a class="btn btn-line" href="/admin/purchases">📒 내 구매 현황</a>
+</div>
+<p class="muted">시세는 매일 오전 5:37, 오후 7:07에 자동 수집되고, 사이트는 10분마다 최신 수집본을 확인합니다. 새로고침은 최신 수집본을 바로 다시 확인합니다.</p>
+{% if status.errors %}<details class="q"><summary>자동 업데이트 일부 오류 기록 보기</summary><div class="body"><ul>{% for e in status.errors[:8] %}<li>{{ e }}</li>{% endfor %}</ul></div></details>{% endif %}
+<details class="q"><summary>데이터 품질 점검 결과</summary><div class="body"><ul>
+  <li>유효 가격 행: {{ '{:,}'.format(q.rows) }}건</li>
+  <li>품목 수: {{ '{:,}'.format(q.item_count) }}개 / 실제 경매일 수: {{ q.dates }}일</li>
+  <li>중복 후보 행: {{ '{:,}'.format(q.dups) }}건</li>
+  <li>0원·음수 가격: {{ q.invalid }}건</li>
+  <li>시장 구분: 가락시장 전용</li>
+  <li>조회 성공/실패: {{ ok_days }}/{{ fail_days }}일</li>
+  {% if status.validation %}<li>자동 수집 검증: {{ status.validation }}</li>{% endif %}
+</ul></div></details>
+{% endblock %}

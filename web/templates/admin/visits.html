@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "admin/_top.html" %}
+<h2 class="h">방문자 현황</h2>
+<p class="muted">같은 날 같은 기기(같은 접속 환경)는 새로고침이나 재접속을 해도 1명으로 셉니다. 기록은 이 기능을 켠 시점부터 쌓입니다.</p>
+{% if error %}<div class="warn-box">{{ error }}</div>
+{% elif empty %}<div class="info-box">아직 기록된 방문이 없습니다. 손님이 접속하면 여기에 쌓입니다.</div>
+{% else %}
+<div class="metrics">
+  <div class="metric"><div class="l">오늘</div><div class="v">{{ today }}명</div><div class="l">하루 1명 기준</div></div>
+  <div class="metric"><div class="l">최근 7일</div><div class="v">{{ week }}명</div><div class="l">하루 1명 기준</div></div>
+  <div class="metric"><div class="l">최근 30일</div><div class="v">{{ month }}명</div><div class="l">하루 1명 기준</div></div>
+</div>
+<h3 class="h">일별 순방문자 (최근 30일)</h3>
+{% set mx = (daily|map(attribute=1)|max) or 1 %}
+<div class="adm-bars">{% for label, n in daily %}<div class="bar" title="{{ label }}: {{ n }}명"><span style="height:{{ (n / mx * 100)|round(1) }}%"></span><em>{{ n if n else '' }}</em><i>{{ label if loop.index0 % 5 == 0 or loop.last else '' }}</i></div>{% endfor %}</div>
+<div class="selects" style="margin-top:16px">
+  <div><h3 class="h">접속 기기 (30일)</h3><table class="t">{% for k, v in devices %}<tr><td>{{ k }}</td><td class="n">{{ v }}명</td></tr>{% endfor %}</table></div>
+  <div><h3 class="h">접속 주소 (30일)</h3><table class="t">{% for k, v in hosts %}<tr><td>{{ k }}</td><td class="n">{{ v }}명</td></tr>{% endfor %}</table></div>
+</div>
+{% endif %}
+{% endblock %}

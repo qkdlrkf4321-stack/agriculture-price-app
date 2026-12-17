@@ -1,0 +1,18 @@
+<div class="adm-card" style="margin:10px 0 16px">
+  <h3 class="h" style="margin-top:0">🔒 내부 사입 원가 관리 (관리자 전용)</h3>
+  <p class="muted">이 금액은 우리 업체의 매입 기준 원가입니다. 고객 화면, 상품 카드, 장바구니 및 견적 요청에는 표시되지 않습니다.</p>
+  {% set cur = admin.history[0] if admin.history else none %}
+  {% if cur %}<div class="metric" style="max-width:260px"><div class="l">최근 사입 원가</div><div class="v">{{ cur.price|int|won }}</div><div class="l">적용일 {{ cur.effective_date }} · 공급처 {{ cur.supplier or '-' }}</div></div>
+  {% else %}<div class="info-box">아직 사입 원가가 등록되지 않았습니다. 첫 매입 단가를 입력해 주세요.</div>{% endif %}
+  <form method="post" action="/admin/item/manual-price" class="form-box" style="margin-top:10px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ d.name }}">
+    <div class="selects">
+      <div><label class="f">사입 원가 입력 (원)</label><input class="f-input" name="price" type="number" min="0" step="100" value="{{ (cur.price|int) if cur else 0 }}"></div>
+      <div><label class="f">원가 적용일</label><input class="f-input" name="date" type="date" value="{{ admin.today }}"></div>
+    </div>
+    <div class="fld"><label class="f">매입처 / 공급처</label><input class="f-input" name="supplier" value="{{ (admin.entry or {}).get('supplier', '') }}"></div>
+    <button class="btn btn-primary" type="submit">사입 원가 저장 / 변경 이력 추가</button>
+  </form>
+  {% if admin.history %}<table class="t" style="margin-top:10px"><thead><tr><th>적용일</th><th style="text-align:right">사입 원가</th><th>규격</th><th>매입처 / 공급처</th></tr></thead><tbody>
+  {% for h in admin.history %}<tr><td>{{ h.effective_date }}</td><td class="n">{{ h.price|int|won }}</td><td>{{ h.unit }}</td><td>{{ h.supplier }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div>

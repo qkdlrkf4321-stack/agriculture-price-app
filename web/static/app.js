@@ -313,6 +313,13 @@
       addToCart({ item: d.name, grade: gSel.value, unit: uSel.value, reference_price: current.price, reference_date: current.date, reference_type: "가락시장 참고 경락가" }, 1);
       toast("🛒 " + d.name + " 담았습니다.");
     });
+    var pform = $("[data-purchase-form]");
+    if (pform) pform.addEventListener("submit", function (e) {
+      var pv = parseInt(($("[data-pprice]") || {}).value, 10) || 0;
+      if (pv <= 0) { e.preventDefault(); toast("위에 구매가격을 먼저 입력해 주세요."); return; }
+      $("[data-pf-grade]", pform).value = gSel.value; $("[data-pf-unit]", pform).value = uSel.value;
+      $("[data-pf-price]", pform).value = pv; $("[data-pf-date]", pform).value = $("[data-pdate]").value;
+    });
     var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (current) drawChart($("[data-chart]"), current.history); }, 150); });
     load();
   }
@@ -424,7 +431,50 @@
     });
   }
 
-  window.TJ = { initMarket: initMarket, initItem: initItem, initCart: initCart, initOrder: initOrder };
+
+  // ---------------- 관리자 ----------------
+  function initAdmin() {
+    $$("[data-price-form]").forEach(function (f) {
+      var out = $("[data-total]", f);
+      function calc() {
+        var t = 0;
+        $$("input[data-qty]", f).forEach(function (i) { t += (parseInt(i.value, 10) || 0) * (parseInt(i.getAttribute("data-qty"), 10) || 1); });
+        out.textContent = "견적 합계 " + won(t);
+      }
+      f.addEventListener("input", calc); calc();
+    });
+    $$("[data-copy]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var text = document.getElementById(b.getAttribute("data-copy")).innerText;
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast("문구를 복사했습니다."); }, function () {
+          var r = document.createRange(); r.selectNodeContents(document.getElementById(b.getAttribute("data-copy")));
+          var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); toast("문구를 선택했습니다. 복사해 주세요.");
+        });
+      });
+    });
+    var tf = $("[data-table-filter]");
+    if (tf) tf.addEventListener("input", function () {
+      var k = clean(tf.value);
+      $$("[data-filter-table] tbody tr").forEach(function (tr) { tr.classList.toggle("hidden", !!k && clean(tr.cells[0].innerText).indexOf(k) < 0); });
+    });
+    var pf = $("[data-photo-filter]");
+    if (pf) pf.addEventListener("input", function () {
+      var k = clean(pf.value);
+      $$("[data-photo-name]").forEach(function (l) { l.classList.toggle("hidden", !!k && clean(l.getAttribute("data-photo-name")).indexOf(k) < 0); });
+    });
+    var mode = $("[data-mode]");
+    if (mode) {
+      var price = $("[data-price]"), label = $("[data-price-label]");
+      var sync = function () {
+        var m = mode.value;
+        price.disabled = m === "market";
+        label.textContent = m === "mixed" ? "초기 사입 원가 (내부관리, 선택)" : m === "manual" ? "초기 판매 기준가격 (선택)" : "시장시세 자동 연동 품목은 가격을 입력하지 않습니다.";
+      };
+      mode.addEventListener("change", sync); sync();
+    }
+  }
+
+  window.TJ = { initMarket: initMarket, initItem: initItem, initCart: initCart, initOrder: initOrder, initAdmin: initAdmin };
   setupLogin();
   updateFab();
   window.addEventListener("pageshow", updateFab);
