@@ -194,6 +194,8 @@
         t.classList.toggle("open", !!open); t.setAttribute("aria-expanded", open ? "true" : "false");
         $("[data-sign]", g).textContent = open ? "−" : "+";
       });
+      var onChip = chips.find(function (c) { return c.classList.contains("on"); });
+      if (onChip) { var row = onChip.parentElement; row.scrollTo({ left: onChip.offsetLeft - row.clientWidth / 2 + onChip.clientWidth / 2, behavior: "smooth" }); }
       $("[data-count]").textContent = "표시 품목 " + total.toLocaleString() + "개";
       $("[data-empty]").classList.toggle("hidden", total > 0);
       try { sessionStorage.setItem("tj_market", JSON.stringify(state)); } catch (e) {}
@@ -215,8 +217,6 @@
     input.addEventListener("input", onSearch);
     input.value = state.q || "";
     apply();
-    var onChip = chips.find(function (c) { return c.classList.contains("on"); });
-    if (onChip) onChip.scrollIntoView({ block: "nearest", inline: "center" });
   }
 
   // ---------------- 상세 화면 ----------------

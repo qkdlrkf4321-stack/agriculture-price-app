@@ -59,6 +59,19 @@ STATUS_NAMES = {"new": "신규 접수", "reviewing": "담당자 확인 중", "qu
                 "completed": "완료", "cancelled": "취소"}
 
 
+def _kst(ts, fmt="%Y-%m-%d %H:%M"):
+    """Supabase 시각(UTC)을 한국시간으로 바꿔 표시합니다."""
+    if not ts:
+        return ""
+    try:
+        d = dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00").replace(" ", "T", 1))
+        if d.tzinfo is None:
+            d = d.replace(tzinfo=dt.timezone.utc)
+        return d.astimezone(KST).strftime(fmt)
+    except ValueError:
+        return str(ts)[:16].replace("T", " ")
+
+
 def _session_secret():
     s = os.environ.get("SESSION_SECRET", "")
     if s:
@@ -403,12 +416,12 @@ async def api_quote_lookup(request: Request):
         out.append({
             "quote_code": r.get("quote_code", ""),
             "company_name": r.get("company_name", ""),
-            "day": str(r.get("created_at", ""))[:10].replace("-", "."),
+            "day": _kst(r.get("created_at"), "%Y.%m.%d"),
             "status": STATUS_NAMES.get(str(r.get("status", "new")), "진행 상태 확인 중"),
             "delivery_date": str(r.get("delivery_date") or "").replace("-", "."),
             "quote_total": r.get("quote_total"),
             "quote_message": r.get("quote_message") or "",
-            "prepared_at": str(r.get("quote_prepared_at") or "")[:16].replace("T", " "),
+            "prepared_at": _kst(r.get("quote_prepared_at")),
             "items": [{"item": i.get("item", ""), "spec": " · ".join(x for x in [i.get("grade", ""), i.get("unit", "")] if x),
                        "quantity": i.get("quantity", "")} for i in items],
         })
@@ -485,7 +498,7 @@ def api_me(request: Request, history: int = 0):
             "select": "quote_code,created_at,items,status", "phone": f"eq.{regular['phone']}",
             "order": "created_at.desc", "limit": "5"}) or []
         out["orders"] = [{
-            "quote_code": o.get("quote_code", ""), "day": str(o.get("created_at", ""))[:10],
+            "quote_code": o.get("quote_code", ""), "day": _kst(o.get("created_at"), "%Y-%m-%d"),
             "items": [{"item": i.get("item", ""), "grade": i.get("grade", ""), "unit": i.get("unit", ""),
                        "quantity": i.get("quantity", 1)} for i in (o.get("items") or [])],
         } for o in orders]
@@ -499,7 +512,7 @@ def api_me(request: Request, history: int = 0):
                 "order": "created_at.desc", "limit": "200"}) or []
             by_date = {}
             for r in rows:
-                day = str(r.get("delivery_date") or str(r.get("created_at", ""))[:10])
+                day = str(r.get("delivery_date") or _kst(r.get("created_at"), "%Y-%m-%d"))
                 by_date.setdefault(day, []).append(r)
             this_month = dt.datetime.now(KST).strftime("%Y-%m")
             month_rows = [r for d, rs in by_date.items() if d.startswith(this_month) for r in rs]
