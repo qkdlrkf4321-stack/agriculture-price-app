@@ -113,3 +113,20 @@ NHN_ALIMTALK_TEMPLATE_ID = "카카오 승인 견적 템플릿 ID"
 - Supabase Auth Kakao Provider 설정: Provider Client ID/Secret 입력, Kakao Developers Redirect URI는 `https://rkgkyrmtkklvmqkkghnr.supabase.co/auth/v1/callback`, 추가 허용 Redirect URL은 `https://agriculture-price-app-gagnahqmpestqsgiyyo9qw.streamlit.app/app/static/customer.html`입니다.
 
 <!-- Render 자동 배포 확인용 -->
+
+
+## 새 손님용 웹사이트 (web/, Streamlit 없이 동작)
+
+Streamlit은 버튼을 누를 때마다 화면 전체를 다시 계산해서 느리고, 카카오톡 링크 미리보기에 "Streamlit"으로 표시됩니다.
+그래서 손님이 보는 화면(소개 · 농산물 시세 · 주문/견적 · 장바구니 · 단골 로그인)을 일반 웹사이트로 옮겼습니다.
+
+- 위치: `web/` (FastAPI + HTML). 시세 계산 코드는 `web/pricing.py`에 기존 app.py와 같은 내용으로 옮겼습니다.
+  품목 설정(환산 계수·대표 규격 등)을 바꿀 때는 **app.py와 web/pricing.py 둘 다** 고쳐야 합니다 (관리자 화면을 옮길 때까지).
+- 실행: `pip install -r web/requirements.txt` → `uvicorn web.main:app --host 0.0.0.0 --port $PORT`
+- 환경변수: `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (필수), `SITE_URL`(카톡 미리보기 주소, 기본 https://todayjang.kr), `SESSION_SECRET`(선택)
+- 시세: GitHub의 최신 `prices_15days.json`을 10분마다 확인해 바뀌었을 때만 다시 읽습니다. 시세가 갱신돼도 재배포·재시작이 필요 없습니다.
+- 품목 목록·직접 판매가·관리자 지정 사진: Supabase에서 1분마다 다시 읽습니다. 관리자 화면에서 바꾸면 1분 안에 반영됩니다.
+- 장바구니는 손님 휴대폰 브라우저에 저장됩니다. 견적 요청은 기존과 같은 `quote_requests` 테이블·같은 동의 문구로 저장됩니다.
+- 카카오톡 미리보기: 모든 페이지에 제목·설명·대표 이미지(`web/static/og.png`)가 들어 있습니다.
+- 관리자 화면은 당분간 기존 Streamlit 주소에서 그대로 사용합니다 (같은 Supabase를 쓰므로 견적이 똑같이 보입니다).
+- 기존 고객센터 페이지는 `/app/static/customer.html` 주소 그대로 제공합니다.

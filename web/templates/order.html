@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero">
+  <div class="slogan"><img src="/static/logo.svg" alt=""><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>
+  <h1>필요한 농산물을 담고<br>견적을 확인하세요.</h1>
+  <p>품목을 선택해 견적을 요청하면 주문 내용을 확인하고 상담을 이어갈 수 있습니다.</p>
+  <p class="sub">식당과 시장이 함께 좋아지는 거래를 만들고, 가락시장 경매 시세를 투명하게 보여드립니다.</p>
+</div>
+<div class="step"><span class="n">1</span><div><b>품목 찾기</b><p>농산물 시세에서 카테고리나 검색으로 필요한 품목을 찾습니다.</p></div></div>
+<div class="step"><span class="n">2</span><div><b>장바구니에 담기</b><p>품목과 규격을 확인해 담습니다. 여러 품목을 한 번에 모아 요청할 수 있어요.</p></div></div>
+<div class="step"><span class="n">3</span><div><b>견적 요청하기</b><p>장바구니에서 주문 정보를 입력해 요청하면, 품목·수량·받는 방법에 따라 최종 공급가격을 안내해 드립니다.</p></div></div>
+<div class="step"><span class="n">4</span><div><b>견적 확인과 상담</b><p>접수 후 안내되는 견적을 확인하고, 궁금한 점은 카카오톡으로 문의해 주세요.</p></div></div>
+<div class="notice"><b>주문 전에 확인해 주세요</b><p>홈페이지의 가락시장 가격은 참고 시세입니다. 실제 공급가격과 주문 가능 여부는 품목, 규격, 품질, 수량, 받는 방법(픽업·배송)을 확인한 뒤 확정됩니다.</p></div>
+
+<div data-regular-box></div>
+
+<h2 class="h">이미 요청한 견적 확인</h2>
+{% if regular %}
+<p class="muted">{{ regular.company_name }} 로그인 번호로 요청한 견적입니다.</p>
+{% else %}
+<p class="muted">로그인하지 않았다면 견적을 요청할 때 입력한 휴대전화 번호만 입력하면, 지금까지 요청한 견적과 담당자 회신을 한 번에 볼 수 있습니다.</p>
+<form class="form-box" data-lookup-form>
+  <label class="f" for="lk">요청한 휴대전화 번호</label>
+  <input class="f-input" id="lk" name="phone" inputmode="tel" placeholder="010-0000-0000" required>
+  <button class="btn btn-primary" type="submit" style="margin-top:12px">내 견적 확인하기</button>
+</form>
+{% endif %}
+<div data-lookup-result style="margin-top:12px"></div>
+
+<div class="stack" style="margin-top:16px">
+  <a class="btn btn-kakao" href="{{ kakao_url }}" target="_blank" rel="noopener">💬 카카오톡으로 주문 문의하기</a>
+  <a class="btn btn-primary" href="/market">품목을 선택하고 견적 요청하기 →</a>
+</div>
+{% endblock %}
+{% block scripts %}<script>TJ.initOrder({{ 'true' if regular else 'false' }});</script>{% endblock %}

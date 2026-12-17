@@ -1,4 +1,5 @@
-# Render 배포 설정 (Blueprint). 비밀키는 값 없이 이름만 등록하고, Render 화면에서 직접 입력합니다.
+# Render 배포 설정. 비밀키는 값 없이 이름만 등록하고, Render 화면에서 직접 입력합니다.
+# todayjang.kr = 새 손님용 웹사이트(web/). 관리자 화면은 Streamlit Community Cloud 주소에서 사용합니다.
 services:
   - type: web
     name: todayjang
@@ -6,18 +7,22 @@ services:
     plan: starter
     region: singapore
     branch: main
-    buildCommand: pip install -r requirements.txt
-    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
-    healthCheckPath: /_stcore/health
+    buildCommand: pip install -r web/requirements.txt
+    startCommand: uvicorn web.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /healthz
     autoDeploy: true
+    # 시세 파일 갱신(하루 2번)으로는 재배포하지 않습니다. 사이트가 10분마다 최신 시세를 직접 읽습니다.
+    buildFilter:
+      ignoredPaths:
+        - prices_15days.json
+        - price_update_status.json
+        - price_availability_log.json
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
+      - key: SITE_URL
+        value: https://todayjang.kr
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SECRET_KEY
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: SEOUL_API_KEY
         sync: false

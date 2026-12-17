@@ -1,0 +1,7 @@
+# 새 오늘장 웹사이트(web/)용 패키지. 기존 Streamlit 앱은 루트 requirements.txt를 그대로 씁니다.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+jinja2>=3.1.4
+itsdangerous>=2.2.0
+pandas
+requests>=2.31.0
