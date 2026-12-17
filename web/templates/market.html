@@ -42,9 +42,9 @@
     <div class="cat-list">
       {% for c in g['items'] %}
       <article class="card" data-name="{{ c.name }}" data-search-key="{{ c.name }}">
-        <div class="card-photo">
+        <a class="card-photo" href="/item?name={{ c.name | urlencode }}" title="상세보기" aria-label="{{ c.name }} 상세보기">
           <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="80" height="80">{% else %}{{ c.name[:1] }}{% endif %}</div>
-        </div>
+        </a>
         <div class="card-info">
           <a class="card-name" href="/item?name={{ c.name | urlencode }}">{{ c.name }}</a>
           <div class="card-spec">{{ c.spec }}</div>
