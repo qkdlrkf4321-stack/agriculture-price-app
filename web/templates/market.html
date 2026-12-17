@@ -43,7 +43,7 @@
       {% for c in g['items'] %}
       <article class="card" data-name="{{ c.name }}" data-search-key="{{ c.name }}">
         <div class="card-photo">
-          <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="74" height="74">{% else %}{{ c.name[:1] }}{% endif %}</div>
+          <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="60" height="60">{% else %}{{ c.name[:1] }}{% endif %}</div>
           {% if c.reference_only %}<span class="ref-badge">규격 차이 · 참고 시세</span>{% elif not c.manual %}<span class="ref-badge">시장 참고 시세</span>{% endif %}
         </div>
         <div class="card-info">
