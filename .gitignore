@@ -7,3 +7,4 @@
 # Local personal purchase and manually entered price history
 purchase_records.json
 manual_price_history.json
+__pycache__/

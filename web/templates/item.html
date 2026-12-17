@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="/market">← 전체 품목으로 돌아가기</a>
+<div class="detail-head">
+  <div class="ph">{% if d.photo %}<img src="{{ d.photo }}" alt="{{ d.name }}">{% else %}{{ d.name[:1] }}{% endif %}</div>
+  <div><div class="detail-name">{{ d.name }}</div><div class="muted">{{ d.category }}</div></div>
+</div>
+
+{% if d.manual %}
+  <p class="muted">{{ sales_date }} 판매 기준 · {{ latest_text }} 거래일 시세 참고</p>
+  <p class="muted">{{ d.category }} · 직접 입력 관리 가격 · 규격 {{ d.unit or '-' }}</p>
+  {% if d.price %}
+    <div class="detail-price">{{ d.price | won }}</div>
+    <p class="muted">기준가격 · {{ d.effective_date or '-' }} · {{ d.unit or '-' }}</p>
+  {% else %}
+    <div class="info-box">아직 가격이 등록되지 않았습니다. 견적으로 안내해 드려요.</div>
+  {% endif %}
+  <button class="btn btn-primary" type="button" data-add='{{ {"item": d.name, "grade": "", "unit": d.unit, "reference_price": d.price, "reference_date": d.effective_date, "reference_type": "직접관리 기준가격"} | tojson }}'>🛒 견적 장바구니에 담기</button>
+{% else %}
+  {% if d.reference_only %}<div class="warn-box">이 가격은 판매 규격과 가락시장 경매 규격이 달라 참고 시세로만 표시합니다. 실제 판매가격이나 구매가격 비교 기준으로 사용하지 마세요.</div>{% endif %}
+  <div class="selects">
+    <div><label class="f" for="grade">등급</label><select class="f-input" id="grade" data-grade>
+      {% for g in d.grades %}<option value="{{ g }}" {{ 'selected' if g == d.default_grade }}>{{ g }}</option>{% endfor %}
+    </select></div>
+    <div><label class="f" for="unit">규격</label><select class="f-input" id="unit" data-unit></select></div>
+  </div>
+  <p class="muted" data-caption></p>
+  <div class="detail-price" data-price>…</div>
+  <button class="btn btn-primary" type="button" data-add-selected>🛒 선택한 등급·규격 장바구니에 담기</button>
+  <div class="stat-line" data-change></div>
+  <div class="stat-line" data-avg></div>
+  <div data-avg-text class="muted" style="font-size:15px"></div>
+
+  {% if d.reference_only %}
+  <div class="info-box">규격이 다른 참고 시세이므로 구매가격 비교는 제공하지 않습니다.</div>
+  {% else %}
+  <h2 class="h">💰 내가 산 가격과 비교</h2>
+  <p class="muted">오늘 시장가격과 실제 구매가격을 비교해 볼 수 있습니다.</p>
+  <div class="selects">
+    <div><label class="f" for="pp">내가 실제로 구매한 가격 (원)</label><input class="f-input" id="pp" type="number" min="0" step="100" inputmode="numeric" placeholder="0" data-pprice></div>
+    <div><label class="f" for="pd">구매일</label><input class="f-input" id="pd" type="date" value="{{ today }}" max="{{ today }}" data-pdate></div>
+  </div>
+  <div data-compare></div>
+  {% endif %}
+
+  <h2 class="h">최근 가격 추이</h2>
+  <svg class="chart" data-chart role="img" aria-label="최근 가격 추이 그래프"></svg>
+  <h2 class="h">최근 거래 데이터</h2>
+  <table class="t"><thead><tr><th>날짜</th><th>등급</th><th>규격</th><th style="text-align:right">가격</th></tr></thead><tbody data-table></tbody></table>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>TJ.initItem({{ d | tojson }}, {{ sales_date | tojson }});</script>{% endblock %}

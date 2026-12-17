@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="home-h1">좋은 식재료,<br>더 나은 오늘.</h1>
+<p class="home-sub">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>
+
+<div class="slogan"><img src="/static/logo.svg" alt=""><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>
+
+{% if board.rows %}
+<section class="board" aria-label="오늘의 시세판">
+  <div class="board-head"><b>오늘의 시세판</b><span>가락시장 {{ board.when }} 경락 기준</span></div>
+  {% for r in board.rows %}
+  <div class="board-row"><div><span class="n">{{ r.title }}</span><span class="u">{{ r.spec }}</span></div>
+    <div class="r"><span class="p">{{ r.price | won }}</span><span class="c {{ r.cclass }}">{{ r.ctext }}</span></div></div>
+  {% endfor %}
+  <p class="board-foot">참고 시세입니다. 실제 공급가는 품목·수량·받는 방법에 따라 견적으로 안내해 드려요.</p>
+</section>
+{% endif %}
+
+<div class="stack">
+  <a class="btn btn-primary" href="/market">오늘장 시작하기</a>
+  <a class="btn btn-kakao" href="{{ kakao_url }}" target="_blank" rel="noopener">카카오톡으로 주문 문의</a>
+</div>
+
+<div class="strip">
+  {% for file, label in strip %}
+  <figure><img src="/assets/produce/{{ file }}.webp" alt="{{ label }}" width="300" height="300" loading="lazy"><figcaption>{{ label }}</figcaption></figure>
+  {% endfor %}
+</div>
+
+<div class="points">
+  <div class="point"><b>시세는 투명하게</b><span>가격은 가락시장 경매 시세를 참고해 견적으로 안내해 드려요.</span></div>
+  <div class="point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
+  <div class="point"><b>받는 방법은 직접 선택</b><span>남촌 농산물도매시장에서 직접 픽업하거나, 협의 후 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
+</div>
+<div class="ticket"><div class="ticket-t">받는 방법 안내</div>
+  <div class="row"><span class="k">픽업 장소</span><span class="d"></span><span class="v">남촌 농산물도매시장</span></div>
+  <div class="row"><span class="k">픽업 시간</span><span class="d"></span><span class="v">오전 8시 이후</span></div>
+  <div class="row"><span class="k">배송</span><span class="d"></span><span class="v">협의 후 진행 (배송비 별도)</span></div>
+</div>
+{% endblock %}

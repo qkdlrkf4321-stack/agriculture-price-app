@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="/market">← 전체 품목으로 돌아가기</a>
+<div class="detail-name">{{ name or '품목' }}</div>
+<div class="warn-box">해당 품목의 가격 데이터가 없습니다. 카카오톡으로 문의하시면 견적으로 안내해 드려요.</div>
+{% if name %}<div class="stack" style="margin-bottom:10px"><button class="btn btn-primary" type="button" data-add='{{ {"item": name, "grade": "", "unit": "", "reference_price": None, "reference_date": "", "reference_type": "가락시장 참고 경락가"} | tojson }}'>🛒 견적 장바구니에 담기</button></div>{% endif %}
+<a class="btn btn-kakao" href="{{ kakao_url }}" target="_blank" rel="noopener">카카오톡으로 문의</a>
+{% endblock %}

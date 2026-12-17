@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="detail-name" style="margin-bottom:6px">🛒 장바구니 · 견적 요청</div>
+<p class="muted">로그인 없이 이용할 수 있습니다. 담은 품목과 수량을 확인한 뒤 연락처를 남겨 주세요.</p>
+
+<div data-regular-box></div>
+
+<div data-done class="hidden">
+  <div class="ok-box">견적 요청이 접수되었습니다.</div>
+  <h3 class="h">접수번호</h3>
+  <div class="code" data-code></div>
+  <p>담당자가 품목과 수량을 확인한 뒤 전화 또는 요청하신 연락 방법으로 안내합니다.</p>
+  <div class="info-box">화면에 표시된 가격은 참고값이며, 실제 납품 단가와 주문 확정 금액은 담당자 확인 후 안내됩니다.</div>
+  <div class="stack"><a class="btn btn-primary" href="/market">시세 화면으로 돌아가기</a><a class="btn btn-line" href="/order">내 견적 확인하기</a></div>
+</div>
+
+<div data-empty-cart class="hidden">
+  <div class="info-box">장바구니가 비어 있습니다. 품목 화면에서 원하는 농산물을 담아 주세요.</div>
+  <a class="btn btn-primary" href="/market">품목 화면으로 돌아가기</a>
+</div>
+
+<div data-cart-main class="hidden">
+  <h3 class="h">담은 품목</h3>
+  <div data-cart-list></div>
+  <p class="muted" style="margin-top:10px">장바구니의 표시 금액은 참고값입니다. 실제 납품 단가·재고·배송 조건은 접수 후 확인합니다.</p>
+
+  <h3 class="h">고객 정보</h3>
+  <form class="form-box" data-quote-form novalidate>
+    <div class="fld"><label class="f" for="qc">상호명 *</label><input class="f-input" id="qc" name="company_name" maxlength="100" placeholder="예: 행복식자재" required value="{{ regular.company_name if regular else '' }}"></div>
+    <div class="fld"><label class="f" for="qn">담당자명 (선택)</label><input class="f-input" id="qn" name="contact_name" maxlength="50" placeholder="담당자 성함" value="{{ regular.contact_name if regular else '' }}"></div>
+    <div class="fld"><label class="f" for="qp">연락처 *</label><input class="f-input" id="qp" name="phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" required value="{{ regular.phone if regular else '' }}"></div>
+    <div class="fld"><label class="f" for="qd">희망 납품일 (선택)</label><input class="f-input" id="qd" name="delivery_date" type="date"></div>
+    <div class="fld"><label class="f" for="qa">배송지 / 납품지 (선택)</label><input class="f-input" id="qa" name="delivery_address" maxlength="300" placeholder="주소 또는 납품 장소" value="{{ regular.delivery_address if regular else '' }}"></div>
+    <div class="fld"><label class="f" for="qr">요청사항 (선택)</label><textarea class="f-input" id="qr" name="request_note" maxlength="1000" placeholder="원하는 규격, 포장, 납품 시간 등 전달할 내용을 적어주세요."></textarea></div>
+
+    <b>개인정보 수집·이용 동의 (필수)</b>
+    <p class="notice-small">{{ privacy_notice }}</p>
+    <label class="check"><input type="checkbox" name="privacy_consent"> 견적 요청을 위한 개인정보 수집·이용에 동의합니다. (필수)</label>
+
+    <b style="display:block;margin-top:14px">광고성 정보 수신 동의 (선택)</b>
+    <p class="notice-small">{{ marketing_notice }}</p>
+    <label class="check"><input type="checkbox" name="marketing_kakao_consent"> 카카오톡으로 상품·시세·행사 안내 받기 (선택)</label>
+    <label class="check"><input type="checkbox" name="marketing_sms_consent"> 문자(SMS)로 상품·시세·행사 안내 받기 (선택)</label>
+
+    <div data-form-msg></div>
+    <button class="btn btn-primary" type="submit" style="margin-top:12px" data-submit>견적 요청 보내기</button>
+  </form>
+</div>
+<p style="margin-top:16px"><a class="back" href="/market">← 품목 화면으로 돌아가기</a></p>
+{% endblock %}
+{% block scripts %}<script>TJ.initCart({{ 'true' if regular else 'false' }});</script>{% endblock %}
