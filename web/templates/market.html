@@ -43,12 +43,12 @@
       {% for c in g['items'] %}
       <article class="card" data-name="{{ c.name }}" data-search-key="{{ c.name }}">
         <div class="card-photo">
-          <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="60" height="60">{% else %}{{ c.name[:1] }}{% endif %}</div>
-          {% if c.reference_only %}<span class="ref-badge">규격 차이 · 참고 시세</span>{% elif not c.manual %}<span class="ref-badge">시장 참고 시세</span>{% endif %}
+          <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="80" height="80">{% else %}{{ c.name[:1] }}{% endif %}</div>
         </div>
         <div class="card-info">
           <a class="card-name" href="/item?name={{ c.name | urlencode }}">{{ c.name }}</a>
           <div class="card-spec">{{ c.spec }}</div>
+          {% if c.reference_only %}<span class="ref-badge">규격 차이 · 참고 시세</span>{% elif not c.manual %}<span class="ref-badge">시장 참고 시세</span>{% endif %}
         </div>
         <div class="card-actions">
           <button type="button" class="icon-btn cart" data-add='{{ c.cart | tojson }}' title="장바구니 담기" aria-label="{{ c.name }} 장바구니 담기">🛒</button>
