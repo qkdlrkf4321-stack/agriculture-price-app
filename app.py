@@ -3816,6 +3816,16 @@ div[data-testid="stHorizontalBlock"]:has(.st-key-todayjang_nav_admin) [class*="s
 /* 품목 카드 사이 간격 좁히기 */
 .stApp .st-key-produce_section [class*="st-key-product_list_"][data-testid="stVerticalBlock"],.stApp .st-key-produce_section [class*="st-key-product_list_"] > div[data-testid="stVerticalBlock"]{gap:8px !important}
 .stApp .st-key-produce_section [class*="st-key-product_card_"]{margin:0 !important}
+/* 카드 안쪽 아래 여백 제거 */
+.stApp .st-key-produce_section [class*="st-key-product_card_"] .mobile-produce-card{margin:0 !important}
+/* PC: 장바구니·상세 버튼을 가로로 놓아 카드 높이를 줄임 */
+@media(min-width:641px){
+ .stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"]{width:100px !important}
+ .stApp .st-key-produce_section [class*="st-key-product_card_"] [class*="st-key-product_actions_"] div[data-testid="stHorizontalBlock"]{grid-template-columns:46px 46px !important;width:100px !important}
+ .stApp .st-key-produce_section .mobile-produce-card{min-height:92px !important}
+ .stApp .st-key-produce_section .mobile-produce-info,.stApp .st-key-produce_section .mobile-produce-pricebox{min-height:0 !important}
+ .stApp .st-key-produce_section .mobile-produce-info{padding-right:112px !important}
+}
 /* 가격 글씨가 잘리지 않도록: 가격 칸은 내용만큼 넓히고, 좁은 화면에서는 글씨를 줄임 */
 .stApp .st-key-produce_section .mobile-produce-pricebox{flex:0 0 auto !important;width:auto !important;min-width:96px !important;max-width:none !important;overflow:visible !important}
 .stApp .st-key-produce_section .mobile-produce-price{white-space:nowrap !important}
