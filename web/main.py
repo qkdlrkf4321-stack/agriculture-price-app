@@ -202,12 +202,19 @@ def _record_visit(request: Request, response: Response):
     threading.Thread(target=send, daemon=True).start()
 
 
+def _canonical(request: Request):
+    """공유·검색용 대표 주소: 광고 꼬리표(utm_...) 같은 추적용 값은 뺍니다."""
+    from urllib.parse import urlencode
+    keep = [(k, v) for k, v in request.query_params.multi_items() if not k.startswith("utm_") and k in ("name",)]
+    return SITE_URL + request.url.path + (("?" + urlencode(keep)) if keep else "")
+
+
 def render(request: Request, name: str, ctx: dict, *, page: str, title: str = "", description: str = ""):
     base = {
         "request": request,
         "page": page,
         "site_url": SITE_URL,
-        "page_url": SITE_URL + request.url.path + (("?" + request.url.query) if request.url.query else ""),
+        "page_url": _canonical(request),
         "title": title or "오늘장 | 햇살팜 · 남촌 농산물도매시장",
         "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 경매 시세를 투명하게 보여드리고, 남촌 농산물도매시장에서 픽업 또는 배송해 드려요.",
         "kakao_url": KAKAO_CHANNEL_URL,
