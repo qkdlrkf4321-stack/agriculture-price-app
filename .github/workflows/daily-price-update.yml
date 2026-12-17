@@ -7,10 +7,8 @@ on:
       - 'app.py'
       - '.github/workflows/daily-price-update.yml'
   schedule:
-    # 한국시간 05:37 실행: 기존 자동화(05:15)와 실행 시각 분리
-    - cron: '37 20 * * *'
-    # 한국시간 19:07 추가 실행: 다음 경매일 시세가 전날 저녁에 올라오는지 확인 (변경이 없으면 커밋하지 않음)
-    - cron: '7 10 * * *'
+    # 한국시간 02:07 실행: 서울 API는 경매 다음 날 0~1시경 전날 시세를 올림
+    - cron: '7 17 * * *'
   workflow_dispatch:
 
 permissions:
