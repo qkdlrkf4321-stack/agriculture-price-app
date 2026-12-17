@@ -14,6 +14,19 @@
 <h3 class="h">일별 순방문자 (최근 30일)</h3>
 {% set mx = (daily|map(attribute=1)|max) or 1 %}
 <div class="adm-bars">{% for label, n in daily %}<div class="bar" title="{{ label }}: {{ n }}명"><span style="height:{{ (n / mx * 100)|round(1) }}%"></span><em>{{ n if n else '' }}</em><i>{{ label if loop.index0 % 5 == 0 or loop.last else '' }}</i></div>{% endfor %}</div>
+<h3 class="h">어디서 들어왔나 · 광고 효과 (최근 30일)</h3>
+<div class="adm-table-wrap"><table class="t" style="min-width:0"><thead><tr><th>유입 경로</th><th style="text-align:right">방문자</th><th style="text-align:right">견적 요청</th><th style="text-align:right">견적 전환율</th></tr></thead><tbody>
+{% for label, v, q, rate in sources %}<tr><td>{{ label }}</td><td class="n">{{ v }}명</td><td class="n">{{ q }}건</td><td class="n">{{ ('%.1f'|format(rate)) ~ '%' if rate is not none else '-' }}</td></tr>{% endfor %}
+</tbody></table></div>
+<details class="q" style="margin-top:10px"><summary>광고 링크에 꼬리표 붙이는 법 (정확하게 구분하려면)</summary><div class="body">
+<p class="muted">광고에 넣는 홈페이지 주소 끝에 아래처럼 붙이면, 그 광고로 들어온 손님이 위 표에 따로 잡힙니다.</p>
+<ul>
+<li>당근 광고: <code>{{ site_url }}/?utm_source=daangn</code></li>
+<li>네이버 검색광고: <code>{{ site_url }}/?utm_source=naver_ad</code></li>
+<li>카카오톡 채널 소식: <code>{{ site_url }}/?utm_source=kakao</code></li>
+</ul>
+<p class="muted">꼬리표가 없어도 네이버·당근·카카오·구글에서 링크를 눌러 들어오면 대부분 자동으로 구분됩니다. 휴대폰 앱 안에서 열린 경우 일부는 '직접 방문'으로 잡힐 수 있어 꼬리표를 붙이는 것이 가장 정확합니다.</p>
+</div></details>
 <div class="selects" style="margin-top:16px">
   <div><h3 class="h">접속 기기 (30일)</h3><table class="t">{% for k, v in devices %}<tr><td>{{ k }}</td><td class="n">{{ v }}명</td></tr>{% endfor %}</table></div>
   <div><h3 class="h">접속 주소 (30일)</h3><table class="t">{% for k, v in hosts %}<tr><td>{{ k }}</td><td class="n">{{ v }}명</td></tr>{% endfor %}</table></div>

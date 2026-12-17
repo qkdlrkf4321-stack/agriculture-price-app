@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+{% include "admin/_top.html" %}
+<h2 class="h">🔔 새 견적 알림 (카카오 알림톡)</h2>
+<p class="muted">손님이 견적을 보내는 순간 사장님 휴대폰({{ phone }}) 카카오톡으로 상호·연락처·품목이 바로 옵니다. 건당 약 8원(NHN 알림톡 요금)이 들고, 손님에게는 아무것도 가지 않습니다.</p>
+{% if missing %}
+  <div class="warn-box">아직 준비가 끝나지 않아 알림이 가지 않습니다. 필요한 설정: <b>{{ missing|join(', ') }}</b></div>
+  <ol class="adm-steps">
+    <li>NHN Cloud 콘솔 → Notification Hub → 템플릿에서 <b>사장님용 새 견적 알림</b> 템플릿을 등록하고 카카오 검수를 받습니다. (문구는 GitHub의 <code>docs/nhn-alimtalk-owner-alert-template.md</code>, 검수 보통 1~3일)</li>
+    <li>Render의 <b>todayjang → Environment</b>에 NHN 키(아직 없다면)와 <code>NHN_OWNER_ALERT_TEMPLATE_ID</code>(승인된 템플릿 ID)를 넣고 저장합니다.</li>
+    <li>이 화면에서 <b>테스트 알림 보내기</b>를 눌러 휴대폰으로 오는지 확인합니다.</li>
+  </ol>
+{% else %}
+  <div class="ok-box">설정 완료: 새 견적이 들어오면 {{ phone }}으로 알림톡을 보냅니다.</div>
+  <form method="post" action="/admin/alerts/test"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary" type="submit">테스트 알림 보내기</button></form>
+{% endif %}
+{% if last.status %}<p class="muted" style="margin-top:10px">최근 자동 알림: {{ last.at }} · {{ '성공' if last.status == 'ok' else '실패' }} · {{ last.message }}</p>{% endif %}
+<h3 class="h">알림 미리보기 (템플릿 변수에 들어가는 값)</h3>
+<div class="adm-msg">[햇살팜 새 견적 알림]
+{{ sample.company_name }}에서 견적을 요청했습니다.
+
+연락처: {{ sample.phone }}
+접수번호: {{ sample.quote_code }}
+희망 납품일: {{ sample.delivery_date }}
+
+요청 품목 ({{ sample.item_count }}개)
+{{ sample.items_summary }}
+
+요청사항: {{ sample.request_note }}
+
+관리자 화면에서 확인 후 회신해 주세요.</div>
+{% endblock %}

@@ -258,3 +258,5 @@ footer.foot a{color:var(--tj-mute)}
 .adm-bars .bar i{position:absolute;bottom:-20px;left:-10px;right:-10px;text-align:center;font-size:10px;font-style:normal;color:var(--tj-mute)}
 .adm-status-bar{display:flex;flex-wrap:wrap;gap:8px 18px;background:#f7fafc;border:1px solid #dce5ec;border-radius:11px;padding:10px 14px;margin:0 0 14px;font-size:13.5px;font-weight:700}
 .s-ok{color:#16803c}.s-warn{color:#b7791f}.s-bad{color:#c53030}
+.adm-steps{background:#fff;border:1.5px solid var(--tj-line);border-radius:12px;padding:14px 14px 14px 34px;line-height:1.8;margin:10px 0}.adm-steps code{background:var(--tj-surface);padding:1px 5px;border-radius:5px}
+.privacy p,.privacy li{line-height:1.7;word-break:keep-all}.privacy .t td{vertical-align:top;font-size:14px}

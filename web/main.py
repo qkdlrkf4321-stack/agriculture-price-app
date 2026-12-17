@@ -26,16 +26,27 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import prices as S
 from . import pricing as P
 from . import admin as A
+from . import notify as N
 from .db import get_supabase_config, supabase_ready, supabase_request
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent
 KST = dt.timezone(dt.timedelta(hours=9))
 
-SITE_URL = os.environ.get("SITE_URL", "https://todayjang.kr").rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://www.todayjang.kr").rstrip("/")
 KAKAO_CHANNEL_URL = "https://pf.kakao.com/_Uxlgzn/chat"
 ADMIN_URL = os.environ.get("ADMIN_URL", "https://agriculture-price-app-gagnahqmpestqsgiyyo9qw.streamlit.app/")
 ASSET_VERSION = str(int(time.time()))
+
+# 사업자 정보 (사업자등록증 기준. 생년월일 등 개인정보는 넣지 않습니다)
+BUSINESS = {
+    "name": "햇살팜",
+    "owner": "김주애",
+    "reg_no": "552-91-02055",
+    "address": "인천광역시 남동구 남촌시장로 6 (남촌 농산물도매시장)",
+    "phone": "010-9819-8543",
+    "kind": "도매 및 소매업 · 농산물",
+}
 
 # 비회원 견적 요청 동의 문구 (기존 app.py와 같은 문구·버전)
 QUOTE_PRIVACY_NOTICE_VERSION = "quote-privacy-v2-2026-12"
@@ -126,8 +137,36 @@ BOT_WORDS = ("bot", "crawler", "spider", "uptime", "health", "monitor", "curl", 
              "kakaotalk-scrap", "facebookexternalhit", "preview")
 
 
+SOURCE_RULES = (  # (주소에 들어 있는 글자, 유입 경로 이름)
+    ("daangn", "daangn"), ("karrot", "daangn"), ("naver", "naver"), ("kakao", "kakao"), ("google", "google"),
+    ("instagram", "instagram"), ("facebook", "facebook"), ("youtube", "youtube"), ("daum", "daum"), ("band.us", "band"),
+)
+
+
+def traffic_source(request: Request):
+    """광고 효과 확인용 유입 경로: 주소의 utm_source가 있으면 그것, 없으면 어디서 링크를 눌러 왔는지로 판단."""
+    utm = re.sub(r"[^0-9A-Za-z가-힣_.-]", "", request.query_params.get("utm_source", ""))[:40]
+    if utm:
+        return utm.lower()
+    from urllib.parse import urlparse
+    ref_host = urlparse(request.headers.get("referer", "")).netloc.lower()
+    own = request.headers.get("host", "").lower()
+    if not ref_host or ref_host == own or ref_host.endswith("todayjang.kr"):
+        return "direct"
+    ref = ref_host
+    for needle, name in SOURCE_RULES:
+        if needle in ref:
+            return name
+    return "other"
+
+
 def _record_visit(request: Request, response: Response):
     """브라우저 세션당 한 번 방문 기록 (IP 원본은 저장하지 않고 하루 단위 해시만)."""
+    # 첫 유입 경로는 30일 동안 기억해 견적 요청에 함께 기록합니다 (광고 효과 확인).
+    src = request.cookies.get("tj_src")
+    if request.query_params.get("utm_source") or not src:
+        src = traffic_source(request)
+        response.set_cookie("tj_src", src, max_age=60 * 60 * 24 * 30, httponly=True, samesite="lax")
     if request.cookies.get("tj_v"):
         return
     response.set_cookie("tj_v", "1", httponly=True, samesite="lax")
@@ -146,13 +185,19 @@ def _record_visit(request: Request, response: Response):
         "visitor_hash": visitor_hash,
         "host": request.headers.get("host", "")[:80],
         "device": "모바일" if any(w in ua.lower() for w in ("mobile", "android", "iphone")) else "컴퓨터",
+        "source": traffic_source(request),
+        "landing": request.url.path[:80],
     }
 
     def send():
         try:
             supabase_request("POST", "site_visits", payload=payload, prefer="return=minimal", timeout=(5, 10))
         except Exception:
-            pass
+            try:  # 유입 경로 열이 없는 예전 DB에서도 방문 수는 기록
+                supabase_request("POST", "site_visits", payload={k: v for k, v in payload.items() if k not in ("source", "landing")},
+                                 prefer="return=minimal", timeout=(5, 10))
+            except Exception:
+                pass
 
     threading.Thread(target=send, daemon=True).start()
 
@@ -166,6 +211,9 @@ def render(request: Request, name: str, ctx: dict, *, page: str, title: str = ""
         "title": title or "오늘장 | 햇살팜 · 남촌 농산물도매시장",
         "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 경매 시세를 투명하게 보여드리고, 남촌 농산물도매시장에서 픽업 또는 배송해 드려요.",
         "kakao_url": KAKAO_CHANNEL_URL,
+        "biz": BUSINESS,
+        "naver_verify": os.environ.get("NAVER_SITE_VERIFICATION", "").strip(),
+        "google_verify": os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
         "admin_url": ADMIN_URL,
         "regular": request.session.get("regular"),
         "is_admin": bool(request.session.get("admin")),
@@ -232,6 +280,31 @@ def page_cart(request: Request):
 def page_order(request: Request):
     return render(request, "order.html", {}, page="order", title="주문 · 견적 | 오늘장",
                   description="필요한 농산물을 담고 견적을 확인하세요. 남촌 농산물도매시장 픽업 또는 협의 후 배송.")
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def page_privacy(request: Request):
+    return render(request, "privacy.html", {"privacy_notice": QUOTE_PRIVACY_NOTICE, "marketing_notice": QUOTE_MARKETING_NOTICE},
+                  page="privacy", title="개인정보처리방침 | 오늘장 · 햇살팜")
+
+
+@app.get("/robots.txt")
+def robots():
+    body = f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\n\nSitemap: {SITE_URL}/sitemap.xml\n"
+    return Response(body, media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    from urllib.parse import quote as q
+    from xml.sax.saxutils import escape
+    today = dt.datetime.now(KST).date().isoformat()
+    urls = [("/", "daily", "1.0"), ("/market", "daily", "0.9"), ("/order", "weekly", "0.7"), ("/privacy", "yearly", "0.2")]
+    urls += [("/item?name=" + q(x["name"]), "daily", "0.5") for x in S.active_catalog()]
+    items = "".join(f"<url><loc>{escape(SITE_URL + u)}</loc><lastmod>{today}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>"
+                    for u, f, p in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
+    return Response(xml, media_type="application/xml")
 
 
 @app.get("/healthz")
@@ -371,6 +444,7 @@ async def api_quote(request: Request):
         "marketing_notice_version": QUOTE_MARKETING_NOTICE_VERSION,
         "marketing_notice_text": QUOTE_MARKETING_NOTICE,
         "status": "new",
+        "source": re.sub(r"[^0-9A-Za-z가-힣_.-]", "", request.cookies.get("tj_src", ""))[:40] or None,
     }
     try:
         rows = supabase_request("POST", "quote_requests", payload=payload, prefer="return=representation")
@@ -381,6 +455,7 @@ async def api_quote(request: Request):
         return JSONResponse({"ok": False, "message": "견적 요청 저장에 실패했습니다. 잠시 후 다시 시도하거나 전화로 문의해 주세요."}, status_code=500)
     if request_id:
         _recent_submissions[request_id] = (now_t, code)
+    N.notify_new_quote(payload)  # 사장님 텔레그램으로 새 견적 알림 (실패해도 접수는 완료)
     return {"ok": True, "quote_code": code}
 
 
