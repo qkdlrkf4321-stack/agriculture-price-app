@@ -216,7 +216,7 @@ def render(request: Request, name: str, ctx: dict, *, page: str, title: str = ""
         "site_url": SITE_URL,
         "page_url": _canonical(request),
         "title": title or "오늘장 | 햇살팜 · 남촌 농산물도매시장",
-        "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 경매 시세를 투명하게 보여드리고, 남촌 농산물도매시장에서 픽업 또는 배송해 드려요.",
+        "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 시세 기준, 남촌 농산물도매시장 픽업·배송.",
         "kakao_url": KAKAO_CHANNEL_URL,
         "biz": BUSINESS,
         "naver_verify": os.environ.get("NAVER_SITE_VERIFICATION", "").strip() or NAVER_SITE_VERIFICATION_DEFAULT,
