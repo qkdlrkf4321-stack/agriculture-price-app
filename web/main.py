@@ -219,7 +219,7 @@ def render(request: Request, name: str, ctx: dict, *, page: str, title: str = ""
         "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 시세 기준, 남촌 농산물도매시장 픽업·배송.",
         "kakao_url": KAKAO_CHANNEL_URL,
         "biz": BUSINESS,
-        "naver_verify": os.environ.get("NAVER_SITE_VERIFICATION", "").strip() or NAVER_SITE_VERIFICATION_DEFAULT,
+        "naver_verify": _naver_verify_codes(),
         "google_verify": os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
         "admin_url": ADMIN_URL,
         "regular": request.session.get("regular"),
@@ -296,13 +296,31 @@ def page_privacy(request: Request):
 
 
 # 네이버 서치어드바이저 사이트 소유확인 (HTML 파일 업로드 방식)
-NAVER_SITE_VERIFICATION_DEFAULT = "571cf22f45c4607f429e2dd014bec5cfd6ab491a"
-NAVER_VERIFY_FILE = "naver4591dfea9625a461da0c321f50930fdc.html"
+# todayjang.kr(첫 등록)과 www.todayjang.kr(두 번째 등록) 두 사이트 모두 확인할 수 있게 둘 다 둡니다.
+NAVER_SITE_VERIFICATION_CODES = [
+    "571cf22f45c4607f429e2dd014bec5cfd6ab491a",  # http://todayjang.kr
+    "1b56afef81222411170aa742a9795cfe4c979302",  # https://www.todayjang.kr
+]
+NAVER_VERIFY_FILES = [
+    "naver4591dfea9625a461da0c321f50930fdc.html",  # http://todayjang.kr
+    "navera9434fe8d192bacd5d47514c2a697bb2.html",  # https://www.todayjang.kr
+]
 
 
-@app.get("/" + NAVER_VERIFY_FILE, include_in_schema=False)
-def naver_verify_file():
-    return Response(f"naver-site-verification: {NAVER_VERIFY_FILE}", media_type="text/html")
+def _naver_verify_codes():
+    env = os.environ.get("NAVER_SITE_VERIFICATION", "").strip()
+    codes = ([env] if env else []) + NAVER_SITE_VERIFICATION_CODES
+    return list(dict.fromkeys(codes))
+
+
+def _make_naver_file_route(fname):
+    def _route():
+        return Response(f"naver-site-verification: {fname}", media_type="text/html")
+    app.add_api_route("/" + fname, _route, methods=["GET"], include_in_schema=False)
+
+
+for _f in NAVER_VERIFY_FILES:
+    _make_naver_file_route(_f)
 
 
 @app.get("/robots.txt")
