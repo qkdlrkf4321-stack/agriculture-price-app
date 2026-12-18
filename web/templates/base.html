@@ -18,7 +18,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-{% if naver_verify %}<meta name="naver-site-verification" content="{{ naver_verify }}">{% endif %}
+{% for code in naver_verify %}<meta name="naver-site-verification" content="{{ code }}">
+{% endfor %}
 {% if google_verify %}<meta name="google-site-verification" content="{{ google_verify }}">{% endif %}
 {% if page == 'admin' %}<meta name="robots" content="noindex, nofollow">{% endif %}
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
