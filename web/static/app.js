@@ -396,17 +396,21 @@
     r.quotes.forEach(function (q, i) {
       var first = q.items.length ? q.items[0].item : "품목 없음";
       var summary = first + (q.items.length > 1 ? " 외 " + (q.items.length - 1) + "건" : "");
-      html += '<details class="q"' + (i === 0 ? " open" : "") + "><summary>" + esc(q.day) + " · " + esc(summary) + " · " + esc(q.status) + '</summary><div class="body">';
-      html += "<p><b>상태:</b> " + esc(q.status) + "<br><b>상호명:</b> " + esc(q.company_name) + '</p><p class="muted">접수번호 ' + esc(q.quote_code) + "</p>";
-      if (q.delivery_date) html += "<p><b>희망 수령일:</b> " + esc(q.delivery_date) + "</p>";
-      if (q.quote_total !== null && q.quote_total !== undefined) html += '<div class="metric" style="margin:8px 0"><div class="l">견적 합계</div><div class="v">' + won(q.quote_total) + "</div></div>";
-      if (q.quote_message) html += '<h3 class="h">담당자 안내</h3><p style="white-space:pre-wrap">' + esc(q.quote_message) + "</p>";
-      if (q.items.length) {
-        html += '<h3 class="h">요청 품목</h3><table class="t"><thead><tr><th>품목</th><th>등급 / 규격</th><th style="text-align:right">수량</th></tr></thead><tbody>';
-        q.items.forEach(function (it) { html += "<tr><td>" + esc(it.item) + "</td><td>" + esc(it.spec) + '</td><td class="n">' + esc(it.quantity) + "</td></tr>"; });
-        html += "</tbody></table>";
-      }
-      if (q.prepared_at) html += '<p class="muted">견적 작성 시각: ' + esc(q.prepared_at) + "</p>";
+      var hasTotal = q.quote_total !== null && q.quote_total !== undefined;
+      html += '<details class="q"' + (i === 0 ? " open" : "") + "><summary>"
+        + '<span class="q-day">' + esc(q.day.slice(5)) + "</span>"
+        + '<span class="q-name">' + esc(summary) + "</span>"
+        + '<span class="q-st st-' + esc(q.status_key || "") + '">' + esc(q.status) + "</span></summary><div class=\"body\">";
+      q.items.forEach(function (it) {
+        html += '<div class="q-line"><div><b>' + esc(it.item) + '</b><span class="muted">' + esc(it.spec) + " × " + esc(it.quantity) + "</span></div>"
+          + '<div class="q-amt">' + (it.line_total !== null && it.line_total !== undefined ? won(it.line_total) : "") + "</div></div>";
+      });
+      if (hasTotal) html += '<div class="q-total"><span>합계</span><b>' + won(q.quote_total) + "</b></div>";
+      else html += '<p class="muted" style="margin:10px 0 0">견적을 준비하고 있어요.</p>';
+      var meta = ["접수번호 " + q.quote_code];
+      if (q.delivery_date) meta.push("희망 수령일 " + q.delivery_date);
+      html += '<p class="q-meta">' + esc(meta.join(" · ")) + "</p>";
+      if (q.quote_message) html += '<details class="q-msg"><summary>담당자 안내 보기</summary><p>' + esc(q.quote_message) + "</p></details>";
       html += "</div></details>";
     });
     box.innerHTML = html;
