@@ -516,12 +516,14 @@ async def api_quote_lookup(request: Request):
             "company_name": r.get("company_name", ""),
             "day": _kst(r.get("created_at"), "%Y.%m.%d"),
             "status": STATUS_NAMES.get(str(r.get("status", "new")), "진행 상태 확인 중"),
+            "status_key": str(r.get("status", "new")),
             "delivery_date": str(r.get("delivery_date") or "").replace("-", "."),
             "quote_total": r.get("quote_total"),
             "quote_message": r.get("quote_message") or "",
             "prepared_at": _kst(r.get("quote_prepared_at")),
             "items": [{"item": i.get("item", ""), "spec": " · ".join(x for x in [i.get("grade", ""), i.get("unit", "")] if x),
-                       "quantity": i.get("quantity", "")} for i in items],
+                       "quantity": i.get("quantity", ""),
+                       "line_total": i.get("quote_line_total")} for i in items],
         })
     return {"ok": True, "quotes": out}
 
