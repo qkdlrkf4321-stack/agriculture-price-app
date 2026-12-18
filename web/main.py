@@ -219,7 +219,7 @@ def render(request: Request, name: str, ctx: dict, *, page: str, title: str = ""
         "description": description or "식당 사장님을 위한 오늘의 농산물 시세와 간편 견적. 가락시장 경매 시세를 투명하게 보여드리고, 남촌 농산물도매시장에서 픽업 또는 배송해 드려요.",
         "kakao_url": KAKAO_CHANNEL_URL,
         "biz": BUSINESS,
-        "naver_verify": os.environ.get("NAVER_SITE_VERIFICATION", "").strip(),
+        "naver_verify": os.environ.get("NAVER_SITE_VERIFICATION", "").strip() or NAVER_SITE_VERIFICATION_DEFAULT,
         "google_verify": os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(),
         "admin_url": ADMIN_URL,
         "regular": request.session.get("regular"),
@@ -293,6 +293,16 @@ def page_order(request: Request):
 def page_privacy(request: Request):
     return render(request, "privacy.html", {"privacy_notice": QUOTE_PRIVACY_NOTICE, "marketing_notice": QUOTE_MARKETING_NOTICE},
                   page="privacy", title="개인정보처리방침 | 오늘장 · 햇살팜")
+
+
+# 네이버 서치어드바이저 사이트 소유확인 (HTML 파일 업로드 방식)
+NAVER_SITE_VERIFICATION_DEFAULT = "571cf22f45c4607f429e2dd014bec5cfd6ab491a"
+NAVER_VERIFY_FILE = "naver4591dfea9625a461da0c321f50930fdc.html"
+
+
+@app.get("/" + NAVER_VERIFY_FILE, include_in_schema=False)
+def naver_verify_file():
+    return Response(f"naver-site-verification: {NAVER_VERIFY_FILE}", media_type="text/html")
 
 
 @app.get("/robots.txt")
