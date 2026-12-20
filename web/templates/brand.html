@@ -5,16 +5,15 @@
 
 <div class="slogan"><img src="/static/logo.svg" alt=""><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>
 
-{% if board.rows %}
-<section class="board" aria-label="오늘의 시세판">
-  <div class="board-head"><b>오늘의 시세판</b><span>가락시장 {{ board.when }} 경락 기준</span></div>
-  {% for r in board.rows %}
+<section class="board" aria-label="오늘의 세일상품">
+  <div class="board-head"><b>오늘의 세일상품</b><span>햇살팜 특가</span></div>
+  {% for r in sale.rows %}
   <div class="board-row"><div><span class="n">{{ r.title }}</span><span class="u">{{ r.spec }}</span></div>
-    <div class="r"><span class="p">{{ r.price | won }}</span><span class="c {{ r.cclass }}">{{ r.ctext }}</span></div></div>
+    <div class="r"><span class="p">{% if r.price %}{{ r.price | won }}{% else %}가격 문의{% endif %}</span></div></div>
+  {% else %}
+  <div class="board-row"><div><span class="n">오늘의 세일상품을 준비하고 있어요</span><span class="u">곧 특별한 가격의 품목으로 찾아올게요.</span></div></div>
   {% endfor %}
-  <p class="board-foot">참고 시세입니다. 실제 공급가는 품목·수량·받는 방법에 따라 견적으로 안내해 드려요.</p>
 </section>
-{% endif %}
 
 <div class="stack">
   <a class="btn btn-primary" href="/market">오늘장 시작하기</a>

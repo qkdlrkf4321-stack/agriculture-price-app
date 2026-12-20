@@ -242,7 +242,7 @@ STRIP = (("06_청상추", "청상추"), ("04_홍고추", "홍고추"), ("14_청�
 
 @app.get("/", response_class=HTMLResponse)
 def page_brand(request: Request):
-    return render(request, "brand.html", {"board": S.home_board(), "strip": STRIP}, page="brand")
+    return render(request, "brand.html", {"sale": S.home_sale(), "strip": STRIP}, page="brand")
 
 
 @app.get("/market", response_class=HTMLResponse)
