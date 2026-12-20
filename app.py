@@ -1852,7 +1852,10 @@ CATEGORY_LIST = [
     "버섯", "양배추/양파/무", "감자/고구마/당근", "대파/쪽파/실파",
     "콩나물/숙주/두부/묵/반찬", "마늘/생강", "나물/해조류", "계란",
 ]
-CATEGORY_OPTIONS = ["전체"] + CATEGORY_LIST
+# 오늘의 세일상품: 카테고리 탭에서는 맨 앞에 보이고, 첫 화면에는 시세판 대신 이 카테고리 품목이 나옵니다.
+SALE_CATEGORY = "오늘의 세일상품"
+CATEGORY_LIST = CATEGORY_LIST + [SALE_CATEGORY]   # 품목 등록·수정 화면의 카테고리 선택지(기존 기본값 순서는 유지)
+CATEGORY_OPTIONS = ["전체", SALE_CATEGORY] + [c for c in CATEGORY_LIST if c != SALE_CATEGORY]
 CATEGORY_MAP = {
     "감자":"감자/고구마/당근", "고구마":"감자/고구마/당근", "당근":"감자/고구마/당근",
     "계란":"계란",
@@ -7439,12 +7442,49 @@ def _home_board_html():
     )
 
 
+def _home_sale_html():
+    """첫 화면 '오늘의 세일상품': 카테고리 '오늘의 세일상품'에 등록된 활성 품목을 보여줍니다."""
+    import html as _html
+    try:
+        items = [x for x in load_catalog() if x.get("active", True) and x.get("category") == SALE_CATEGORY]
+    except Exception:
+        items = []
+    rows = ""
+    for it in items:
+        name = str(it.get("name", ""))
+        price_text, spec = "가격 문의", ""
+        try:
+            if it.get("price_mode") == "manual":
+                _m = get_manual_current_price(name)
+                if _m and price_to_int(_m.get("price")) is not None:
+                    price_text = format_price(price_to_int(_m.get("price")))
+                    spec = str(it.get("unit") or _m.get("unit") or "").strip()
+            else:
+                _rep = choose_representative_spec(name)
+                _info = get_price_info(name, _rep["grade"], _rep["unit"]) if _rep else None
+                if _info and _info.get("current_price"):
+                    price_text = format_price(_info["current_price"])
+                    spec = " · ".join(x for x in [str(_rep.get("display_unit") or _rep.get("unit", "")).strip(), str(_rep.get("grade", "")).strip()] if x)
+        except Exception:
+            pass
+        rows += (
+            f'<div class="tj-board-row"><div><span class="n">{_html.escape(name)}</span><span class="u">{_html.escape(spec)}</span></div>'
+            f'<div class="r"><span class="p">{_html.escape(price_text)}</span></div></div>'
+        )
+    if not rows:
+        rows = '<div class="tj-board-row"><div><span class="n">오늘의 세일상품을 준비하고 있어요</span><span class="u">곧 특별한 가격의 품목으로 찾아올게요.</span></div></div>'
+    return (
+        '<div class="tj-board"><div class="tj-board-head"><b>오늘의 세일상품</b><span>햇살팜 특가</span></div>'
+        f'{rows}</div>'
+    )
+
+
 if st.session_state.site_page == "brand":
     st.markdown(
         '<h1 class="tj-home-h1">좋은 식재료,<br>더 나은 오늘.</h1>'
         '<p class="tj-home-sub">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>'
         '<div class="tj-slogan-bar"><div class="tj-banner"><img alt="" src="data:image/svg+xml;base64,' + _TJ_LOGO_B64 + '"><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div></div>'
-        + _home_board_html(),
+        + _home_sale_html(),
         unsafe_allow_html=True,
     )
     if st.button("오늘장 시작하기", key="brand_to_market", type="primary", use_container_width=True):
