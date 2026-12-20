@@ -372,7 +372,7 @@ def market_page_data():
         grouped = {}
         for c in cards:
             grouped.setdefault(c["category"], []).append(c)
-        order = [c for c in P.CATEGORY_LIST if c in grouped] + [c for c in grouped if c not in P.CATEGORY_LIST]
+        order = [c for c in P.CATEGORY_OPTIONS if c != "전체" and c in grouped] + [c for c in grouped if c not in P.CATEGORY_OPTIONS]
         groups = []
         for cat in order:
             items = grouped[cat]
@@ -444,6 +444,20 @@ def home_board():
     data = {"rows": rows, "when": latest.strftime("%m.%d") if latest is not None else ""}
     _summary_cache[key] = data
     return data
+
+
+def home_sale():
+    """첫 화면 '오늘의 세일상품': 카테고리 '오늘의 세일상품'에 등록된 품목."""
+    items = []
+    for g in market_page_data()["groups"]:
+        if g["category"] == P.SALE_CATEGORY:
+            items = g["items"]
+            break
+    rows = []
+    for c in items:
+        spec = str(c.get("spec") or "").strip()
+        rows.append({"title": c["name"], "spec": "" if spec == "규격 미입력" else spec, "price": c.get("price")})
+    return {"rows": rows}
 
 
 def find_catalog_item(name):

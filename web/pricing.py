@@ -521,7 +521,10 @@ CATEGORY_LIST = [
     "버섯", "양배추/양파/무", "감자/고구마/당근", "대파/쪽파/실파",
     "콩나물/숙주/두부/묵/반찬", "마늘/생강", "나물/해조류", "계란",
 ]
-CATEGORY_OPTIONS = ["전체"] + CATEGORY_LIST
+# 오늘의 세일상품: 카테고리 탭에서는 맨 앞에 보이고, 첫 화면에는 이 카테고리 품목이 나옵니다.
+SALE_CATEGORY = "오늘의 세일상품"
+CATEGORY_LIST = CATEGORY_LIST + [SALE_CATEGORY]   # 품목 등록·수정 화면의 선택지(기존 기본값 순서는 유지)
+CATEGORY_OPTIONS = ["전체", SALE_CATEGORY] + [c for c in CATEGORY_LIST if c != SALE_CATEGORY]
 CATEGORY_MAP = {
     "감자":"감자/고구마/당근", "고구마":"감자/고구마/당근", "당근":"감자/고구마/당근",
     "계란":"계란",
