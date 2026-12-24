@@ -523,8 +523,8 @@ CATEGORY_LIST = [
 ]
 # 오늘의 세일상품: 카테고리 탭에서는 맨 앞에 보이고, 첫 화면에는 이 카테고리 품목이 나옵니다.
 SALE_CATEGORY = "오늘의 세일상품"
-CATEGORY_LIST = CATEGORY_LIST + [SALE_CATEGORY]   # 품목 등록·수정 화면의 선택지(기존 기본값 순서는 유지)
-CATEGORY_OPTIONS = ["전체", SALE_CATEGORY] + [c for c in CATEGORY_LIST if c != SALE_CATEGORY]
+# 세일상품은 카테고리 '이동'이 아니라 sale_items 표에 등록해 원래 카테고리와 함께 '복사'로 보여줍니다.
+CATEGORY_OPTIONS = ["전체", SALE_CATEGORY] + CATEGORY_LIST
 CATEGORY_MAP = {
     "감자":"감자/고구마/당근", "고구마":"감자/고구마/당근", "당근":"감자/고구마/당근",
     "계란":"계란",

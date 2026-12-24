@@ -44,6 +44,7 @@ _state = {
     "catalog_checked": 0.0,
     "catalog_version": 0,
     "catalog_sig": None,
+    "sales": {},
 }
 
 
@@ -131,14 +132,18 @@ def refresh_prices_if_needed(force=False):
 def _fetch_catalog_bundle():
     if FIXTURE_FILE:
         d = json.loads(Path(FIXTURE_FILE).read_text(encoding="utf-8"))
-        return d.get("catalog") or [], d.get("manual") or [], d.get("photos") or []
+        return d.get("catalog") or [], d.get("manual") or [], d.get("photos") or [], d.get("sales") or []
     catalog = supabase_request("GET", "product_catalog", params={"select": "*", "order": "created_at.asc"})
     manual = supabase_request("GET", "manual_prices", params={"select": "*", "order": "effective_date.asc,saved_at.asc"})
     try:
         photos = supabase_request("GET", "product_photo_overrides", params={"select": "item_name,photo_file", "limit": "1000"})
     except Exception:
         photos = []
-    return catalog or [], manual or [], photos or []
+    try:
+        sales = supabase_request("GET", "sale_items", params={"select": "item_name,sale_price", "active": "eq.true", "order": "created_at.asc"})
+    except Exception:
+        sales = []
+    return catalog or [], manual or [], photos or [], sales or []
 
 
 def refresh_catalog_if_needed(force=False):
@@ -149,7 +154,7 @@ def refresh_catalog_if_needed(force=False):
     if not FIXTURE_FILE and not supabase_ready():
         return
     try:
-        catalog, manual, photos = _fetch_catalog_bundle()
+        catalog, manual, photos, sales = _fetch_catalog_bundle()
     except Exception as exc:
         print(f"[prices] 품목 목록 확인 실패, 기존 목록 유지: {exc}", flush=True)
         return
@@ -166,13 +171,19 @@ def refresh_catalog_if_needed(force=False):
             latest[name] = (key, row)
     manual_latest = {n: pair[1] for n, pair in latest.items()}
     overrides = {str(r["item_name"]): str(r["photo_file"]) for r in photos if r.get("photo_file")}
-    sig = json.dumps([catalog, manual_latest, overrides], ensure_ascii=False, sort_keys=True, default=str)
+    sale_map = {}
+    for r in sales:
+        sp = P.price_to_int(r.get("sale_price"))
+        if r.get("item_name") and sp:
+            sale_map[str(r["item_name"])] = sp
+    sig = json.dumps([catalog, manual_latest, overrides, sale_map], ensure_ascii=False, sort_keys=True, default=str)
     with _lock:
         if sig == _state["catalog_sig"]:
             return
         _state["catalog_sig"] = sig
         _state["catalog"] = catalog
         _state["manual_latest"] = manual_latest
+        _state["sales"] = sale_map
         P.PHOTO_OVERRIDES.clear()
         P.PHOTO_OVERRIDES.update(overrides)
         _state["catalog_version"] += 1
@@ -379,6 +390,29 @@ def market_page_data():
             if cat == "마늘/생강":
                 items = sorted(items, key=lambda c: _garlic_ginger_sort_key(c["name"]))
             groups.append({"category": cat, "items": items})
+        # 오늘의 세일상품: 원래 카테고리 카드를 복사해 할인가를 붙입니다(원래 칸에도 그대로 남음).
+        card_by_name = {c["name"]: c for c in cards}
+        sale_cards = []
+        for sname, sprice in _state["sales"].items():
+            base = card_by_name.get(sname)
+            if not base:
+                continue
+            c = dict(base)
+            c["cart"] = dict(base["cart"])
+            c["category"] = P.SALE_CATEGORY
+            c["orig_price"] = base.get("price")
+            c["sale_price"] = sprice
+            c["price"] = sprice
+            c["discount"] = round((1 - sprice / base["price"]) * 100) if base.get("price") and base["price"] > sprice else None
+            c["cart"].update({"reference_price": sprice, "reference_type": "오늘의 세일가"})
+            c["change_text"], c["change_class"] = "오늘의 세일가", "sale"
+            sale_cards.append(c)
+        legacy = [g for g in groups if g["category"] == P.SALE_CATEGORY]
+        if legacy:
+            sale_cards += legacy[0]["items"]
+            groups = [g for g in groups if g["category"] != P.SALE_CATEGORY]
+        if sale_cards:
+            groups.insert(0, {"category": P.SALE_CATEGORY, "items": sale_cards})
 
         # 오늘 시장 한눈에 보기 (기존과 같은 기준 품목)
         summary = []

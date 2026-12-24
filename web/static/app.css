@@ -305,3 +305,8 @@ footer.foot a{color:var(--tj-mute)}
 .steps span{color:var(--tj-mute);font-size:15px;line-height:1.55;word-break:keep-all}
 @media (min-width:700px){.trust{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}}
 .sale .cat-list.open{max-width:none;margin-left:0;margin-right:0}
+.card-orig{font-size:13px;color:var(--tj-mute);text-align:right;white-space:nowrap}
+.card-orig s{text-decoration-thickness:1.5px}
+.card-orig em{font-style:normal;font-weight:900;color:var(--tj-up)}
+.card-price.sale-price{color:var(--tj-up)}
+.chg-sale{background:#fde8e8;color:var(--tj-up)}

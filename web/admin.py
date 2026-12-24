@@ -501,7 +501,44 @@ def catalog(request: Request, item: str = "", token: str = ""):
         "error": "", "rows": AC.catalog_table(cat, hist), "deleted": deleted, "selected": selected,
         "categories": P.CATEGORY_LIST, "mode_labels": AC.MODE_LABELS, "counts": counts,
         "pending": pending, "token": token, "today": dt.date.today().isoformat(),
+        "sales": _load_sales(), "sale_category": P.SALE_CATEGORY,
     }, "catalog")
+
+
+def _load_sales():
+    try:
+        rows = supabase_request("GET", "sale_items", params={"select": "id,item_name,sale_price", "active": "eq.true", "order": "created_at.asc"}) or []
+    except Exception:
+        rows = []
+    return {str(r["item_name"]): r for r in rows}
+
+
+@router.post("/catalog/{item_id}/sale")
+async def catalog_sale(request: Request, item_id: str):
+    """오늘의 세일상품 등록·수정·해제. 품목은 원래 카테고리에 그대로 두고 세일 목록에 '복사'로 올립니다."""
+    if (r := guard(request)):
+        return r
+    f = await form_of(request)
+    cat = AC.load_catalog()
+    entry = next((x for x in cat if str(x.get("id")) == item_id and x.get("active", True)), None)
+    if not entry:
+        flash(request, "err", "품목을 찾지 못했습니다.")
+        return go("/admin/catalog")
+    name = entry.get("name", "")
+    if f.get("action") == "remove":
+        supabase_request("DELETE", "sale_items", params={"item_name": f"eq.{name}"}, prefer="return=minimal")
+        flash(request, "ok", f"{name} 품목을 오늘의 세일상품에서 내렸습니다.")
+    else:
+        price = P.price_to_int(str(f.get("sale_price", "")).replace(",", "").replace("원", "").strip())
+        if not price or price <= 0:
+            flash(request, "warn", "세일 가격을 숫자로 입력해 주세요.")
+        else:
+            supabase_request("POST", "sale_items", params={"on_conflict": "item_name"},
+                             payload=[{"item_name": name, "sale_price": price, "active": True, "updated_at": dt.datetime.utcnow().isoformat() + "Z"}],
+                             prefer="resolution=merge-duplicates,return=minimal")
+            flash(request, "ok", f"{name} 세일가 {price:,}원으로 오늘의 세일상품에 올렸습니다. 원래 카테고리에도 그대로 보입니다.")
+    S.refresh_catalog_if_needed(force=True)
+    return go(f"/admin/catalog?item={item_id}#sale")
 
 
 @router.get("/catalog/excel")
@@ -630,6 +667,11 @@ async def catalog_edit(request: Request, item_id: str):
                         h["item"] = new_name
                 AC.save_manual_history(hist)
                 AC.rename_purchase_item(old_name, new_name)
+                try:
+                    supabase_request("PATCH", "sale_items", params={"item_name": f"eq.{old_name}"},
+                                     payload={"item_name": new_name}, prefer="return=minimal")
+                except Exception:
+                    pass
             AC.save_catalog(cat)
             flash(request, "ok", "품목 정보를 수정했습니다. 기존 가격 및 구매 이력도 연결했습니다.")
     return go(f"/admin/catalog?item={item_id}#edit")
