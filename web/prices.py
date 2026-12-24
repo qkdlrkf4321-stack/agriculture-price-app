@@ -447,17 +447,11 @@ def home_board():
 
 
 def home_sale():
-    """첫 화면 '오늘의 세일상품': 카테고리 '오늘의 세일상품'에 등록된 품목."""
-    items = []
+    """첫 화면 '오늘의 세일상품': 시세 화면과 같은 품목 카드(사진·장바구니·상세보기)."""
     for g in market_page_data()["groups"]:
         if g["category"] == P.SALE_CATEGORY:
-            items = g["items"]
-            break
-    rows = []
-    for c in items:
-        spec = str(c.get("spec") or "").strip()
-        rows.append({"title": c["name"], "spec": "" if spec == "규격 미입력" else spec, "price": c.get("price")})
-    return {"rows": rows}
+            return {"items": g["items"]}
+    return {"items": []}
 
 
 def find_catalog_item(name):

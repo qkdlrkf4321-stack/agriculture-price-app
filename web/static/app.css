@@ -276,3 +276,12 @@ footer.foot a{color:var(--tj-mute)}
 .s-ok{color:#16803c}.s-warn{color:#b7791f}.s-bad{color:#c53030}
 .adm-steps{background:#fff;border:1.5px solid var(--tj-line);border-radius:12px;padding:14px 14px 14px 34px;line-height:1.8;margin:10px 0}.adm-steps code{background:var(--tj-surface);padding:1px 5px;border-radius:5px}
 .privacy p,.privacy li{line-height:1.7;word-break:keep-all}.privacy .t td{vertical-align:top;font-size:14px}
+
+/* 첫 화면 오늘의 세일상품 (카드는 시세 화면과 동일) */
+.sale{margin:0 0 18px}
+.sale-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;background:#0e2a1d;color:#f3f1e8;border-radius:12px;padding:12px 16px;margin:0 0 8px}
+.sale-head b{font-size:18px}
+.sale-head span{font-size:13px;color:#f2c94c;font-weight:700}
+.sale .cat-list{margin:0}
+.sale-empty{background:#fff;border:1px solid var(--tj-line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.sale-empty span{color:var(--tj-muted,#667);font-size:14px}

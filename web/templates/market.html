@@ -41,25 +41,7 @@
     <button type="button" class="cat-toggle" data-toggle aria-expanded="false"><span data-sign>+</span><span>{{ g.category }} · <span data-gcount>{{ g['items'] | length }}</span>개 품목</span></button>
     <div class="cat-list">
       {% for c in g['items'] %}
-      <article class="card" data-name="{{ c.name }}" data-search-key="{{ c.name }}">
-        <a class="card-photo" href="/item?name={{ c.name | urlencode }}" title="상세보기" aria-label="{{ c.name }} 상세보기">
-          <div class="ph">{% if c.photo %}<img src="{{ c.photo }}" alt="{{ c.name }}" loading="lazy" width="80" height="80">{% else %}{{ c.name[:1] }}{% endif %}</div>
-        </a>
-        <div class="card-info">
-          <a class="card-name" href="/item?name={{ c.name | urlencode }}">{{ c.name }}</a>
-          <div class="card-spec">{{ c.spec }}</div>
-          {% if c.reference_only %}<span class="ref-badge">규격 차이 · 참고 시세</span>{% elif not c.manual %}<span class="ref-badge">시장 참고 시세</span>{% endif %}
-        </div>
-        <div class="card-actions">
-          <button type="button" class="icon-btn cart" data-add='{{ c.cart | tojson }}' title="장바구니 담기" aria-label="{{ c.name }} 장바구니 담기">🛒</button>
-          <a class="icon-btn" href="/item?name={{ c.name | urlencode }}" title="상세보기" aria-label="{{ c.name }} 상세보기">🔍</a>
-        </div>
-        <div class="card-side">
-          <div class="card-price">{{ (c.price | won) if c.price else "가격 문의" }}</div>
-          {% if c.date %}<div class="card-date">경매일 {{ c.date }}</div>{% endif %}
-          <div class="chg chg-{{ c.change_class }}">{{ c.change_text }}</div>
-        </div>
-      </article>
+      {% include "_card.html" %}
       {% endfor %}
     </div>
   </div>

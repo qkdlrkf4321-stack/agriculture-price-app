@@ -5,14 +5,15 @@
 
 <div class="slogan"><img src="/static/logo.svg" alt=""><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>
 
-<section class="board" aria-label="오늘의 세일상품">
-  <div class="board-head"><b>오늘의 세일상품</b><span>햇살팜 특가</span></div>
-  {% for r in sale.rows %}
-  <div class="board-row"><div><span class="n">{{ r.title }}</span><span class="u">{{ r.spec }}</span></div>
-    <div class="r"><span class="p">{% if r.price %}{{ r.price | won }}{% else %}가격 문의{% endif %}</span></div></div>
+<section class="sale" aria-label="오늘의 세일상품">
+  <div class="sale-head"><b>🏷️ 오늘의 세일상품</b><span>햇살팜 특가</span></div>
+  {% if sale['items'] %}
+  <div class="cat-list open">
+    {% for c in sale['items'] %}{% include "_card.html" %}{% endfor %}
+  </div>
   {% else %}
-  <div class="board-row"><div><span class="n">오늘의 세일상품을 준비하고 있어요</span><span class="u">곧 특별한 가격의 품목으로 찾아올게요.</span></div></div>
-  {% endfor %}
+  <div class="sale-empty"><b>오늘의 세일상품을 준비하고 있어요</b><span>곧 특별한 가격의 품목으로 찾아올게요.</span></div>
+  {% endif %}
 </section>
 
 <div class="stack">
