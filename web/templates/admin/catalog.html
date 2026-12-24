@@ -94,7 +94,7 @@
     <div class="fld"><label class="f">규격 / 단위</label><input class="f-input" name="unit" value="{{ selected.unit or '' }}"></div>
     <div class="fld"><label class="f">공급처</label><input class="f-input" name="supplier" value="{{ selected.supplier or '' }}"></div>
     <div class="stack"><button class="btn btn-primary" type="submit">수정 내용 저장</button>
-      <a class="btn btn-line" href="/item?name={{ selected.name|urlencode }}">가격 입력 · 이력 보기 (상세 화면)</a></div>
+      <a class="btn btn-line" href="/item?name={{ selected.name|urlencode }}">가격 이력 · 구매기록 보기</a></div>
   </form>
 {% set srow = rows | selectattr('id', 'equalto', selected.id) | first %}
   {% if (selected.price_mode or 'market') in ('manual', 'mixed') %}
@@ -105,7 +105,7 @@
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ selected.name }}"><input type="hidden" name="back" value="catalog">
       <input type="hidden" name="supplier" value="{{ selected.supplier or '' }}">
       <div class="selects">
-        <div><label class="f">새 단가 (원)</label><input class="f-input" name="price" type="number" min="0" step="10" inputmode="numeric" placeholder="예: 23000" required></div>
+        <div><label class="f">새 단가 (원)</label><input class="f-input" name="price" type="number" min="0" step="10" inputmode="numeric" placeholder="예: 23000" value="{% if selected.price_mode == 'mixed' %}{{ srow.cost if srow and srow.cost else '' }}{% else %}{{ srow.customer_price if srow and srow.customer_price else '' }}{% endif %}" required></div>
         <div><label class="f">적용일</label><input class="f-input" name="date" type="date" value="{{ today }}"></div>
       </div>
       <button class="btn btn-primary" type="submit">단가 저장</button>
