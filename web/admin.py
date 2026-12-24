@@ -747,8 +747,11 @@ async def item_manual_price(request: Request):
         AC.save_catalog(cat)
         flash(request, "ok", "내부 사입 원가와 변경 이력을 저장했습니다. 고객 판매가격에는 반영되지 않습니다."
               if entry.get("price_mode") == "mixed" else "가격과 이력이 저장되었습니다.")
+        S.refresh_catalog_if_needed(force=True)
     else:
         flash(request, "warn", "가격을 입력해 주세요.")
+    if f.get("back") == "catalog" and entry:
+        return go(f"/admin/catalog?item={entry.get('id')}#price")
     return go("/item?name=" + urlquote(name))
 
 

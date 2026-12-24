@@ -96,6 +96,24 @@
     <div class="stack"><button class="btn btn-primary" type="submit">수정 내용 저장</button>
       <a class="btn btn-line" href="/item?name={{ selected.name|urlencode }}">가격 입력 · 이력 보기 (상세 화면)</a></div>
   </form>
+{% set srow = rows | selectattr('id', 'equalto', selected.id) | first %}
+  {% if (selected.price_mode or 'market') in ('manual', 'mixed') %}
+  <div class="adm-card" id="price" style="margin:12px 0">
+    <h3 class="h" style="margin-top:0">💰 {{ '사입 원가(내부) 수정' if selected.price_mode == 'mixed' else '판매 단가 수정' }}</h3>
+    <p class="muted">현재 {{ '사입 원가' if selected.price_mode == 'mixed' else '고객 표시가격' }}: <b>{% if selected.price_mode == 'mixed' %}{{ (srow.cost | won) if srow and srow.cost else '미등록' }}{% else %}{{ (srow.customer_price | won) if srow and srow.customer_price else '미등록' }}{% endif %}</b> · 저장하면 변경 이력이 함께 남습니다.</p>
+    <form method="post" action="/admin/item/manual-price" class="form-box">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ selected.name }}"><input type="hidden" name="back" value="catalog">
+      <input type="hidden" name="supplier" value="{{ selected.supplier or '' }}">
+      <div class="selects">
+        <div><label class="f">새 단가 (원)</label><input class="f-input" name="price" type="number" min="0" step="10" inputmode="numeric" placeholder="예: 23000" required></div>
+        <div><label class="f">적용일</label><input class="f-input" name="date" type="date" value="{{ today }}"></div>
+      </div>
+      <button class="btn btn-primary" type="submit">단가 저장</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted" id="price" style="margin:12px 0">이 품목은 가락시장 시세 연동이라 단가가 자동으로 바뀝니다. 직접 단가를 쓰려면 위의 '가격 관리 방식'을 바꾸세요.</p>
+  {% endif %}
 {% set sale = sales.get(selected.name) %}
   <div class="adm-card" id="sale" style="margin:12px 0;background:#fff7f7">
     <h3 class="h" style="margin-top:0">🏷️ 오늘의 세일상품</h3>
