@@ -923,6 +923,7 @@ PRODUCE_PHOTOS = {
     "tomato": "tomato.webp",
     "potato": "potato_user.webp",
     "onion": "onion_user.webp",
+    "onion_import": "onion_import.webp",
     "carrot": "carrot_user.webp",
     "spinach": "spinach_user.webp",
     "lettuce": "lettuce_green_user.webp",
@@ -1067,6 +1068,7 @@ PRODUCE_PHOTOS = {
 
 PHOTO_NAME_RULES = [
     ("깐양파", "user_peeled_onion"),
+    ("양파/수입", "onion_import"),
     ("삶은고사리(10kg", "gosari_10kg"), ("삶은고사리", "gosari_1kg"),
     ("양상추소분", "lettuce_one"), ("양상추(수입", "lettuce_import"), ("양상추(국산", "lettuce_kr"),
     ("순두부", "soft_tofu"), ("팩두부", "pack_tofu"), ("곱슬이", "curly_kongnamul"),
