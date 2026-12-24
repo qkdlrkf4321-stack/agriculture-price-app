@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-<h1 class="home-h1">좋은 식재료,<br>더 나은 오늘.</h1>
-<p class="home-sub">식당의 장보기를 더 쉽고, 더 똑똑하게.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>
+<h1 class="home-h1">경매장에서 받는 사람이<br>직접 팝니다.</h1>
+<p class="home-sub">중간 단계가 없어 값은 덜 들고, 휴대폰으로 주문해 장보는 시간도 줄어듭니다.<br><b>남촌 농산물도매시장 직접 픽업 또는 배송</b></p>
 
 <div class="slogan"><img src="/static/logo.svg" alt=""><div><b>오늘장</b><span>함께 웃는 거래, 숨김없는 시세.</span></div></div>
 
@@ -27,11 +27,34 @@
   {% endfor %}
 </div>
 
-<div class="points">
-  <div class="point"><b>시세는 투명하게</b><span>가격은 가락시장 경매 시세를 참고해 견적으로 안내해 드려요.</span></div>
-  <div class="point"><b>구매는 간편하게</b><span>필요한 품목을 담고 견적을 요청하세요.</span></div>
-  <div class="point"><b>받는 방법은 직접 선택</b><span>남촌 농산물도매시장에서 직접 픽업하거나, 협의 후 배송받을 수 있어요. 배송비는 별도입니다.</span></div>
-</div>
+<section class="why" aria-label="햇살팜이 직접 파는 이유">
+  <h2 class="why-h">중도매인이 직접 식당에 파는 이유</h2>
+  <div class="flow" aria-label="유통 단계">
+    <span>경매</span><i>→</i><span class="me">햇살팜</span><i>→</i><span>사장님 식당</span>
+  </div>
+  <p class="why-p">중간 상인을 거치지 않아 그만큼 덜 붙습니다. 가격은 가락시장 경매 시세를 그대로 보여드리고, 그 기준으로 견적을 드려요.</p>
+  <div class="trust">
+    <div><b>남촌시장 중도매인</b><span>경매 참여 코드 2개 보유, 남촌시장 채소 1동</span></div>
+    <div><b>연 거래 약 50억</b><span>매일 물건이 오가는 탄탄한 거래 규모</span></div>
+    <div><b>필요한 구색 그대로</b><span>기본 물량은 남촌에서, 특수 품목은 가락시장에서 구해 드려요</span></div>
+  </div>
+</section>
+
+<section class="why" aria-label="장보기 시간 줄이기">
+  <h2 class="why-h">새벽 장보기, 휴대폰으로 끝내세요</h2>
+  <ol class="steps">
+    <li><b>시세 보고 담기</b><span>오늘 가락시장 시세를 보고 필요한 품목을 장바구니에 담아요.</span></li>
+    <li><b>견적 받기</b><span>담은 품목으로 견적을 요청하면 확정 가격을 안내해 드려요.</span></li>
+    <li><b>받기</b><span>오전 8시 이후 남촌에서 픽업하거나, 협의 후 배송받으세요.</span></li>
+  </ol>
+  <div class="points">
+    <div class="point"><b>가격 비교, 이제 한 화면에서</b><span>거래처마다 전화로 묻지 않아도 오늘 시세가 품목별로 정리돼 있어요.</span></div>
+    <div class="point"><b>지난 주문, 한 번에 다시</b><span>단골 식당으로 등록하면 지난번 주문을 그대로 다시 담을 수 있어요.</span></div>
+    <div class="point"><b>손질·소분 품목으로 주방 일 줄이기</b><span>깐양파, 소분 품목처럼 바로 쓰는 형태로 필요한 만큼만 사세요.</span></div>
+  </div>
+  <a class="btn btn-primary" href="/market">오늘 시세 보고 담기</a>
+</section>
+
 <div class="ticket"><div class="ticket-t">받는 방법 안내</div>
   <div class="row"><span class="k">픽업 장소</span><span class="d"></span><span class="v">남촌 농산물도매시장</span></div>
   <div class="row"><span class="k">픽업 시간</span><span class="d"></span><span class="v">오전 8시 이후</span></div>

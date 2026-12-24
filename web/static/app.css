@@ -285,3 +285,22 @@ footer.foot a{color:var(--tj-mute)}
 .sale .cat-list{margin:0}
 .sale-empty{background:#fff;border:1px solid var(--tj-line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .sale-empty span{color:var(--tj-muted,#667);font-size:14px}
+
+/* 소개: 왜 햇살팜 · 시간 줄이기 */
+.why{margin:26px 0 8px}
+.why-h{font-size:23px;font-weight:900;letter-spacing:-.03em;color:var(--tj-deep);margin:0 0 12px;word-break:keep-all}
+.why-p{color:var(--tj-mute);font-size:16px;line-height:1.65;margin:12px 0 14px;word-break:keep-all}
+.flow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff;border:1.5px solid var(--tj-line);border-radius:14px;padding:14px 12px}
+.flow span{flex:1;text-align:center;font-weight:800;font-size:16px;color:var(--tj-ink);word-break:keep-all}
+.flow span.me{background:var(--tj-deep);color:#fff;border-radius:10px;padding:8px 4px}
+.flow i{font-style:normal;color:var(--tj-green);font-weight:900}
+.trust{display:grid;gap:8px}
+.trust div{border-left:4px solid var(--tj-green);background:#fff;border-radius:0 12px 12px 0;padding:12px 14px}
+.trust b{display:block;font-size:18px;font-weight:900;color:var(--tj-deep)}
+.trust span{color:var(--tj-mute);font-size:15px;line-height:1.55;word-break:keep-all}
+.steps{list-style:none;counter-reset:s;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:start;background:#fff;border:1.5px solid var(--tj-line);border-radius:14px;padding:12px 14px}
+.steps li::before{content:counter(s);grid-row:span 2;width:36px;height:36px;border-radius:50%;background:var(--tj-yellow);color:var(--tj-deep);font-weight:900;display:flex;align-items:center;justify-content:center}
+.steps b{font-size:17px;font-weight:900;color:var(--tj-deep)}
+.steps span{color:var(--tj-mute);font-size:15px;line-height:1.55;word-break:keep-all}
+@media (min-width:700px){.trust{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}}
