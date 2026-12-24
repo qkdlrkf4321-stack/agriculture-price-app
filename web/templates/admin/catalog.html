@@ -69,17 +69,32 @@
   </div>
 </details>
 
-{% if sales %}<div class="adm-card" style="margin:12px 0"><b>🏷️ 지금 세일 중 ({{ sales|length }}개)</b>
-  {% for n, sv in sales.items() %}<div class="order-line"><span>{{ n }}</span><span>{{ sv.sale_price | int | won }}</span></div>{% endfor %}
-  <p class="muted">세일가 수정·내리기는 아래 표에서 품목의 '수정'을 누르세요.</p></div>{% endif %}
 <h3 class="h">등록된 품목 ({{ rows|length }}개)</h3>
-<input class="f-input" type="search" placeholder="🔎 품목명으로 찾기" data-table-filter style="margin-bottom:8px">
-<div class="adm-table-wrap"><table class="t" data-filter-table>
-  <thead><tr><th>품목</th><th>종류</th><th>카테고리</th><th>가격관리</th><th>규격</th><th>공급처</th><th style="text-align:right">고객 표시가격</th><th style="text-align:right">사입 원가(내부)</th><th></th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.kind }}</td><td>{{ r.category }}</td><td>{{ r.mode_short }}</td><td>{{ r.unit }}</td><td>{{ r.supplier }}</td>
-    <td class="n">{{ (r.customer_price|won) if r.customer_price else '시세 미확인 / 미등록' }}</td><td class="n">{{ (r.cost|won) if r.cost else '—' }}</td>
+<p class="muted" style="margin:0 0 8px">판매가(직접 단가 품목)와 세일가는 표에서 바로 고치고, 아래 <b>변경 저장</b>을 한 번 누르면 모두 저장됩니다. 세일가를 지우면 세일에서 내려갑니다. 이름·카테고리 등은 '수정'에서 바꾸세요.</p>
+<div class="bulk-filters">
+  <input class="f-input" type="search" placeholder="🔎 품목명으로 찾기" data-table-filter>
+  <select class="f-input" data-cat-filter><option value="">전체 카테고리</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+  <select class="f-input" data-view-filter>
+    <option value="">모든 품목</option><option value="manual">직접 단가 품목만</option><option value="sale">세일 중인 품목만</option>
+  </select>
+</div>
+<form method="post" action="/admin/catalog/bulk" data-bulk-form>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="adm-table-wrap"><table class="t bulk-t" data-filter-table>
+  <thead><tr><th>품목</th><th>카테고리</th><th>관리</th><th style="text-align:right">판매가</th><th style="text-align:right">🏷️ 세일가</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}{% set sv = sales.get(r.name) %}
+  <tr data-cat="{{ r.category }}" data-mode="{{ r.mode }}" data-sale="{{ '1' if sv else '' }}">
+    <td><b>{{ r.name }}</b>{% if r.unit %}<span class="muted"> · {{ r.unit }}</span>{% endif %}</td>
+    <td class="muted">{{ r.category }}</td><td>{{ r.mode_short }}</td>
+    <td class="n">{% if r.mode == 'manual' %}<input class="bulk-in" name="price__{{ r.id }}" type="number" min="0" step="10" inputmode="numeric" value="{{ r.customer_price or '' }}" data-orig="{{ r.customer_price or '' }}" placeholder="미등록">
+      {% else %}<span title="가락시장 시세 연동">{{ (r.customer_price|won) if r.customer_price else '시세 미확인' }}</span>{% endif %}</td>
+    <td class="n"><input class="bulk-in sale" name="sale__{{ r.id }}" type="number" min="0" step="10" inputmode="numeric" value="{{ (sv.sale_price|int) if sv else '' }}" data-orig="{{ (sv.sale_price|int) if sv else '' }}" placeholder="—"></td>
     <td><a class="btn btn-line btn-small" href="/admin/catalog?item={{ r.id }}#edit">수정</a></td></tr>{% endfor %}</tbody>
 </table></div>
+<div class="bulk-bar" data-bulk-bar><span data-bulk-count>바뀐 항목 없음</span>
+  <button type="button" class="btn btn-line btn-small" data-bulk-reset>되돌리기</button>
+  <button type="submit" class="btn btn-primary" data-bulk-save disabled>변경 저장</button></div>
+</form>
 
 {% if selected %}
 <div class="adm-card" id="edit" style="margin-top:16px">
@@ -149,7 +164,39 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>TJ.initAdmin();</script>
+{% block scripts %}<script>
+(function () {
+  var form = document.querySelector("[data-bulk-form]"); if (!form) return;
+  var ins = Array.prototype.slice.call(form.querySelectorAll(".bulk-in"));
+  var cnt = form.querySelector("[data-bulk-count]"), save = form.querySelector("[data-bulk-save]");
+  function changed() { return ins.filter(function (i) { return i.value.trim() !== i.getAttribute("data-orig"); }); }
+  function sync() {
+    var c = changed();
+    ins.forEach(function (i) { i.classList.toggle("dirty", i.value.trim() !== i.getAttribute("data-orig")); });
+    cnt.textContent = c.length ? "바뀐 항목 " + c.length + "개" : "바뀐 항목 없음";
+    save.disabled = !c.length;
+  }
+  form.addEventListener("input", sync);
+  form.querySelector("[data-bulk-reset]").addEventListener("click", function () { ins.forEach(function (i) { i.value = i.getAttribute("data-orig"); }); sync(); });
+  form.addEventListener("submit", function () { ins.forEach(function (i) { if (i.value.trim() === i.getAttribute("data-orig")) i.disabled = true; }); });
+  window.addEventListener("beforeunload", function (e) { if (changed().length && !form._sending) { e.preventDefault(); e.returnValue = ""; } });
+  form.addEventListener("submit", function () { form._sending = true; });
+  var q = document.querySelector("[data-table-filter]"), cf = document.querySelector("[data-cat-filter]"), vf = document.querySelector("[data-view-filter]");
+  function norm(t) { return (t || "").replace(/\s+/g, "").toLowerCase(); }
+  function filt() {
+    var k = norm(q.value), c = cf.value, v = vf.value;
+    form.querySelectorAll("tbody tr").forEach(function (tr) {
+      var ok = (!k || norm(tr.cells[0].innerText).indexOf(k) >= 0) && (!c || tr.getAttribute("data-cat") === c)
+        && (!v || (v === "manual" ? tr.getAttribute("data-mode") === "manual" : tr.getAttribute("data-sale") === "1"));
+      tr.classList.toggle("hidden", !ok);
+    });
+  }
+  [q, cf, vf].forEach(function (el) { el.addEventListener("input", filt); el.addEventListener("change", filt); });
+  q.removeAttribute("data-table-filter");
+  sync();
+})();
+</script>
+<script>TJ.initAdmin();</script>
 <script>
 (function () {
   var inp = document.querySelector("[data-name-input]"), btn = document.querySelector("[data-name-unlock]");
