@@ -196,6 +196,8 @@
       });
       var onChip = chips.find(function (c) { return c.classList.contains("on"); });
       if (onChip) { var row = onChip.parentElement; row.scrollTo({ left: onChip.offsetLeft - row.clientWidth / 2 + onChip.clientWidth / 2, behavior: "smooth" }); }
+      var ov = $("[data-overview]");
+      if (ov) ov.classList.toggle("hidden", state.cat !== "전체");  // 한눈에 보기는 '전체'에서만
       $("[data-count]").textContent = "표시 품목 " + total.toLocaleString() + "개";
       $("[data-empty]").classList.toggle("hidden", total > 0);
       try { sessionStorage.setItem("tj_market", JSON.stringify(state)); } catch (e) {}
