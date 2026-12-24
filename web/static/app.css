@@ -304,3 +304,4 @@ footer.foot a{color:var(--tj-mute)}
 .steps b{font-size:17px;font-weight:900;color:var(--tj-deep)}
 .steps span{color:var(--tj-mute);font-size:15px;line-height:1.55;word-break:keep-all}
 @media (min-width:700px){.trust{grid-template-columns:repeat(3,1fr)}.steps{grid-template-columns:repeat(3,1fr)}}
+.sale .cat-list.open{max-width:none;margin-left:0;margin-right:0}
