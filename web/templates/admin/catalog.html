@@ -69,6 +69,9 @@
   </div>
 </details>
 
+{% if sales %}<div class="adm-card" style="margin:12px 0"><b>🏷️ 지금 세일 중 ({{ sales|length }}개)</b>
+  {% for n, sv in sales.items() %}<div class="order-line"><span>{{ n }}</span><span>{{ sv.sale_price | int | won }}</span></div>{% endfor %}
+  <p class="muted">세일가 수정·내리기는 아래 표에서 품목의 '수정'을 누르세요.</p></div>{% endif %}
 <h3 class="h">등록된 품목 ({{ rows|length }}개)</h3>
 <input class="f-input" type="search" placeholder="🔎 품목명으로 찾기" data-table-filter style="margin-bottom:8px">
 <div class="adm-table-wrap"><table class="t" data-filter-table>
@@ -93,6 +96,17 @@
     <div class="stack"><button class="btn btn-primary" type="submit">수정 내용 저장</button>
       <a class="btn btn-line" href="/item?name={{ selected.name|urlencode }}">가격 입력 · 이력 보기 (상세 화면)</a></div>
   </form>
+{% set sale = sales.get(selected.name) %}
+  <div class="adm-card" id="sale" style="margin:12px 0;background:#fff7f7">
+    <h3 class="h" style="margin-top:0">🏷️ 오늘의 세일상품</h3>
+    <p class="muted">원래 카테고리는 그대로 두고, 첫 화면과 '오늘의 세일상품'에 원래 가격과 세일 가격이 함께 표시됩니다.{% if sale %} 현재 세일가 <b>{{ sale.sale_price | int | won }}</b>{% endif %}</p>
+    <form method="post" action="/admin/catalog/{{ selected.id }}/sale" class="form-box">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="fld"><label class="f">세일 가격 (원)</label><input class="f-input" name="sale_price" inputmode="numeric" value="{{ (sale.sale_price | int) if sale else '' }}" placeholder="예: 18000"></div>
+      <div class="stack"><button class="btn btn-primary" type="submit" name="action" value="save">{{ '세일가 수정' if sale else '세일상품에 올리기' }}</button>
+      {% if sale %}<button class="btn btn-line" type="submit" name="action" value="remove">세일 내리기</button>{% endif %}</div>
+    </form>
+  </div>
   <div class="warn-box">삭제하면 홈페이지 품목 목록에서 숨겨집니다. 가격 이력과 구매기록은 보존되며, 삭제된 품목은 자동으로 다시 등록되지 않습니다.</div>
   <form method="post" action="/admin/catalog/{{ selected.id }}/delete">
     <input type="hidden" name="csrf" value="{{ csrf }}">
