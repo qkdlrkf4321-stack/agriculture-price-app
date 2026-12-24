@@ -513,6 +513,65 @@ def _load_sales():
     return {str(r["item_name"]): r for r in rows}
 
 
+@router.post("/catalog/bulk")
+async def catalog_bulk(request: Request):
+    """품목 표에서 바뀐 판매가·세일가를 한 번에 저장합니다."""
+    if (r := guard(request)):
+        return r
+    f = await form_of(request)
+    cat = {str(x.get("id")): x for x in AC.load_catalog() if x.get("active", True)}
+    sales = _load_sales()
+    today = dt.date.today().isoformat()
+    price_rows, sale_rows, sale_removes, skipped = [], [], [], []
+    for key, raw in f.items():
+        if "__" not in key:
+            continue
+        kind, item_id = key.split("__", 1)
+        entry = cat.get(item_id)
+        if not entry or kind not in ("price", "sale"):
+            continue
+        name, value = entry.get("name", ""), str(raw or "").replace(",", "").strip()
+        if kind == "price":
+            p = _int(value)
+            if entry.get("price_mode") != "manual" or p <= 0:
+                skipped.append(name)
+                continue
+            price_rows.append({"id": str(uuid.uuid4()), "item": name, "price": p, "unit": entry.get("unit", ""),
+                               "effective_date": today, "supplier": entry.get("supplier", "") or "", "saved_at": AC.now_text()})
+        else:
+            if value == "":
+                if name in sales:
+                    sale_removes.append(name)
+                continue
+            p = _int(value)
+            if p <= 0:
+                skipped.append(name)
+                continue
+            sale_rows.append({"item_name": name, "sale_price": p, "active": True,
+                              "updated_at": dt.datetime.utcnow().isoformat() + "Z"})
+    try:
+        if price_rows:
+            supabase_request("POST", "manual_prices", payload=AC._normalize("manual_prices", price_rows), prefer="return=minimal")
+        if sale_rows:
+            supabase_request("POST", "sale_items", params={"on_conflict": "item_name"}, payload=sale_rows,
+                             prefer="resolution=merge-duplicates,return=minimal")
+        for name in sale_removes:
+            supabase_request("DELETE", "sale_items", params={"item_name": f"eq.{name}"}, prefer="return=minimal")
+    except Exception as exc:
+        flash(request, "err", f"저장 중 오류가 났습니다. 일부만 저장됐을 수 있으니 표를 확인해 주세요: {exc}")
+        return go("/admin/catalog")
+    S.refresh_catalog_if_needed(force=True)
+    parts = []
+    if price_rows: parts.append(f"판매가 {len(price_rows)}개")
+    if sale_rows: parts.append(f"세일가 {len(sale_rows)}개")
+    if sale_removes: parts.append(f"세일 내림 {len(sale_removes)}개")
+    msg = (" · ".join(parts) + " 저장했습니다.") if parts else "바뀐 내용이 없습니다."
+    if skipped:
+        msg += f" (숫자가 아니거나 0인 {len(skipped)}개는 건너뜀: {', '.join(skipped[:5])})"
+    flash(request, "ok" if parts else "warn", msg)
+    return go("/admin/catalog")
+
+
 @router.post("/catalog/{item_id}/sale")
 async def catalog_sale(request: Request, item_id: str):
     """오늘의 세일상품 등록·수정·해제. 품목은 원래 카테고리에 그대로 두고 세일 목록에 '복사'로 올립니다."""
