@@ -644,6 +644,9 @@ async def catalog_edit(request: Request, item_id: str):
     new_name = str(f.get("name", "")).strip()
     new_mode = str(f.get("mode", "market"))
     category = str(f.get("category", ""))
+    if new_name != entry.get("name", "") and f.get("rename_confirm") != "1":
+        flash(request, "warn", "품목명 변경은 '이름 바꾸기'를 누르고 확인해야 저장됩니다. 이름은 바꾸지 않았습니다.")
+        return go(f"/admin/catalog?item={item_id}#edit")
     if not new_name:
         flash(request, "warn", "품목명을 비워둘 수 없습니다.")
     elif any(x.get("id") != entry.get("id") and x.get("active", True) and x.get("name", "").casefold() == new_name.casefold() for x in cat):

@@ -86,7 +86,11 @@
   <h3 class="h" style="margin-top:0">✏️ 선택 품목 정보 수정 — {{ selected.name }}</h3>
   <form method="post" action="/admin/catalog/{{ selected.id }}/edit" class="form-box">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="fld"><label class="f">품목명</label><input class="f-input" name="name" value="{{ selected.name }}" required></div>
+    <div class="fld"><label class="f">품목명</label>
+      <div style="display:flex;gap:8px"><input class="f-input" name="name" value="{{ selected.name }}" required readonly data-name-input data-orig="{{ selected.name }}" style="flex:1;background:#f1f3f1">
+      <button type="button" class="btn btn-line btn-small" data-name-unlock style="white-space:nowrap">이름 바꾸기</button></div>
+      <input type="hidden" name="rename_confirm" value="" data-rename-confirm>
+      <p class="muted" style="margin:4px 0 0">이름은 손님 화면에 바로 보입니다. '이름 바꾸기'를 눌러야 고칠 수 있어요.</p></div>
     <div class="selects">
       <div><label class="f">카테고리</label><select class="f-input" name="category">{% for c in categories %}<option {{ 'selected' if c == selected.category }}>{{ c }}</option>{% endfor %}</select></div>
       <div><label class="f">가격 관리 방식</label><select class="f-input" name="mode">{% for k, v in mode_labels.items() %}<option value="{{ k }}" {{ 'selected' if k == (selected.price_mode or 'market') }}>{{ v }}</option>{% endfor %}</select></div>
@@ -145,4 +149,23 @@
 {% endif %}
 {% endif %}
 {% endblock %}
-{% block scripts %}<script>TJ.initAdmin();</script>{% endblock %}
+{% block scripts %}<script>TJ.initAdmin();</script>
+<script>
+(function () {
+  var inp = document.querySelector("[data-name-input]"), btn = document.querySelector("[data-name-unlock]");
+  if (!inp || !btn) return;
+  btn.addEventListener("click", function () {
+    inp.readOnly = false; inp.style.background = "#fff"; inp.focus(); inp.select(); btn.style.display = "none";
+  });
+  inp.form.addEventListener("submit", function (e) {
+    var orig = inp.getAttribute("data-orig"), now = inp.value.trim();
+    if (now === orig) return;
+    if (!confirm("품목명을 바꿀까요?\n\n전: " + orig + "\n후: " + now + "\n\n손님 화면 이름과 가격 이력·세일·구매기록 이름이 함께 바뀝니다.")) {
+      e.preventDefault(); inp.value = orig; return;
+    }
+    inp.form.querySelector("[data-rename-confirm]").value = "1";
+  });
+})();
+</script>
+{% endblock %}
+
