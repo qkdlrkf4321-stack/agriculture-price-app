@@ -320,3 +320,4 @@ footer.foot a{color:var(--tj-mute)}
 .bulk-bar{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;justify-content:flex-end;background:#fff;border:1.5px solid var(--tj-line);border-radius:12px;padding:10px 12px;margin-top:8px;box-shadow:0 -4px 14px rgba(0,0,0,.06)}
 .bulk-bar span{margin-right:auto;font-weight:800;color:var(--tj-deep)}
 .bulk-bar .btn{width:auto;min-width:0;padding-left:18px;padding-right:18px}
+.adm-bars.naver .bar span{background:#03c75a}

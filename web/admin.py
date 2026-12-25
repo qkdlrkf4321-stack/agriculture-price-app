@@ -32,7 +32,8 @@ CLOSED = {"completed", "cancelled"}
 ALIMTALK_LABELS = {"sending": "발송 처리 중", "accepted": "NHN 발송 요청 접수",
                    "failed": "발송 실패 · 설정 확인 후 재시도 가능",
                    "unknown": "전송 결과 불확실 · 중복 방지를 위해 재발송 차단"}
-SOURCE_LABELS = {"naver": "네이버", "naver_ad": "네이버 광고", "daangn": "당근", "kakao": "카카오", "google": "구글",
+SOURCE_LABELS = {"naver": "네이버 (검색·기타)", "naver_ad": "네이버 검색광고", "naver_place": "네이버 플레이스",
+                 "naver_cafe": "네이버 카페", "naver_blog": "네이버 블로그", "daangn": "당근", "kakao": "카카오", "google": "구글",
                  "instagram": "인스타그램", "facebook": "페이스북", "youtube": "유튜브", "daum": "다음", "band": "밴드",
                  "direct": "직접 방문 (주소 입력·즐겨찾기·카톡 공유 등)", "other": "기타 사이트",
                  "unknown": "기록 전 (유입 경로 기능 추가 이전)"}
@@ -942,16 +943,22 @@ def visits(request: Request):
         seen.add(key)
         uniq.append(r)
 
-    def count(days):
+    def count(days, only=None):
         start = (today - dt.timedelta(days=days - 1)).isoformat()
-        return sum(1 for r in uniq if str(r.get("visit_date")) >= start)
+        return sum(1 for r in uniq if str(r.get("visit_date")) >= start and (only is None or only(r)))
+
+    def is_naver(r):
+        return str(r.get("source") or "").startswith("naver")
 
     days = [(today - dt.timedelta(days=29 - i)) for i in range(30)]
     daily = {d.isoformat(): 0 for d in days}
+    naver_daily = {d.isoformat(): 0 for d in days}
     for r in uniq:
         k = str(r.get("visit_date"))[:10]
         if k in daily:
             daily[k] += 1
+            if is_naver(r):
+                naver_daily[k] += 1
     dev, host = {}, {}
     for r in uniq:
         d = r.get("device") or "알 수 없음"
@@ -977,6 +984,9 @@ def visits(request: Request):
         "sources": sources, "site_url": os.environ.get("SITE_URL", "https://www.todayjang.kr").rstrip("/"),
         "error": "", "today": count(1), "week": count(7), "month": count(30), "empty": not uniq,
         "daily": [(d.strftime("%m-%d"), daily[d.isoformat()]) for d in days],
+        "naver": {"today": count(1, is_naver), "week": count(7, is_naver), "month": count(30, is_naver),
+                  "quotes": sum(1 for q in qrows if str(q.get("source") or "").startswith("naver")),
+                  "daily": [(d.strftime("%m-%d"), naver_daily[d.isoformat()]) for d in days]},
         "devices": sorted(dev.items(), key=lambda x: -x[1]), "hosts": sorted(host.items(), key=lambda x: -x[1]),
     }, "visits")
 
